@@ -53,8 +53,8 @@ Scope {
         interval: Math.round(48 * Theme._m)
         onTriggered: {
             const t = osd.target;
-            // closing, it backspaces near the pace it typed
-            if (!t.startsWith(osd.typed)) { osd.typed = osd.typed.slice(0, -1); interval = Math.round((osd.closing ? 38 : 28) * Theme._m); }
+            // closing, it backspaces a little quicker than it typed
+            if (!t.startsWith(osd.typed)) { osd.typed = osd.typed.slice(0, -1); interval = Math.round((osd.closing ? 26 : 28) * Theme._m); }
             else if (osd.typed.length < t.length) { osd.typed = t.slice(0, osd.typed.length + 1); interval = Math.round(48 * Theme._m); }
             else { stop(); if (osd.closing) osd.want = false; }
         }

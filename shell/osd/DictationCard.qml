@@ -19,7 +19,7 @@ Scope {
     readonly property bool on: Prefs.data.dictCard
     readonly property bool top: Prefs.data.dictPlace === "top"
     readonly property bool want: on && !Ui.locked && (Dictation.active || !!Dictation.result)
-    // the card goes as it came, in reverse: the word backspaces away (near the pace it typed), then the card fades
+    // the card goes as it came, in reverse: the word backspaces away (quicker than it typed), then the card fades
     property bool erasing: false
     // the OSD steps up while this sits at the bottom (osd/Osd.qml)
     readonly property bool atBottom: lazy.active && !top
@@ -69,7 +69,7 @@ Scope {
             const t = root.target, d = root.typed;
             if (root.erasing) {
                 root.typed = d.slice(0, d.length - Math.max(1, Math.ceil(d.length / 12)));
-                interval = Math.round(35 * Theme._m);
+                interval = Math.round(24 * Theme._m);
                 if (root.typed === "") { stop(); root.erasing = false; }
             } else if (!t.startsWith(d)) {
                 let k = 0;

@@ -46,8 +46,8 @@ Item {
         id: leave
         PauseAnimation { duration: root.leaveDelay }
         ParallelAnimation {
-            NumberAnimation { target: root.it; property: "opacity"; to: 0; duration: Theme.mBase; easing.type: Easing.InCubic }
-            NumberAnimation { target: lift; property: "y"; to: Theme.px(3); duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { target: root.it; property: "opacity"; to: 0; duration: Theme.mFast; easing.type: Easing.InCubic }
+            NumberAnimation { target: lift; property: "y"; to: Theme.px(3); duration: Theme.mFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         }
     }
 }

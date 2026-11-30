@@ -13,7 +13,7 @@ import qs.services
 //   Esc close · Tab lyrics ⇄ equalizer · Space play/pause · ←→ seek (5 s; Settings → Music) · Mod+M toggles
 Lazy {
     id: lazy
-    exitMs: Math.round(1800 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
+    exitMs: Math.round(1100 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
     required property var bar
     want: Ui.open === "player" && Ui.screen === bar.screen
 

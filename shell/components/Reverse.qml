@@ -1,7 +1,7 @@
 import QtQuick
 import qs
 
-// Closing plays the opening backwards, at its length. Sits on what holds the words (Panel has one; the
+// Closing plays the opening backwards, quicker than it came (`pace` of its length). Sits on what holds the words (Panel has one; the
 // Settings window's body too) as a property named `reverse`, which Typer and Arrive look for up their parents.
 // While it opens, every typed word (components/Typer, TypeOn) and every arriving line (components/Arrive)
 // marks when it was done; when `leaving` turns true each goes in reverse: what came last goes first, a word
@@ -20,12 +20,13 @@ QtObject {
     property real openedAt: 0
     property real openEnd: 0
     readonly property real openMs: Math.min(1800 * Theme._m, openEnd - openedAt)
+    readonly property real pace: 0.5                    // the close takes this much of the opening's time
     function mark(t) { if (t - openedAt < 2500) openEnd = Math.max(openEnd, t); }
     // when something done at time t goes on closing: mirrored about the opening
-    function backDelay(t) { return t > 0 ? Math.max(0, Math.round(openMs - (t - openedAt))) : 0; }
+    function backDelay(t) { return t > 0 ? Math.max(0, Math.round((openMs - (t - openedAt)) * pace)) : 0; }
 
     onLeavingChanged: {
-        if (leaving) { fade.interval = Math.max(1, Math.round(openMs - Theme.mBase)); fade.restart(); return; }
+        if (leaving) { fade.interval = Math.max(1, Math.round(openMs * pace - Theme.mBase)); fade.restart(); return; }
         fade.stop(); out = false; gone = false;
         openedAt = Date.now(); openEnd = openedAt;
     }

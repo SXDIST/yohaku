@@ -17,7 +17,7 @@ import qs.services
 //   Esc back / close · Mod+C toggles
 Lazy {
     id: lazy
-    exitMs: Math.round(1800 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
+    exitMs: Math.round(1100 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
     required property var bar          // the PanelWindow of this output's bar
     want: Ui.open === "control" && Ui.screen === bar.screen
 

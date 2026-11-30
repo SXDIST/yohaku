@@ -12,7 +12,7 @@ import "../services/binds.js" as B
 // the same keys again close it. Exists only while open.
 Lazy {
     id: lazy
-    exitMs: Math.round(1800 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
+    exitMs: Math.round(1100 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
     want: Ui.open === "keys"
 
     PanelWindow {

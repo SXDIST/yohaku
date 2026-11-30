@@ -16,7 +16,7 @@ import "search.js" as Search
 //   ⇧↵ with no match runs the query in a terminal
 Lazy {
     id: lazy
-    exitMs: Math.round(1800 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
+    exitMs: Math.round(1100 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
     want: Ui.open === "launcher"
 
     PanelWindow {
