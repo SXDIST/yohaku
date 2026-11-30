@@ -45,7 +45,9 @@ Scope {
             anchors.bottom: true
             margins.bottom: Theme.s8
             exclusionMode: ExclusionMode.Ignore
-            implicitWidth: Theme.px(380)
+            // a rail needs room; a headline alone (layout, mic, dnd) hugs its text
+            readonly property bool rail: osd.kind === "volume" || osd.kind === "output" || osd.kind === "brightness"
+            implicitWidth: rail ? Theme.px(380) : Math.min(Theme.px(380), headRow.implicitWidth + Theme.px(48))
             implicitHeight: box.height + Theme.px(12)
             color: "transparent"
             mask: Region {}                         // clicks pass through
@@ -55,7 +57,7 @@ Scope {
             Panel {
                 id: box
                 width: parent.width
-                height: Math.max(Theme.px(54), body.implicitHeight + Theme.s4 * 2)
+                height: Math.max(Theme.px(48), body.implicitHeight + Theme.s4 * 2)
                 y: lazy.shown ? 0 : Theme.px(8)
                 opacity: lazy.shown ? 1 : 0
                 Behavior on y { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.BezierSpline; easing.bezierCurve: lazy.shown ? Theme.easeEmph : Theme.easeOut } }
@@ -64,7 +66,7 @@ Scope {
 
                 Column {
                     id: body
-                    x: Theme.px(20); width: parent.width - Theme.px(40)
+                    x: Theme.px(24); width: parent.width - Theme.px(48)
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.px(14)
 
@@ -84,31 +86,12 @@ Scope {
                                     layout: "keyboard",
                                     dnd: Notifs.dnd ? "bell-off" : "bell" })[osd.kind] || "info"
                             }
-                            // keyboard layouts: all codes, the current one underlined
-                            Row {
-                                visible: osd.kind === "layout"
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.px(14)
-                                Repeater {
-                                    model: osd.kind === "layout" ? Niri.layouts : []
-                                    Text {
-                                        required property string modelData
-                                        required property int index
-                                        readonly property bool on: index === Niri.layoutIdx
-                                        text: Niri.shortName(modelData)
-                                        color: on ? Theme.ink : Theme.ink3
-                                        font.family: Theme.fMono; font.pixelSize: Theme.px(15); font.weight: Font.Medium
-                                        renderType: Text.NativeRendering
-                                        Rectangle { visible: parent.on; anchors.top: parent.bottom; anchors.topMargin: Theme.px(4); width: parent.width; height: 1; color: Theme.ink }
-                                    }
-                                }
-                            }
                             Column {
-                                visible: osd.kind !== "layout"
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: Theme.px(3)
                                 Text {
                                     text: ({ output: Audio.device,
+                                        layout: Niri.layouts[Niri.layoutIdx] || "",
                                         mic: Audio.micMuted ? "Microphone muted" : "Microphone on",
                                         dnd: Notifs.dnd ? "Do not disturb" : "Notifications on" })[osd.kind] || ""
                                     color: Theme.ink; font.family: Theme.fUi; font.pixelSize: Theme.px(14)
@@ -121,13 +104,6 @@ Scope {
                                     color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.tSmall
                                 }
                             }
-                        }
-                        // the full layout name only here; the bar keeps the short code
-                        Text {
-                            visible: osd.kind === "layout"
-                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                            text: Niri.layouts[Niri.layoutIdx] || ""
-                            color: Theme.ink3; font.family: Theme.fMono; font.pixelSize: Theme.tSmall
                         }
                     }
                     // a rail: volume changes, a new output (its own level, so a jump shows), brightness
