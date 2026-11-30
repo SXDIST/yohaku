@@ -15,7 +15,8 @@ Singleton {
     id: root
 
     readonly property string home: Quickshell.env("HOME")
-    readonly property string dir: home + "/.local/state/yohaku"
+    // the demo stand's own state (as NiriConf's): its walls and its clearing-out stay away from yours
+    readonly property string dir: (Ui.demo ? Quickshell.env("XDG_STATE_HOME") : home + "/.local/state") + "/yohaku"
     readonly property string scripts: Quickshell.shellDir + "/../scripts/"
     readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || home + "/.cache") + "/yohaku/walls"
     property string error: ""

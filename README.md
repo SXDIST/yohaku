@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/media/banner.png" alt="Yohaku 余白: a desktop shell for niri"></p>
+<p align="center"><img src="docs/media/banner.webp" alt="Yohaku 余白: a desktop shell for niri"></p>
 
 <p align="center">
   <a href="https://github.com/YaLTeR/niri"><img alt="niri 25.08+" src="https://img.shields.io/badge/niri-25.08%2B-cdc4ba?style=flat-square&labelColor=0b0a09"></a>
@@ -7,64 +7,82 @@
   <img alt="Idle memory" src="https://img.shields.io/badge/idle-~155%20MB-cdc4ba?style=flat-square&labelColor=0b0a09">
 </p>
 
-A desktop shell for [niri](https://github.com/YaLTeR/niri), written in [Quickshell](https://quickshell.org).
-余白 is the empty space left on a page: warm bone on black, square corners, hairlines, three typefaces
-(Inter, Literata, JetBrains Mono), and nothing on screen that does not need to be there.
+<p align="center"><i>余白 (yohaku): the white of a page, left empty on purpose.</i></p>
 
-It is a whole session, not only a bar: a bar, a launcher, a control centre, a music player with synced
-lyrics and a spectrum, notifications, an on-screen display, a lock screen with idle and power handling, and a
-Settings window where everything is set without editing a file. Apps (GTK 3/4, Qt, kitty, Spotify,
-Nautilus) follow the look inside the session only; your other desktops keep theirs.
+A desktop shell for [niri](https://github.com/YaLTeR/niri), written in [Quickshell](https://quickshell.org).
+Warm bone on black, square corners, hairlines, three typefaces (Inter, Literata, JetBrains Mono), and
+nothing on screen that does not need to be there.
+
+It is a whole session, not only a bar: a launcher, a control centre, a player that sings along, a calendar
+with the weather, a wallpaper chooser, screenshots that read the text on screen, dictation, notifications, a
+lock screen with idle and power handling, and a Settings window where everything is set without editing a
+file. Apps (GTK 3/4, Qt, kitty, Spotify, Discord, Nautilus) take on the look inside the session only; your
+other desktops keep theirs.
 
 <p align="center"><img src="docs/media/hero.png" alt="The desktop with the player open, a line of the song being sung"></p>
 
 <p align="center">
-  <a href="#install">Install</a> ·
-  <a href="#try-it-first">Try it in a window</a> ·
-  <a href="#use">Keys</a> ·
-  <a href="#settings">Settings</a> ·
-  <a href="#how-it-fits-together">How it works</a> ·
+  <a href="#a-tour">Tour</a> &nbsp;·&nbsp;
+  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#try-it-first">Try it in a window</a> &nbsp;·&nbsp;
+  <a href="#use">Keys</a> &nbsp;·&nbsp;
+  <a href="#settings">Settings</a> &nbsp;·&nbsp;
+  <a href="#how-it-fits-together">How it works</a> &nbsp;·&nbsp;
   <a href="#credits">Credits</a>
 </p>
 
+<br>
+
 ## A tour
 
-### Launcher
+### 動 &nbsp;How it moves
+
+Words type themselves, a character at a time, behind a hairline caret: a page's title, a menu's items, the
+song in the bar, a tooltip. Whatever opens closes the way it came, three times as fast. Pictures are drawn as
+the shell draws everything, in square dots of bone: covers, the wallpaper, the spectrum, and, if you like, the
+windows you are not looking at. A fine film grain lies over all of it, and scrolling follows the screen's own
+refresh rate, not a timer.
+
+### 起 &nbsp;Launcher
 
 Apps and open windows in one list, ranked by how often you start them. The preview shows what Enter will do;
-Tab opens the row's other actions (a new window, a private window, a profile). Arithmetic is answered as
-you type, anything else can go to the web or run in a terminal.
+Tab opens the row's other actions (a new window, a private window, a profile). Arithmetic is answered as you
+type, anything else can go to the web or run in a terminal.
 
-<p align="center"><img src="docs/media/launcher.gif" alt="Typing in the launcher, moving through results, the row's actions, a sum"></p>
+<p align="center"><img src="docs/media/launcher.webp" alt="Typing in the launcher, moving through results, the row's actions, a sum"></p>
 
-### Player
+### 歌 &nbsp;Player
 
 Whatever plays over MPRIS. Lyrics come from LRCLIB and others, synced word by word where the source has it;
 the cover and the spectrum are drawn as dots. Tab turns to the equalizer: Easy Effects presets, the curve,
 and the bands over the live spectrum.
 
-<p align="center"><img src="docs/media/player.gif" alt="The player singing along, then the equalizer and back"></p>
+<p align="center"><img src="docs/media/player.webp" alt="The player singing along, then the equalizer and back"></p>
 
-### Calendar and weather
+### 暦 &nbsp;Calendar and weather
 
-A click on the clock drops the month and the weather: now, the next 24 hours as a row of dots, and the week
-from low to high. The weather comes from Open-Meteo (no account); the city is guessed, or set in Settings → Bar.
+<table>
+  <tr>
+    <td width="58%" valign="top"><img src="docs/media/calendar.webp" alt="The calendar and the weather opening: the sky, the next hours rising, the week"></td>
+    <td valign="top">
+      A click on the clock drops the month and the weather: the sky now, the next 24 hours as a row of dots
+      that rises into place, and the week unfolding from low to high.
+      <br><br>
+      The weather comes from Open-Meteo, with no account. The city is guessed from where you are, or set in
+      Settings → Bar.
+    </td>
+  </tr>
+</table>
 
-### Settings
+### 壁 &nbsp;Wallpaper
 
-29 pages, a live preview where a row changes something you can see, search over every row (`/`), and Ctrl+Z
-for the last change. A page whose hardware is missing is left out, not greyed.
+Super+W opens a folder of pictures as dot thumbnails, the chosen one at the side exactly as it will look on
+your screen. Tab turns the style: **dots**, **letters**, or the photo as it is; then placement, a negative and
+how much ink. Enter, and the desktop takes it.
 
-<p align="center"><img src="docs/media/settings.gif" alt="Moving through Settings pages, then searching for night light"></p>
+<p align="center"><img src="docs/media/walls.webp" alt="Moving through a folder of pictures, The Great Wave in letters, set as the wallpaper"></p>
 
-### Every shortcut, on one sheet
-
-Super+/ shows niri's binds as they are now, changed ones included, and the keys inside the shell's own
-panels. Type to filter.
-
-<p align="center"><img src="docs/media/keys.gif" alt="The shortcuts sheet, then filtered to what moves windows"></p>
-
-### Screenshots
+### 写 &nbsp;Screenshots and recording
 
 Super+Shift+S (or Print) freezes the screen. Drag a region or click a window (the one under the pointer
 lights up), or switch to **Text**: the words on the screen are read in the background (tesseract), so you can
@@ -72,26 +90,39 @@ drag across them, copy, fix, translate or search them. Enter copies and saves th
 seconds as a thumbnail in the corner: click it to open the editor, drag it into any app. The editor has a
 pen, marker, lines and arrows, boxes, ovals, numbers, text, pixelate, crop, turn and mirror, and an eye that
 finds mail addresses, phone and card numbers, keys and IP addresses in the picture and hides them.
-Shift+Print keeps the whole screen at once, Alt+Print the focused window.
+
+<p align="center"><img src="docs/media/shot.webp" alt="The frozen screen over two terminals: a window lit under the pointer, then every word on it read and selected"></p>
 
 Super+Shift+R records: the same frozen screen in **Video** mode picks a region, a window or the whole screen,
 with what you hear and the microphone each on or off (S, M), each with its level live beside it, so you see
 there is sound before you take it. A frame round the region has the time, the levels, pause and stop; the
-bar shows REC, and Super+Shift+R again stops. The video then waits in the corner like a shot:
-click to play it, drag it into a chat. gpu-screen-recorder is used when it is installed, else wf-recorder.
+bar shows REC, and Super+Shift+R again stops. gpu-screen-recorder is used when it is installed, else
+wf-recorder.
 
-### Dictation
+### 声 &nbsp;Dictation
 
 Super+D and speak; Super+D again, and what you said is typed into the window you are in.
-[Voxtype](https://voxtype.io) hears and writes on this computer (Whisper and others, on the GPU when there
-is one). While it listens a small card shows your voice as a line of dots, the time and a way to throw it
-away; then a moment of how it went ("42 characters"). With Words as you speak on, the card also shows the
-phrase you are saying as you say it (a quick draft by a small model on this computer, sherpa-onnx), and ends on
-what was typed. Music can pause, play on, or go muffled, as if it played behind a wall, until you stop. The
-bar keeps a mark and the time. Settings → Dictation sets Voxtype itself: the model, the language, pasted or
-typed (wtype, dotool, ydotool), Enter after, holding a key to talk, the microphone, history.
+[Voxtype](https://voxtype.io) hears and writes on this computer (Whisper and others, on the GPU when there is
+one). While it listens a small card shows your voice as a line of dots and the time; with **Words as you
+speak** on, it also shows the phrase as you say it (a quick draft by a small model, sherpa-onnx) and ends on
+what was typed. Music can pause, play on, or go muffled, as if it played behind a wall, until you stop.
+Settings → Dictation sets the model, the language, pasted or typed, Enter after, holding a key to talk.
 
-### Control centre, notifications, lock
+### 鍵 &nbsp;Every shortcut, on one sheet
+
+Super+/ shows niri's binds as they are now, changed ones included, and the keys inside the shell's own
+panels. Type to filter.
+
+<p align="center"><img src="docs/media/keys.webp" alt="The shortcuts sheet typing itself in, then filtered to what moves"></p>
+
+### 設 &nbsp;Settings
+
+29 pages, a live preview where a row changes something you can see, search over every row (`/`), and Ctrl+Z
+for the last change. A page whose hardware is missing is left out, not greyed.
+
+<p align="center"><img src="docs/media/settings.webp" alt="Moving through Settings pages, then searching for night light"></p>
+
+### 灯 &nbsp;Control centre, notifications, lock
 
 <table>
   <tr>
@@ -101,17 +132,32 @@ typed (wtype, dotool, ydotool), Enter after, holding a key to talk, the micropho
       <br><br>
       The control centre holds network, Bluetooth, sound and microphone (each with its own page), do not
       disturb, night light, what is playing and how the computer is doing. Notifications stack in a corner
-      you choose, quietly or not, per app.
+      you choose, quietly or not, per app. The bar can keep the processor, graphics and memory in view.
     </td>
   </tr>
 </table>
 
-<p align="center"><img src="docs/media/lock.png" alt="The lock screen: a large clock, the date, what is playing"></p>
+<p align="center"><img src="docs/media/lock.png" alt="The lock screen: a large clock, the date, what is playing, over The Great Wave in letters"></p>
 
-The lock screen takes a password or a fingerprint and shows the time, what plays and how many
-notifications wait. Idle dims, locks and suspends on the times set in Settings → Power.
+The lock screen takes a password or a fingerprint and shows the time, what plays and how many notifications
+wait. Idle dims, locks and suspends on the times set in Settings → Power.
 
-<p align="center"><img src="docs/media/desktop.png" alt="Two terminals in niri's scrolling columns"></p>
+### 衣 &nbsp;Apps, dressed alike
+
+Inside the session, the apps around the shell wear the same clothes: the same ground, ink, type and corners.
+Your other desktops are not touched ([themes/README.md](themes/README.md)).
+
+| App | Dressed as |
+|---|---|
+| GTK 4, GTK 3, Qt 6 | libadwaita's colour variables, adw-gtk3 recoloured, Fusion with a qt6ct palette |
+| kitty, fastfetch | ANSI hues pulled toward bone; the logo is 余 in braille dots |
+| Files, icons | Nautilus in the session's look; Lucide line icons in bone |
+| Spotify | a theme of its own through Spicetify: Spotify's own CSS recast in the shell's colours, titles that type themselves, menus that type in and erase as they close, covers in dots |
+| Discord (Vesktop) | a theme of its own: channels as a table of contents, the conversation as a printed column, the newest message typed line by line; menus and popouts that leave the way they came |
+
+<p align="center"><img src="docs/media/desktop.png" alt="Two terminals in niri's scrolling columns: fastfetch's 余 in braille dots, and notes"></p>
+
+<br>
 
 ## Install
 
@@ -148,8 +194,9 @@ Changes to sound, Bluetooth and network are only logged unless you add `--live`;
 
 The keys follow three rules, so most of them can be guessed:
 
-- **Super + a letter** opens what starts with it: **S**ettings, **C**ontrol centre, **M**usic, **N**otifications
-  (do not disturb), **L**ock, **T**erminal, **B**rowser, files (**E**xplorer), **Q**uit a window, **F**ull size.
+- **Super + a letter** opens what starts with it: **S**ettings, **C**ontrol centre, **M**usic, **W**allpaper,
+  **N**otifications (do not disturb), **L**ock, **D**ictate, **T**erminal, **B**rowser, files (**E**xplorer),
+  **Q**uit a window, **F**ull size.
 - **Super + an arrow or a number** goes there; **with Shift** the window goes along. Up and down go past the
   last window to the next workspace.
 - **Shift on a letter** is the bigger version: F maximizes, Shift+F goes fullscreen.
@@ -187,16 +234,17 @@ yohaku help
 is left out rather than greyed.
 
 - **Look**: size, motion and its speed, high contrast, film grain; fonts of the shell and of apps (with
-  smoothing and hinting); wallpaper; the bar (each item, position, clock format, which screens); the lock
-  screen; notifications (position, sound, history, per app: shown, quiet or off).
+  smoothing and hinting); wallpaper (dots, letters or the photo, placement, negative, ink, the chooser's
+  folder); the bar (each item, position, clock format, weather, which screens); the lock screen;
+  notifications (position, sound, history, per app: shown, quiet or off).
 - **Devices**: displays (arrangement by dragging, resolution, refresh rate, scale, rotation, flipping, VRR,
   brightness over DDC/CI or the backlight, the main screen, night light); sound; keyboard (layouts with
   variants, switching, Caps Lock, Compose, repeat); mouse, touchpad and trackpoint; tablet and touch screen;
   network (Wi-Fi, VPN, hotspot, airplane mode); Bluetooth; power (idle, battery, lid, power button, charge
   limit).
-- **Windows**: gaps, columns, focus ring or border, shadows, corners, struts, the overview, the hot corner;
-  named workspaces; window rules (float, maximize, workspace, screen, width, opacity, hidden from screen
-  sharing); shortcuts; screenshots.
+- **Windows**: gaps, columns, focus ring or border, shadows, corners, dots over the windows without focus,
+  struts, the overview, the hot corner; named workspaces; window rules (float, maximize, workspace, screen,
+  width, opacity, hidden from screen sharing); shortcuts; screenshots.
 - **Apps**: the launcher; default apps for files and links; autostart; music; dictation (Voxtype: the
   model and language, how the words reach the window, hold-to-talk, the microphone, the card).
 - **System**: date and time, region and language, accessibility, your account (picture, name, password),
@@ -211,15 +259,17 @@ Settings are kept in `~/.local/state/quickshell/by-shell/…/prefs.json`; what n
 
 One `qs` process draws everything. Only the wallpaper and the bar exist all the time; every other window is
 made when it opens and destroyed after it closes, and services that poll (the player's position, the
-spectrum, lyrics, system stats) do it only while something on screen is watching. At idle the whole shell is
-about 155 MB and uses next to no CPU; the measured cost of each part is in [shell/README.md](shell/README.md).
+spectrum, lyrics, the weather, system stats) do it only while something on screen is watching. At idle the
+whole shell is about 155 MB and uses next to no CPU; the measured cost of each part is in
+[shell/README.md](shell/README.md).
 
 | | |
 |---|---|
 | `shell/` | the Quickshell shell ([shell/README.md](shell/README.md)) |
 | `niri/` | the session's niri config, and the defaults Settings starts from |
 | `session/` | the login-screen session, its systemd unit and the config home for apps ([session/README.md](session/README.md)) |
-| `themes/` | GTK, Qt, kitty, Spotify, icons and the bundled fonts ([themes/README.md](themes/README.md)) |
+| `themes/` | GTK, Qt, kitty, Spotify, Discord, icons and the bundled fonts ([themes/README.md](themes/README.md)) |
+| `scripts/` | the shell's helpers: screenshots and their OCR, recording, wallpapers, lyrics, dictation |
 | `bin/yohaku` | the one command |
 | `dev/` | test stands: the session headless or in a window, without touching yours; `dev/demo/` makes the pictures here |
 | `docs/` | this page's pictures: `docs/render.sh` draws the banner and the diagram, `dev/demo/record.sh` records the rest |
@@ -238,6 +288,8 @@ about 155 MB and uses next to no CPU; the measured cost of each part is in [shel
   [*Full Moon 2010*](https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg) by Gregory H. Revera,
   [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); `shell/assets/wall.png` is shared under the
   same licence.
-- In the pictures: the cover is Hokusai's *The Great Wave off Kanagawa* and the song is *Amazing Grace*
-  (John Newton, 1779, to the tune *New Britain*), both in the public domain; the music is synthesised by
-  `dev/demo/song.py`, the people and the computer are made up.
+- In the pictures: the cover and the wallpaper chooser's folder are public-domain works from Wikimedia Commons
+  (Hokusai's *The Great Wave off Kanagawa*, *Fine Wind, Clear Morning* and *Kajikazawa in Kai Province*,
+  Hiroshige's *Sudden Shower over Shin-Ōhashi Bridge*, NASA's *Earthrise* and *The Blue Marble*); the song is *Amazing Grace* (John Newton,
+  1779, to the tune *New Britain*), in the public domain, synthesised by `dev/demo/song.py`; the weather is
+  Kyoto's; the people and the computer are made up.

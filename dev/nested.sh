@@ -127,10 +127,28 @@ demo) # a clean stand for screenshots and recordings (docs/): nothing of this co
   python3 "$REPO/dev/demo/song.py" "$D/song.wav" && mkfifo "$D/audio.fifo"
   setsid sh -c "while :; do ffmpeg -v quiet -re -stream_loop -1 -i '$D/song.wav' -f s16le -ar 44100 -ac 2 -y '$D/audio.fifo'; sleep 0.2; done" \
     >/dev/null 2>&1 < /dev/null &
-  YOHAKU_ENV="YOHAKU_DEMO=1 YOHAKU_FAKE_HW=laptop YOHAKU_LOCK_TEST=permit YOHAKU_EE_DIR=$REPO/dev/demo/easyeffects YOHAKU_CAVA_FIFO=$D/audio.fifo XDG_DATA_DIRS=$D/share XDG_STATE_HOME=$D/state XDG_DATA_HOME=$D/data XDG_CACHE_HOME=$D/cache ${YOHAKU_ENV:-}" \
+  # a folder of public-domain pictures for the wallpaper chooser (Wikimedia Commons; fetched once, kept in the cache)
+  WALLS=${XDG_CACHE_HOME:-$HOME/.cache}/yohaku-demo/Wallpapers
+  if [ ! -f "$WALLS/.done" ]; then
+    mkdir -p "$WALLS"
+    while read -r name file; do
+      curl -sfL -A "yohaku-demo/1.0" -o "$WALLS/$name" "https://commons.wikimedia.org/wiki/Special:FilePath/$file?width=1920" || true
+    done <<'LIST'
+great-wave.jpg Katsushika_Hokusai_-_Thirty-Six_Views_of_Mount_Fuji-_The_Great_Wave_Off_the_Coast_of_Kanagawa_-_Google_Art_Project.jpg
+red-fuji.jpg Red_Fuji_southern_wind_clear_morning.jpg
+sudden-shower.jpg Hiroshige_Atake_sous_une_averse_soudaine.jpg
+kajikazawa.jpg Kajikazawa_in_Kai_province.jpg
+earthrise.jpg NASA-Apollo8-Dec24-Earthrise.jpg
+blue-marble.jpg The_Blue_Marble_(remastered).jpg
+LIST
+    touch "$WALLS/.done"
+  fi
+  # somewhere else than here: Kyoto's time and weather (the weather is otherwise guessed from this address)
+  YOHAKU_ENV="YOHAKU_DEMO=1 TZ=Asia/Tokyo YOHAKU_FAKE_HW=laptop YOHAKU_LOCK_TEST=permit YOHAKU_EE_DIR=$REPO/dev/demo/easyeffects YOHAKU_CAVA_FIFO=$D/audio.fifo XDG_DATA_DIRS=$D/share XDG_STATE_HOME=$D/state XDG_DATA_HOME=$D/data XDG_CACHE_HOME=$D/cache ${YOHAKU_ENV:-}" \
     "$0" reload --private-bus
   term() { "$NIRI" msg action spawn -- kitty -c "$REPO/themes/kitty/kitty.conf" -o allow_remote_control=no --title "$1" \
              "$REPO/dev/demo/term.sh" ${2:-} >/dev/null; sleep 0.8; }
+  "$0" ipc pref weatherPlace '"Kyoto"' >/dev/null; "$0" ipc pref wallDir "\"$WALLS\"" >/dev/null
   term "~/yohaku"; term "notes.md" notes
   "$NIRI" msg action focus-column-left >/dev/null
   FAKE_LYRICS=$REPO/dev/demo/amazing-grace.lrc FAKE_PLAYER_NAME=Music \

@@ -29,7 +29,8 @@ Singleton {
     function recClick() { if (ownRec) Shot.recStop(); }
 
     // ── the microphone: capture streams that are not a monitor of an output (cava, our own aligner) ──
-    readonly property var _inStreams: Prefs.barMic && Pipewire.ready ? Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio) : []
+    // (none on the demo stand: it shares this computer's PipeWire, and what records here is not the demo's)
+    readonly property var _inStreams: Prefs.barMic && Pipewire.ready && !Ui.demo ? Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio) : []
     PwObjectTracker { objects: root._inStreams }     // binds only these (their properties say what they record)
     readonly property var micApps: {
         const out = [];
@@ -38,7 +39,8 @@ Singleton {
             if (p["stream.capture.sink"] === "true" || p["stream.monitor"] === "true" || p["resample.peaks"] === "true") continue;
             if (String(p["target.object"] || "").endsWith(".monitor")) continue;
             const app = p["application.name"] || n.description || n.name || "";
-            if (/^(cava|angelos-cava|easyeffects|pavucontrol|pw-record|parec)$/i.test(app) || /cava/i.test(n.name)) continue;
+            // parec --monitor-stream (the lyrics aligner, "Yohaku lyrics") marks its stream as none of the above
+            if (/^(cava|angelos-cava|easyeffects|pavucontrol|pw-record|parec|Yohaku lyrics)$/i.test(app) || /cava/i.test(n.name)) continue;
             if (Prefs.data.barDictation && /voxtype/i.test(app + " " + (n.name || ""))) continue;   // dictation has its own mark
             if (!out.includes(app)) out.push(app);
         }

@@ -1,7 +1,9 @@
 <!doctype html>
-<!-- The head of README.md: docs/render.sh banner → docs/media/banner.png (2560×800). -->
+<!-- The head of README.md: docs/render.sh banner → docs/media/banner.webp (it types itself in, as the shell's
+     titles do, once) and docs/media/banner.png (the last frame: ?still). -->
 <meta charset="utf-8">
 <meta name="shot" content="1280x400">
+<meta name="anim" content="3.8">
 <title>Yohaku banner</title>
 <style>
   @font-face { font-family: Inter; src: url("../../themes/fonts/Inter[opsz,wght].ttf"); font-weight: 100 900; }
@@ -37,19 +39,55 @@
   p em { font: italic 400 17px Literata; color: var(--ink); }
   .foot { position: absolute; left: 72px; bottom: 30px; right: 72px; display: flex; gap: 22px; font: 400 10.5px "JetBrains Mono"; color: var(--ink3); letter-spacing: .08em; }
   .foot span::before { content: ""; display: inline-block; width: 5px; height: 5px; background: var(--ink3); margin-right: 9px; vertical-align: 1px; }
+
+  /* ── the way in, as the shell's (components/Typed.qml): words uncovered a character at a time, a hairline
+     caret after the last one; 余白 downwards; the rest rises. docs/anim.mjs seeks these frame by frame. ── */
+  .t > span { position: relative; animation: ch var(--d) steps(1, end) both; }
+  .t > span::after { content: ""; position: absolute; right: -1px; top: 12%; bottom: 8%; width: 1px; background: var(--ink);
+                     opacity: 0; animation: cur var(--p) steps(1, end) var(--d); }
+  h1 .t > span::after { width: 2px; right: -3px; }
+  @keyframes ch { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes cur { from, to { opacity: 1; } }
+  h1 .kanji { animation: down .5s steps(2, end) 1.05s both; }
+  @keyframes down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+  .rise { animation: rise .42s cubic-bezier(.05,.7,.1,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .moon { animation: dots 1.6s cubic-bezier(.2,.8,.2,1) .15s both; }
+  @keyframes dots { from { opacity: 0; filter: blur(3px); } to { opacity: .95; filter: none; } }
+  .kicker .rule { animation: rule .4s cubic-bezier(.2,.8,.2,1) .55s both; transform-origin: left; }
+  @keyframes rule { from { transform: scaleX(0); } }
+  html.still *, html.still *::after { animation: none !important; }
 </style>
+<script>
+  // ?still: the last frame, for banner.png
+  if (location.search.includes("still")) document.documentElement.className = "still";
+  // data-type="START PACE": each character its own span, shown at START + i·PACE (ms), the caret on the last one shown
+  addEventListener("DOMContentLoaded", () => {
+    for (const el of document.querySelectorAll("[data-type]")) {
+      const [start, pace, hold = pace] = el.dataset.type.split(" ").map(Number);
+      const chars = [...el.textContent]; el.textContent = ""; el.classList.add("t");
+      chars.forEach((c, i) => {
+        const s = document.createElement("span"); s.textContent = c;
+        s.style.setProperty("--d", (start + i * pace) + "ms");
+        s.style.setProperty("--p", (i === chars.length - 1 ? hold : pace) + "ms");
+        el.appendChild(s);
+      });
+    }
+    document.querySelectorAll(".rise").forEach(e => e.style.animationDelay = e.dataset.at + "ms");
+  });
+</script>
 <img class="moon" src="moon.png" alt="">
 <div class="grain"></div>
 <div class="bar">
   <span>余</span>
   <span class="ws"><span>01</span><b>02</b><span>03</span></span>
-  <span class="mid"><span class="song">Amazing Grace<i>The Lantern Choir</i></span><span class="sep"></span><span class="clock">10:50</span><span class="date">MON 30 NOV</span></span>
+  <span class="mid"><span class="song"><span data-type="700 28">Amazing Grace</span><i data-type="1100 22 500">The Lantern Choir</i></span><span class="sep"></span><span class="clock">10:50</span><span class="date">MON 30 NOV</span></span>
   <span class="right"><span>en</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298zM16 9a5 5 0 0 1 0 6M19.364 18.364a9 9 0 0 0 0-12.728"/></svg><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
 </div>
 <div class="text">
-  <div class="kicker"><span>A desktop shell for niri</span><span class="rule"></span><span>Quickshell · Wayland</span></div>
-  <h1>Yohaku <span class="kanji">余白</span></h1>
-  <p>The empty space left on a page. Warm bone on black, square corners, hairlines, three typefaces,
+  <div class="kicker"><span data-type="100 18">A desktop shell for niri</span><span class="rule"></span><span data-type="620 18 400">Quickshell · Wayland</span></div>
+  <h1><span data-type="380 105 900">Yohaku</span> <span class="kanji">余白</span></h1>
+  <p class="rise" data-at="1500">The empty space left on a page. Warm bone on black, square corners, hairlines, three typefaces,
      and <em>nothing on screen that does not need to be there.</em></p>
 </div>
-<div class="foot"><span>bar · launcher · control centre</span><span>player with synced lyrics</span><span>28 pages of settings</span><span>lock · idle · power</span></div>
+<div class="foot"><span class="rise" data-at="1900">bar · launcher · control centre</span><span class="rise" data-at="1970">player with synced lyrics</span><span class="rise" data-at="2040">29 pages of settings</span><span class="rise" data-at="2110">screenshots · dictation · lock</span></div>
