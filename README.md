@@ -85,9 +85,11 @@ click to play it, drag it into a chat. gpu-screen-recorder is used when it is in
 Super+D and speak; Super+D again, and what you said is typed into the window you are in.
 [Voxtype](https://voxtype.io) hears and writes on this computer (Whisper and others, on the GPU when there
 is one). While it listens a small card shows your voice as a line of dots, the time and a way to throw it
-away; then a moment of how it went ("42 characters"). The bar keeps a mark and the time. Settings →
-Dictation sets Voxtype itself: the model, the language, pasted or typed (wtype, dotool, ydotool), Enter after,
-holding a key to talk, the microphone, what music does meanwhile, history.
+away; then a moment of how it went ("42 characters"). With Words as you speak on, the card also shows the
+phrase you are saying as you say it (a quick draft by a small model on this computer, sherpa-onnx), and ends on
+what was typed. Music can pause, play on, or go muffled, as if it played behind a wall, until you stop. The
+bar keeps a mark and the time. Settings → Dictation sets Voxtype itself: the model, the language, pasted or
+typed (wtype, dotool, ydotool), Enter after, holding a key to talk, the microphone, history.
 
 ### Control centre, notifications, lock
 

@@ -206,4 +206,6 @@ JsonAdapter {
     property bool dictCard: true             // the card while it listens and writes
     property string dictPlace: "bottom"      // "bottom" (above the edge, where the OSD is) · "top" (under the bar)
     property bool barDictation: true         // the bar: a mark and the time while it listens
+    property string dictLive: "off"          // words in the card as you speak: "off" · "ru" · "en" (the draft's language)
+    property bool dictMuffle: false          // music behind a wall while it listens (Voxtype's own pause off then)
 }

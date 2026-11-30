@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Music behind a wall while you dictate: quieter, and the highs gone, as from the next room.
+
+  yohaku-muffle              muffles what plays now, until stopped (SIGTERM or SIGINT),
+                             then brings it back as it was
+  yohaku-muffle --only IDS   only these sink inputs (comma-separated; a test)
+  yohaku-muffle --sink NAME  treat NAME as the speakers instead of the default sink (a test)
+
+It runs a PipeWire filter-chain of its own (two low-pass biquads and a gain: builtin plugins, nothing to
+install), moves the streams playing to the speakers into it, and slides the cut-off down and the gain with
+it so the change is heard as a fade. On stop it slides back, moves each stream back to where it was and
+ends the filter. Sounds that are not music (events, voice calls, Voxtype's own beeps) are left alone.
+"""
+import json, os, signal, subprocess, sys, tempfile, time
+
+NAME = "yohaku-muffle"
+LOW, GAIN = 520.0, 0.42          # behind the wall: the cut-off (Hz) and how loud it stays
+OPEN = 18000.0                   # the filter at rest: nothing cut
+FADE = 0.45                      # seconds, each way
+SKIP_ROLES = {"event", "notification", "phone", "communication", "a11y", "alert"}
+SKIP_APPS = {"voxtype"}
+
+
+def arg(name):
+    a = sys.argv
+    return a[a.index(name) + 1] if name in a and a.index(name) + 1 < len(a) else None
+
+
+def pactl(*a):
+    return subprocess.run(["pactl", *a], capture_output=True, text=True)
+
+
+def conf(target):
+    # one mono graph; filter-chain runs a copy of it per channel
+    return """
+context.properties = { log.level = 0 }
+context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }
+context.modules = [
+  { name = libpipewire-module-rt flags = [ ifexists nofail ] }
+  { name = libpipewire-module-protocol-native }
+  { name = libpipewire-module-client-node }
+  { name = libpipewire-module-adapter }
+  { name = libpipewire-module-filter-chain
+    args = {
+      node.description = "Music behind a wall (Yohaku dictation)"
+      media.name = "Music behind a wall"
+      filter.graph = {
+        nodes = [
+          { type = builtin name = lp1 label = bq_lowpass control = { "Freq" = %(open)f "Q" = 0.6 } }
+          { type = builtin name = lp2 label = bq_lowpass control = { "Freq" = %(open)f "Q" = 0.8 } }
+          { type = builtin name = vol label = linear control = { "Mult" = 1.0 "Add" = 0.0 } }
+        ]
+        links = [
+          { output = "lp1:Out" input = "lp2:In" }
+          { output = "lp2:Out" input = "vol:In" }
+        ]
+      }
+      audio.channels = 2
+      audio.position = [ FL FR ]
+      capture.props = {
+        node.name = "%(name)s"
+        media.class = Audio/Sink
+        node.virtual = true
+        device.class = filter
+      }
+      playback.props = {
+        node.name = "%(name)s.out"
+        node.passive = true
+        target.object = "%(target)s"
+        stream.dont-remix = true
+      }
+    }
+  }
+]
+""" % {"open": OPEN, "name": NAME, "target": target}
+
+
+def node_id():
+    try:
+        dump = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=3).stdout or "[]")
+    except Exception:
+        return None
+    for o in dump:
+        p = (o.get("info") or {}).get("props") or {}
+        if o.get("type") == "PipeWire:Interface:Node" and p.get("node.name") == NAME:
+            return o["id"]
+    return None
+
+
+def music(sink_index, only):
+    out = pactl("-f", "json", "list", "sink-inputs").stdout
+    try:
+        inputs = json.loads(out or "[]")
+    except ValueError:
+        return []
+    keep = []
+    for s in inputs:
+        p = s.get("properties") or {}
+        if only is not None:
+            if s["index"] in only:
+                keep.append(s)
+            continue
+        if s.get("sink") != sink_index:
+            continue
+        if (p.get("media.role") or "").lower() in SKIP_ROLES:
+            continue
+        if (p.get("application.name") or "").lower() in SKIP_APPS or (p.get("application.process.binary") or "") in SKIP_APPS:
+            continue
+        if p.get("node.name", "").startswith(NAME):
+            continue
+        keep.append(s)
+    return keep
+
+
+class Knob:
+    """pw-cli held open, so the fade is a line per step instead of a process"""
+    def __init__(self, nid):
+        self.nid = nid
+        self.p = subprocess.Popen(["pw-cli"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, text=True)
+
+    def set(self, freq, gain):
+        line = 'set-param %d Props { params = [ "lp1:Freq" %.1f "lp2:Freq" %.1f "vol:Mult" %.3f ] }\n' % (
+            self.nid, freq, freq, gain)
+        try:
+            self.p.stdin.write(line)
+            self.p.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass
+
+    def slide(self, down):
+        steps = max(1, int(FADE * 40))
+        for i in range(1, steps + 1):
+            t = i / steps
+            t = t * t * (3 - 2 * t)                       # smoothstep
+            k = t if down else 1 - t
+            # the cut-off moves on a log scale (heard as even), the gain linearly
+            self.set(OPEN * (LOW / OPEN) ** k, 1 + (GAIN - 1) * k)
+            time.sleep(FADE / steps)
+
+    def close(self):
+        try:
+            self.p.stdin.close()
+            self.p.wait(timeout=1)
+        except Exception:
+            self.p.kill()
+
+
+def main():
+    only = arg("--only")
+    only = {int(x) for x in only.split(",") if x.strip()} if only else None
+    target = arg("--sink") or pactl("get-default-sink").stdout.strip()
+    sinks = json.loads(pactl("-f", "json", "list", "sinks", "short").stdout or "[]")
+    by_name = {s["name"]: s["index"] for s in sinks}
+    if target not in by_name:
+        print("no sink " + target, file=sys.stderr)
+        return 1
+
+    stop = {"now": False}
+    def quit(*_):
+        stop["now"] = True
+    signal.signal(signal.SIGTERM, quit)
+    signal.signal(signal.SIGINT, quit)
+
+    fd, path = tempfile.mkstemp(prefix="yohaku-muffle-", suffix=".conf")
+    with os.fdopen(fd, "w") as f:
+        f.write(conf(target))
+    pw = subprocess.Popen(["pipewire", "-c", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    moved, knob = [], None
+    try:
+        nid = None
+        for _ in range(60):
+            nid = node_id()
+            if nid is not None or pw.poll() is not None:
+                break
+            time.sleep(0.05)
+        if nid is None:
+            print("the filter did not start", file=sys.stderr)
+            return 1
+        knob = Knob(nid)
+        for s in music(by_name[target], only):
+            if pactl("move-sink-input", str(s["index"]), NAME).returncode == 0:
+                moved.append((s["index"], s["sink"]))
+        if not stop["now"]:
+            knob.slide(True)
+        # until stopped (the shell starts this under setpriv --pdeathsig, so its end is a stop too)
+        while not stop["now"] and pw.poll() is None:
+            time.sleep(0.2)
+        if pw.poll() is None:
+            knob.slide(False)
+    finally:
+        names = {s["index"]: s["name"] for s in json.loads(pactl("-f", "json", "list", "sinks", "short").stdout or "[]")}
+        for idx, sink in moved:
+            pactl("move-sink-input", str(idx), names.get(sink, target))
+        if knob:
+            knob.close()
+        pw.terminate()
+        try:
+            pw.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            pw.kill()
+        os.unlink(path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

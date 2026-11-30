@@ -11,8 +11,12 @@ import Quickshell.Io
 // something on screen shows the level. Settings → Dictation edits voxtype's own config.toml with
 // `voxtype config set` (checked by voxtype, comments kept) and restarts the daemon once the edits settle.
 //
-// A test daemon (dev): YOHAKU_VOXTYPE_RUNTIME is its XDG_RUNTIME_DIR, YOHAKU_VOXTYPE_CONFIG its config.
-// Without them, on the dev stand the real daemon is only watched: what would change it is logged.
+// Two things Voxtype does not do are done here while it listens: the words as you speak (a draft, by
+// scripts/yohaku-live-text) and music behind a wall (scripts/yohaku-muffle).
+//
+// A test daemon (dev): YOHAKU_VOXTYPE_RUNTIME is its XDG_RUNTIME_DIR, YOHAKU_VOXTYPE_CONFIG its config,
+// YOHAKU_VOXTYPE_DATA its XDG_DATA_HOME (its history). Without them, on the dev stand the real daemon is only
+// watched: what would change it is logged.
 Singleton {
     id: root
 
@@ -22,10 +26,12 @@ Singleton {
     // the file the daemon reads: voxtype.service runs outside the Yohaku session's config home, so name it
     readonly property string config: Quickshell.env("YOHAKU_VOXTYPE_CONFIG") || Quickshell.env("HOME") + "/.config/voxtype/config.toml"
     readonly property bool live: test || Ui.live
+    readonly property string _dataEnv: Quickshell.env("YOHAKU_VOXTYPE_DATA") || ""
     function argv(args) {
         const a = ["voxtype", "-c", config].concat(args);
-        return test ? ["env", "XDG_RUNTIME_DIR=" + _rtEnv].concat(a) : a;
+        return test ? ["env", "XDG_RUNTIME_DIR=" + _rtEnv].concat(_dataEnv ? ["XDG_DATA_HOME=" + _dataEnv] : []).concat(a) : a;
     }
+    readonly property string _scripts: Quickshell.shellDir + "/../scripts/"
 
     // ── is it there ──────────────────────────────────────────────────────
     property bool has: false                 // voxtype is installed
@@ -83,7 +89,7 @@ Singleton {
     property int heard: 0                    // how long it listened, kept while it writes
     readonly property int elapsed: listening && started ? Math.max(0, Math.floor((now - started) / 1000)) : heard
     onElapsedChanged: if (listening) heard = elapsed
-    onListeningChanged: if (listening) heard = 0
+    onListeningChanged: if (listening) { heard = 0; liveLine = ""; typedText = ""; }
     readonly property int limit: session && session.max_duration_secs > 0 ? session.max_duration_secs : 0
     readonly property int left: limit ? Math.max(0, limit - elapsed) : -1
     function clock(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
@@ -103,7 +109,18 @@ Singleton {
         if (listening || (started && o.session_started_at_ms && o.session_started_at_ms < started)) return;
         _lastAt = o.at_ms;
         if (o.outcome === "cancelled") { result = null; return; }      // cancelled on purpose: just go
-        _flash({ kind: o.outcome, chars: o.chars || 0, limit: !!o.limit_reached }, o.outcome === "ok" && !o.limit_reached ? 1400 : 3200);
+        const r = { kind: o.outcome, chars: o.chars || 0, limit: !!o.limit_reached };
+        if (o.outcome !== "ok" || !liveLang) { _flash(r, o.outcome === "ok" && !o.limit_reached ? 1400 : 3200); return; }
+        // with the words shown as you speak, it ends on what was typed: the last dictation in Voxtype's history
+        // (the draft gives way to it; with History off, to the count)
+        const at = o.session_started_at_ms;
+        _read(argv(["history", "list", "--json", "-n", "1"]), out => {
+            let e = null;
+            try { e = JSON.parse(out).entries[0]; } catch (err) {}
+            const mine = e && e.text && Math.abs(Date.parse(e.ts_start) - at) < 2000;
+            root.typedText = mine ? String(e.text).trim() : "";
+            root._flash(r, root.typedText ? 2600 + Math.min(3000, root.typedText.length * 20) : 1400);
+        });
     }
     readonly property string resultText: {
         const r = result;
@@ -173,12 +190,72 @@ Singleton {
         }
     }
 
+    // ── the words as you speak (Settings → Dictation → Words as you speak) ──
+    // Voxtype says nothing of the text until it has typed it, so scripts/yohaku-live-text hears the default
+    // microphone itself with a small streaming recogniser (sherpa-onnx, on the CPU: ~20 % of one core while
+    // it listens) and prints its guess as it changes. A draft only; what is typed stays Voxtype's (`typedText`).
+    readonly property string liveLang: Prefs.data.dictLive === "ru" || Prefs.data.dictLive === "en" ? Prefs.data.dictLive : ""
+    property string liveLine: ""             // the phrase being said, or the last one (a pause of ~1 s ends one)
+    property string typedText: ""            // what was typed, from History, shown a moment after
+    property string liveMissing: ""          // what the draft still needs: "" · sherpa-onnx · model · pw-record
+    property bool liveChecked: false
+    function liveCheck() {
+        if (!liveLang) return;
+        _read(["python3", "-I", _scripts + "yohaku-live-text", "check", "--lang", liveLang], out => {
+            root.liveMissing = out.trim() === "ok" ? "" : (out.trim() || "sherpa-onnx");
+            root.liveChecked = true;
+        });
+    }
+    onLiveLangChanged: { liveChecked = false; liveCheck(); }
+    // Settings → Install: the venv and the model in a terminal (its progress shows there); looked at again
+    // every few seconds for ten minutes, so the row goes once it is done
+    function liveSetupArgv() {
+        return ["sh", "-c", 'python3 -I "$1" setup --lang "$2"; printf "\\nPress Enter to close. "; read _', "sh", _scripts + "yohaku-live-text", liveLang];
+    }
+    function liveWatch() { livePoll.left = 150; livePoll.restart(); }
+    Timer {
+        id: livePoll
+        property int left: 0
+        interval: 4000; repeat: true
+        onTriggered: { if (--left <= 0 || (root.liveChecked && !root.liveMissing)) stop(); else root.liveCheck(); }
+    }
+    Component.onCompleted: liveCheck()
+    readonly property bool _wantLive: listening && liveLang !== "" && liveChecked && liveMissing === "" && Prefs.data.dictCard && !Ui.locked
+    Process {
+        running: root._wantLive
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "python3", "-I", root._scripts + "yohaku-live-text", "run", "--lang", root.liveLang]
+        stdout: SplitParser {
+            onRead: line => {
+                let o = null;
+                try { o = JSON.parse(line); } catch (e) { return; }
+                if (o.error) root.liveMissing = o.error;
+                else root.liveLine = o.line || "";
+            }
+        }
+    }
+
+    // ── music behind a wall while it listens (Settings → Dictation → Music while you speak) ──
+    // scripts/yohaku-muffle moves what plays into a low-pass filter of its own and slides it down; on its end
+    // (the Process stopping sends TERM) it slides back and puts every stream back where it was.
+    readonly property bool _wantMuffle: listening && Prefs.data.dictMuffle
+    on_WantMuffleChanged: if (_wantMuffle && !Ui.live) console.log("dev, not done: music behind a wall")
+    Process {
+        running: root._wantMuffle && Ui.live
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "python3", "-I", root._scripts + "yohaku-muffle"]
+    }
+    // the music choice is two places: Voxtype's pause (its own), or the wall (Yohaku's); never both
+    readonly property string music: cfg["audio.pause_media"] ? "pause" : Prefs.data.dictMuffle ? "muffle" : "play"
+    function setMusic(v, setPref) {
+        setPref("dictMuffle", v === "muffle", "Music while you speak");
+        setMany([["audio.pause_media", v === "pause"], ["audio.duck_media", false]]);
+    }
+
     // ── Settings → Dictation: voxtype's settings, read when the page asks ──
     property var cfg: ({})                   // `voxtype config get --json`: every key → its value
     property var engines: []                 // compiled engines
     property var models: []                  // [{engine, name, installed}] of compiled engines
     property var devices: []                 // ALSA capture names
-    property var svc: ({ unit: false, enabled: false, active: false })
+    property var svc: ({ unit: false, enabled: false, active: false, failed: false })
     property var tools: ({})                 // wtype, dotool, ydotool, eitype, wl-copy, input (the group): installed / a member
     property var drivers: []                 // [output] driver_order from config.toml; [] = voxtype's own order
     property var info: ({})                  // the running daemon: {model, backend} (`voxtype status --extended`)
@@ -209,7 +286,7 @@ Singleton {
         }
         else if (what === "devices") _read(argv(["info", "devices", "--json"]), out => { try { root.devices = JSON.parse(out).map(d => d.name); } catch (e) {} });
         else if (what === "svc") _read(["sh", "-c", "systemctl --user cat voxtype.service >/dev/null 2>&1 && echo unit; systemctl --user is-enabled voxtype.service 2>/dev/null; systemctl --user is-active voxtype.service 2>/dev/null"],
-            out => { const w = out.split(/\s+/); root.svc = { unit: w.includes("unit"), enabled: w.includes("enabled"), active: w.includes("active") }; });
+            out => { const w = out.split(/\s+/); root.svc = { unit: w.includes("unit"), enabled: w.includes("enabled"), active: w.includes("active"), failed: w.includes("failed") }; });
         else if (what === "tools") _read(["sh", "-c", "for c in wtype dotool ydotool eitype wl-copy; do command -v $c >/dev/null && echo $c; done; id -nG | tr ' ' '\\n' | grep -qx input && echo input"],
             out => { const o = {}; for (const l of out.split("\n")) if (l.trim()) o[l.trim()] = true; root.tools = o; });
         else if (what === "drivers" && cfgFile.path) cfgFile.reload();
@@ -252,7 +329,7 @@ Singleton {
     function setDriver(first) {
         const order = first ? [first].concat(["wtype", "eitype", "dotool", "ydotool", "clipboard"].filter(d => d !== first)) : [];
         drivers = order;
-        _change(["python3", "-I", Quickshell.shellDir + "/../scripts/yohaku-voxtype-drivers", config, JSON.stringify(order)], "Typing tool");
+        _change(["python3", "-I", _scripts + "yohaku-voxtype-drivers", config, JSON.stringify(order)], "Typing tool");
     }
     function _change(cmd, label, then) {
         if (!live) { console.log("dev, not done: " + cmd.join(" ")); if (then) then(); return; }
@@ -273,13 +350,21 @@ Singleton {
             if (root.active) { restart(); return; }
             root.pending = false;
             if (root.test) { console.log("test daemon: restart it by hand to apply"); return; }
-            root._read(["systemctl", "--user", "try-restart", "voxtype.service"], () => root.again("svc"));
+            // a restart is a start to systemd: a few settings changed within minutes would hit the unit's start
+            // limit (StartLimitBurst) and leave voice typing dead, so the count is cleared first; one that
+            // failed is started again, one stopped on purpose stays stopped
+            root._read(["sh", "-c", "systemctl --user reset-failed voxtype.service 2>/dev/null; "
+                + "if systemctl --user is-active -q voxtype.service || systemctl --user is-failed -q voxtype.service; "
+                + "then systemctl --user restart voxtype.service; fi"], (out, err, code) => {
+                root.error = code === 0 ? "" : "voxtype.service: " + (err.trim().split("\n").pop() || "exit " + code);
+                root.again("svc");
+            });
         }
     }
     // voice typing on or off: the user service, now and at login
     function setService(on) {
         if (!Ui.live) { console.log("dev, not done: voxtype.service " + (on ? "on" : "off")); return; }   // the real service, even beside a test daemon
-        _read(["systemctl", "--user", on ? "enable" : "disable", "--now", "voxtype.service"], (out, err, code) => {
+        _read(["sh", "-c", "systemctl --user reset-failed voxtype.service 2>/dev/null; systemctl --user " + (on ? "enable" : "disable") + " --now voxtype.service"], (out, err, code) => {
             root.error = code === 0 ? "" : "voxtype.service: " + (err.trim().split("\n").pop() || "exit " + code);
             root.again("svc");
         });

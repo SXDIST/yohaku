@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Live words while Voxtype listens, for Yohaku's dictation card.
+
+Voxtype gives nothing of the text until it has finished, so this hears the microphone itself with a small
+streaming recogniser (sherpa-onnx, a 20-30 MB model, on the CPU) and prints a JSON line each time its guess
+changes: {"text": "all that was said so far", "line": "the phrase being said, or the last one"}. A pause of
+about a second ends a phrase. It is a draft only: what gets typed is still Voxtype's.
+
+  yohaku-live-text run [--lang ru|en]          hear the default microphone and print until stopped (SIGTERM)
+  yohaku-live-text file WAV [--lang ru|en] [--pace]   the same over a 16 kHz mono file (a test; --pace: in real time)
+  yohaku-live-text check [--lang ru|en]        prints "ok", or what is missing, and exits
+  yohaku-live-text setup [--lang ru|en]        installs what is missing: a venv with sherpa-onnx, the model
+
+The venv and the models live in $XDG_DATA_HOME/yohaku (~/.local/share/yohaku). The microphone is read with
+pw-record (PipeWire), 16 kHz mono float, from the default source: Voxtype names its devices the ALSA way,
+which PipeWire does not take, and the draft does not need the same one.
+"""
+import json, os, re, signal, subprocess, sys, time, urllib.request
+
+DATA = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "yohaku")
+VENV = os.path.join(DATA, "live-venv")
+MODELS = os.path.join(DATA, "live-models")
+HF = "https://huggingface.co/csukuangfj/{repo}/resolve/main/{file}"
+# per language: the Hugging Face repo and its encoder, decoder, joiner, tokens
+MODEL = {
+    "ru": ("sherpa-onnx-streaming-zipformer-small-ru-vosk-int8-2025-08-16",
+           "encoder.int8.onnx", "decoder.onnx", "joiner.int8.onnx", "tokens.txt"),
+    "en": ("sherpa-onnx-streaming-zipformer-en-20M-2023-02-17",
+           "encoder-epoch-99-avg-1.int8.onnx", "decoder-epoch-99-avg-1.onnx", "joiner-epoch-99-avg-1.int8.onnx", "tokens.txt"),
+}
+RATE = 16000
+
+
+def arg(name, default=None):
+    a = sys.argv
+    return a[a.index(name) + 1] if name in a and a.index(name) + 1 < len(a) else default
+
+
+def lang():
+    l = arg("--lang", "ru")
+    return l if l in MODEL else "ru"
+
+
+def files(l):
+    repo, *names = MODEL[l]
+    return repo, [os.path.join(MODELS, repo, n) for n in names]
+
+
+def missing(l):
+    py = os.path.join(VENV, "bin", "python")
+    if not os.path.exists(py):
+        return "sherpa-onnx"
+    if subprocess.run([py, "-c", "import sherpa_onnx"], capture_output=True).returncode:
+        return "sherpa-onnx"
+    if not all(os.path.exists(f) for f in files(l)[1]):
+        return "model"
+    if not any(os.access(os.path.join(d, "pw-record"), os.X_OK) for d in os.environ.get("PATH", "").split(":")):
+        return "pw-record"
+    return ""
+
+
+def setup(l):
+    if not os.path.exists(os.path.join(VENV, "bin", "python")) or missing(l) == "sherpa-onnx":
+        print("Installing sherpa-onnx into " + VENV, flush=True)
+        if subprocess.run(["uv", "--version"], capture_output=True).returncode == 0:
+            subprocess.run(["uv", "venv", "-q", VENV], check=True)
+            subprocess.run(["uv", "pip", "install", "-q", "--python", os.path.join(VENV, "bin", "python"),
+                            "sherpa-onnx", "numpy"], check=True)
+        else:
+            subprocess.run([sys.executable, "-m", "venv", VENV], check=True)
+            subprocess.run([os.path.join(VENV, "bin", "pip"), "install", "-q", "sherpa-onnx", "numpy"], check=True)
+    repo, paths = files(l)
+    os.makedirs(os.path.join(MODELS, repo), exist_ok=True)
+    for p in paths:
+        if os.path.exists(p):
+            continue
+        print("Downloading " + os.path.basename(p), flush=True)
+        tmp = p + ".part"
+        urllib.request.urlretrieve(HF.format(repo=repo, file=os.path.basename(p)), tmp)
+        os.replace(tmp, p)
+    print("Ready.", flush=True)
+
+
+def recogniser(l):
+    import sherpa_onnx
+    _, (enc, dec, join, tok) = files(l)
+    return sherpa_onnx.OnlineRecognizer.from_transducer(
+        tokens=tok, encoder=enc, decoder=dec, joiner=join,
+        num_threads=2, sample_rate=RATE, feature_dim=80, decoding_method="greedy_search",
+        enable_endpoint_detection=True,
+        rule1_min_trailing_silence=2.4, rule2_min_trailing_silence=1.0, rule3_min_utterance_length=30)
+
+
+def sentence(t):
+    # the models write all lower case (Russian) or all capitals (English), without punctuation: as a sentence
+    if t.isupper():
+        t = re.sub(r"\bi\b", "I", t.lower())
+    return t[:1].upper() + t[1:]
+
+
+def hear(chunks, l):
+    """chunks: float32 arrays at 16 kHz. Prints the text so far whenever it changes."""
+    rec = recogniser(l)
+    stream = rec.create_stream()
+    done, last = [], None
+    for samples in chunks:
+        stream.accept_waveform(RATE, samples)
+        while rec.is_ready(stream):
+            rec.decode_stream(stream)
+        part = rec.get_result(stream).strip()
+        if rec.is_endpoint(stream):
+            if part:
+                done.append(part)
+            rec.reset(stream)
+            part = ""
+        line = sentence(part or (done[-1] if done else ""))
+        text = sentence(" ".join(done + ([part] if part else [])))
+        if (text, line) != last and (text or last):
+            last = (text, line)
+            print(json.dumps({"text": text, "line": line}, ensure_ascii=False), flush=True)
+
+
+def mic():
+    argv = ["pw-record", "--raw", "--rate", str(RATE), "--channels", "1", "--format", "f32", "--latency", "50ms"]
+    p = subprocess.Popen(argv + ["-"], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
+    signal.signal(signal.SIGTERM, lambda *_: (p.terminate(), sys.exit(0)))
+    return p
+
+
+def frames(p):
+    import numpy as np
+    step = RATE // 10 * 4                          # 0.1 s of float32
+    try:
+        while True:
+            b = p.stdout.read(step)
+            if not b:
+                break
+            yield np.nan_to_num(np.frombuffer(b[: len(b) // 4 * 4], dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+    finally:
+        p.terminate()
+
+
+def wav(path):
+    import wave, numpy as np
+    with wave.open(path) as w:
+        a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768
+    for i in range(0, len(a), RATE // 10):
+        yield a[i:i + RATE // 10]
+        if "--pace" in sys.argv:                   # as fast as it was spoken (to see the card follow it)
+            time.sleep(0.1)
+    yield np.zeros(RATE, dtype=np.float32)
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
+    l = lang()
+    if cmd == "check":
+        print(missing(l) or "ok")
+        return
+    if cmd == "setup":
+        setup(l)
+        return
+    # everything below runs inside the venv (sherpa-onnx is not in the system Python)
+    py = os.path.join(VENV, "bin", "python")
+    if os.path.realpath(sys.prefix) != os.path.realpath(VENV):
+        if not os.path.exists(py):
+            print(json.dumps({"error": "sherpa-onnx"}), flush=True)
+            sys.exit(1)
+        os.execv(py, [py, "-I", os.path.abspath(__file__)] + sys.argv[1:])
+    m = missing(l)
+    if m:
+        print(json.dumps({"error": m}), flush=True)
+        sys.exit(1)
+    try:
+        # the microphone opens before the model loads (~0.3 s), so the first word is not lost
+        hear(wav(sys.argv[2]) if cmd == "file" else frames(mic()), l)
+    except (KeyboardInterrupt, BrokenPipeError):
+        pass
+
+
+if __name__ == "__main__":
+    main()

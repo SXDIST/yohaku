@@ -22,6 +22,7 @@ Item {
         : vox.busy ? "Writing what it heard…"
         : vox.up ? "Ready · " + model + where
         : !vox.svc.unit ? "Installed, but not set up to run in the background."
+        : vox.svc.failed ? "Voxtype stopped with an error. Start tries again."
         : "Off. Voice typing below turns it on."
     // the one fix: install (Arch: the AUR package), set up the service, or Voxtype's own check
     readonly property var action: !vox.checked ? null
@@ -29,6 +30,7 @@ Item {
               'if command -v paru >/dev/null; then paru -S voxtype-bin; elif command -v yay >/dev/null; then yay -S voxtype-bin; '
               + 'else echo "Install Voxtype from https://voxtype.io (packages for Arch, Debian, Fedora, Nix)."; xdg-open https://voxtype.io; fi; '
               + 'printf "\\nPress Enter to close. "; read _']))]
+        : vox.svc.failed && !vox.up ? ["Start", () => vox.setService(true)]
         : !vox.svc.unit && !vox.up ? ["Set up", () => Niri.spawn(Prefs.termArgv(["sh", "-c", 'voxtype setup systemd; printf "\\nPress Enter to close. "; read _']))]
         : ["Check", () => Niri.spawn(Prefs.termArgv(["sh", "-c", 'voxtype -c "$1" doctor; printf "\\nPress Enter to close. "; read _', "sh", vox.config]))]
 

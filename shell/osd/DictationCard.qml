@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import qs
@@ -9,8 +10,10 @@ import qs.services
 // Dictation (Voxtype, services/Dictation): a small card above the bottom edge (or under the bar) while it
 // listens and writes, then a moment of how it went. The voice is drawn as the spectrum's dots: the last 2.5 s
 // of the microphone's level, mirrored about a centre line, new sound entering at the right. The word types
-// itself like the OSD's: Listening → Writing → "42 characters". A click on the card stops and writes now;
-// × throws the recording away. The window exists only while shown and never takes the keyboard.
+// itself like the OSD's: Listening → Writing → "42 characters". With Words as you speak on, the word is the
+// phrase being said (a draft, services/Dictation), typed on as it is heard, and the card ends on what Voxtype
+// typed; a long phrase scrolls, its start fading under the left edge. A click on the card stops and writes
+// now; × throws the recording away. The window exists only while shown and never takes the keyboard.
 Scope {
     id: root
     readonly property bool on: Prefs.data.dictCard
@@ -21,7 +24,11 @@ Scope {
     readonly property real cardH: Theme.px(48)
 
     // what the card says, typed like the OSD's words: the old text backspaces to the shared start, the new types on
-    readonly property string target: Dictation.listening ? "Listening" : Dictation.busy ? "Writing" : Dictation.resultText
+    readonly property bool liveOn: Dictation.liveLang !== ""
+    readonly property bool wordsShown: Dictation.active ? Dictation.liveLine !== "" : !!Dictation.result && Dictation.result.kind === "ok" && Dictation.typedText !== ""
+    readonly property string target: Dictation.active && Dictation.liveLine ? Dictation.liveLine
+        : Dictation.listening ? "Listening" : Dictation.busy ? "Writing"
+        : root.wordsShown ? Dictation.typedText : Dictation.resultText
     property string typed: ""
     onTargetChanged: kick()
     onWantChanged: if (want) { typed = ""; kick(); }
@@ -33,11 +40,19 @@ Scope {
         id: typer
         repeat: true
         interval: Math.round(44 * Theme._m)
+        // one character a step; a long way behind (a phrase heard faster than it types) takes several, so the
+        // words never lag more than half a second
         onTriggered: {
-            const t = root.target;
-            if (!t.startsWith(root.typed)) { root.typed = root.typed.slice(0, -1); interval = Math.round(22 * Theme._m); }
-            else if (root.typed.length < t.length) { root.typed = t.slice(0, root.typed.length + 1); interval = Math.round(44 * Theme._m); }
-            else stop();
+            const t = root.target, d = root.typed;
+            if (!t.startsWith(d)) {
+                let k = 0;
+                while (k < d.length && d[k] === t[k]) k++;
+                root.typed = d.slice(0, d.length - Math.max(1, Math.ceil((d.length - k) / 8)));
+                interval = Math.round(22 * Theme._m);
+            } else if (d.length < t.length) {
+                root.typed = t.slice(0, d.length + Math.max(1, Math.ceil((t.length - d.length) / 10)));
+                interval = Math.round(44 * Theme._m);
+            } else stop();
         }
     }
 
@@ -52,7 +67,7 @@ Scope {
             margins.bottom: Theme.s8
             margins.top: Theme.s3
             exclusionMode: root.top ? ExclusionMode.Normal : ExclusionMode.Ignore
-            implicitWidth: Theme.px(440)
+            implicitWidth: Theme.px(root.liveOn ? 680 : 440)
             implicitHeight: root.cardH + Theme.px(12)
             color: "transparent"
             mask: Region { item: box }                       // only the card takes the pointer
@@ -143,24 +158,65 @@ Scope {
                         }
                     }
 
-                    // the word, in the display face like the OSD's
-                    Typed {
-                        id: word
+                    // the word, in the display face like the OSD's; with the words as you speak, a window onto
+                    // the end of the phrase
+                    Item {
+                        id: words
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.typed
-                        font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(15), weight: Font.Light, italic: true })
-                        color: Dictation.resultBad && !box.live ? Theme.signal : Theme.ink
-                        // the whole word's room, so the card does not shrink and grow under a backspacing typer
-                        width: Math.max(advance, metrics.advanceWidth)
-                        TextMetrics { id: metrics; font: word.font; text: root.target }
-                        Rectangle {
-                            x: parent.advance + Theme.px(3)
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 1; height: Theme.px(13)
-                            color: parent.color
-                            opacity: typer.running ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
+                        // the whole word's room, so the card does not shrink and grow under a backspacing typer;
+                        // spoken words only widen it (up to `most`) until the card goes
+                        readonly property real most: Theme.px(360)
+                        readonly property real need: Math.max(word.advance, metrics.advanceWidth) + Theme.px(5)
+                        property real grown: 0
+                        onNeedChanged: if (root.wordsShown) grown = Math.min(most, Math.max(grown, need))
+                        width: root.wordsShown ? Math.max(grown, Math.min(most, need)) : need
+                        height: word.implicitHeight
+                        clip: root.wordsShown
+                        Behavior on width { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph } }
+                        Typed {
+                            id: word
+                            // the end stays in view: what does not fit slides out at the left
+                            x: Math.min(0, words.width - advance - Theme.px(5))
+                            Behavior on x { NumberAnimation { duration: Theme.mFast; easing.type: Easing.OutCubic } }
+                            text: root.typed
+                            font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(15), weight: Font.Light, italic: true })
+                            color: Dictation.resultBad && !box.live ? Theme.signal : root.wordsShown && !box.live ? Theme.ink2 : Theme.ink
+                            Behavior on color { ColorAnimation { duration: Theme.mBase } }
+                            TextMetrics { id: metrics; font: word.font; text: root.wordsShown ? "" : root.target }
+                            Rectangle {
+                                x: parent.advance + Theme.px(3)
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 1; height: Theme.px(13)
+                                color: parent.color
+                                opacity: typer.running ? 1 : 0
+                                Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
+                            }
                         }
+                        // the start of a long phrase fades out at the edge instead of being cut: the words
+                        // themselves go transparent (a fill over them would show against the grain); only
+                        // while something is out of view
+                        layer.enabled: word.x < -1
+                        layer.effect: MultiEffect {
+                            maskEnabled: true
+                            maskSource: fade
+                            maskThresholdMin: 0
+                            maskSpreadAtMin: 1
+                        }
+                    }
+                    Item {
+                        id: fade
+                        visible: false
+                        layer.enabled: true
+                        width: words.width; height: words.height
+                        Rectangle {
+                            width: Theme.px(32); height: parent.height
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0; color: "transparent" }
+                                GradientStop { position: 1; color: "white" }
+                            }
+                        }
+                        Rectangle { x: Theme.px(32); width: parent.width - x; height: parent.height; color: "white" }
                     }
 
                     // the voice: two dot matrices about a centre line, the lower one mirrored
