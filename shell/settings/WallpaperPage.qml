@@ -6,68 +6,28 @@ import qs
 import qs.components
 import qs.services
 
-// The Wallpaper page: what it is now, a picture to make it from, and how. Any change remakes it (half a
-// second after the last one, with scripts/yohaku-wall) and the new one fades in; Ctrl Z works as anywhere.
-// Dots are stored at their grid (1280×720 for 2560×1440: 2 px dots; 4 px read as blocky pixels); the grain is the shell's layer.
-// Each made wallpaper is a new file (wall-<time>.png in the state dir); the one before is deleted.
+// The Wallpaper page: what it is now, a picture to make it from, and how. Any change remakes it (services/Wall,
+// half a second after the last one) and the new one fades in; Ctrl Z works as anywhere. Super+W chooses among
+// the pictures of a folder (walls/Walls.qml); which folder is chosen here.
 Column {
     id: root
     width: parent ? parent.width : 0
     spacing: Theme.px(26)
 
-    readonly property string dir: Quickshell.env("HOME") + "/.local/state/yohaku"
-    readonly property string script: Quickshell.shellDir + "/../scripts/yohaku-wall"
-    property string error: ""
-    readonly property bool making: maker.running || settle.running
-    // the largest output, in pixels: what to make it for
-    readonly property size target: {
-        let w = 2560, h = 1440;
-        for (const s of Quickshell.screens) {
-            const r = s.devicePixelRatio || 1;
-            if (s.width * r * s.height * r > w * h) { w = Math.round(s.width * r); h = Math.round(s.height * r); }
-        }
-        return Qt.size(w, h);
-    }
+    readonly property string error: Wall.error
+    readonly property bool making: Wall.making
+    readonly property size target: Wall.target
 
-    function make() {
-        error = "";
-        if (!Prefs.wallSource || Prefs.wallMode === "photo") return;
-        // letters need more ink than dots to read the same: the slider's middle is each one's own default
-        const ink = Math.min(1, Prefs.wallMode === "ascii" ? Prefs.wallInk * 0.9 / 0.48 : Prefs.wallInk).toFixed(3);
-        const stamp = Date.now(), out = dir + "/wall-" + stamp + ".png";
-        maker.out = out; maker.stamp = stamp;
-        maker.command = ["sh", "-c",
-            'd=$1; shift; mkdir -p "$d" && "$@" && find "$d" -maxdepth 1 -name "wall-*.png" ! -name "${0##*/}" -delete',
-            out, dir, script, "-m", Prefs.wallMode, "-p", Prefs.wallPlace, "--ink", String(ink),
-            "--invert", Prefs.wallInvert, "-W", String(target.width), "-H", String(target.height),
-            "--grain", "0"].concat(Prefs.wallMode === "dots" ? ["--grid", "-s", "2"] : []).concat([
-            Prefs.wallSource, out]);
-        maker.running = true;
-    }
-    Timer { id: settle; interval: 500; onTriggered: root.make() }
-    Connections {
-        target: Prefs
-        function onWallSourceChanged() { settle.restart(); }
-        function onWallModeChanged() { settle.restart(); }
-        function onWallPlaceChanged() { settle.restart(); }
-        function onWallInkChanged() { settle.restart(); }
-        function onWallInvertChanged() { settle.restart(); }
-    }
-    Process {
-        id: maker
-        property string out
-        property real stamp
-        stderr: StdioCollector { id: err }
-        onExited: code => {
-            if (code === 0) { Prefs.wallFile = out; Prefs.wallStamp = stamp % 2147483647; }
-            else root.error = (err.text.trim().split("\n").pop() || "it stopped (" + code + ")").replace(/^yohaku-wall: /, "");
-        }
-    }
     Process {
         id: chooser
         command: ["zenity", "--file-selection", "--title=Choose a picture",
                   "--file-filter=Pictures | *.png *.jpg *.jpeg *.webp *.avif *.bmp *.tif *.tiff *.gif", "--file-filter=All files | *"]
         stdout: StdioCollector { onStreamFinished: { const p = text.trim(); if (p) Edits.set("wallSource", p, "Picture"); } }
+    }
+    Process {
+        id: folderChooser
+        command: ["zenity", "--file-selection", "--directory", "--title=The folder Super+W chooses from", "--filename=" + Wall.folder + "/"]
+        stdout: StdioCollector { onStreamFinished: { const p = text.trim(); if (p) Edits.set("wallDir", p, "Folder"); } }
     }
 
     // ── what it looks like now ───────────────────────────────────────────
@@ -132,6 +92,25 @@ Column {
                 TextButton { text: "Choose…"; enabled: !chooser.running; onClicked: chooser.running = true }
                 TextButton { text: "Bundled"; quiet: true; visible: !!Prefs.wallSource
                     onClicked: { Edits.set("wallSource", "", "Picture"); Prefs.wallFile = ""; } }
+            }
+            // the folder of the chooser on Super+W
+            Item { width: 1; height: Theme.px(14) }
+            Label { text: "Folder" }
+            Text {
+                width: parent.width
+                text: Wall.folder.replace(Quickshell.env("HOME"), "~")
+                color: Theme.ink2; font.family: Theme.fMono; font.pixelSize: Theme.px(11); elide: Text.ElideMiddle
+            }
+            Text {
+                width: parent.width; wrapMode: Text.WordWrap
+                text: Ui.modKey + " W chooses among its pictures"
+                color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(12.5)
+            }
+            Item { width: 1; height: Theme.px(2) }
+            Row {
+                spacing: Theme.px(10)
+                TextButton { text: "Folder…"; quiet: true; enabled: !folderChooser.running; onClicked: folderChooser.running = true }
+                TextButton { text: "Open"; quiet: true; onClicked: { Ui.settings = false; Ui.show("walls"); } }
             }
             Text {
                 width: parent.width; visible: !!root.error; wrapMode: Text.WordWrap

@@ -57,7 +57,7 @@ services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon),
 components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label, Icon (+ icons.js, generated),
                      IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
                      icon in bone, or as dots), Scroll / ScrollList (+ SmoothWheel: see Scrolling below)
-shaders/             spectrum.frag (dot-matrix spectrum, one quad), cover.frag, icon.frag (app icons), fade.frag; .qsb built by
+shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), icon.frag (app icons), fade.frag; .qsb built by
                      scripts/build-shaders.sh
 services/NiriConf    what niri gets from Settings → ~/.local/state/yohaku/niri.kdl (see Settings below)
 services/binds.js    the shortcuts Settings can change, as niri/config.kdl binds them
@@ -75,6 +75,8 @@ capture/             screenshots (services/Shot): Capture (the frozen screen: ar
                      levels: yohaku-shot levels, two parec, only while shown); scripts/yohaku-record runs the
                      recorder apart from the shell
 calendar/            the calendar under the clock: Calendar (the window), Month, WeatherView
+walls/               the wallpaper chooser on Super+W: Walls (the window), Tile (a thumbnail in dots); services/Wall
+                     makes the wallpaper and lists the folder (scripts/yohaku-walls: freedesktop thumbnails)
 osd/                 Osd (volume, layout…), DictationCard (Voxtype listening and writing)
 bar/ wallpaper/ launcher/ hotkeys/ notifications/ lock/ control/ player/
 ```
@@ -135,6 +137,10 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
 - **Wallpaper**: a picture (zenity file chooser), drawn as dots, letters or the photo itself; placement, ink,
   negative. Any change remakes it with `scripts/yohaku-wall` half a second later (`--grid`: dots stay at the
   dot grid, 1280×720 in shaded 2 px dots, ~150 KB). A photo is decoded at screen size. The lock screen uses the same.
+  The file's name carries a hash of what it was made from, so a shell that starts or reloads does not make it again.
+  **Super+W** chooses among the pictures of a folder (chosen on this page, else `~/Pictures/Wallpapers`): thumbnails
+  in dots (the covers' shader), the chosen one as `yohaku-wall` really draws it (small, cached in `~/.cache/yohaku/walls`),
+  the style as tabs; nothing changes until Enter, which is one step of Settings' undo.
 - **Bar**: a live preview of the bar on top (the real `BarBody`, laid out at 1100 px and scaled, no cava of its
   own). Position top or bottom: panels, menus and the tray's menus then open upward. "When it matters" items
   show only while true: offline (after 4 s), REC with the time (niri screencasts), the app using the microphone

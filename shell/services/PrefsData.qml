@@ -60,6 +60,7 @@ JsonAdapter {
     property string wallInvert: "auto"
     property string wallFile: ""
     property int wallStamp: 0
+    property string wallDir: ""
 
     property bool nightLight: false
     property string nightFrom: "21:00"

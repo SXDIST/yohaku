@@ -94,7 +94,7 @@ const PAGES = [
     ] },
   ] },
 { id: "wallpaper", group: "Look", icon: "image", title: "Wallpaper", sub: "Any picture, drawn the Yohaku way: dots or letters in bone, or as it is.",
-  groups: [ { title: "", rows: [ { t: "custom", src: "WallpaperPage.qml", kw: "wallpaper background picture image dots ascii photo ink invert placement" } ] } ] },
+  groups: [ { title: "", rows: [ { t: "custom", src: "WallpaperPage.qml", kw: "wallpaper background picture image dots ascii photo ink invert placement folder chooser super w" } ] } ] },
 { id: "bar", group: "Look", icon: "panel-top", title: "Bar", sub: "What the bar shows, and when. Quiet by default: things appear only while they matter.",
   top: "BarPreview.qml",
   groups: [

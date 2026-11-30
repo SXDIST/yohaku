@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""yohaku-walls: the pictures of a folder for the wallpaper chooser (Super+W), with thumbnails.
+
+  yohaku-walls DIR      one JSON line per picture, newest first:
+                        {"path", "name", "w", "h", "bytes", "mtime", "thumb"}
+
+Thumbnails are the shared freedesktop ones (~/.cache/thumbnails/{x-large,large}/<md5 of the URI>.png,
+the cache file managers fill too): a fresh one is used as it is, a missing or stale one is made as
+"large" (256 px), per the Thumbnail Managing Standard, so others can use it in turn. The pictures that
+already have one are printed at once; the rest follow as their thumbnails are made, several at a time.
+
+Needs: python-pillow.
+"""
+import hashlib, json, os, sys, urllib.parse
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from pathlib import Path
+
+from PIL import Image, PngImagePlugin
+
+EXT = {".png", ".jpg", ".jpeg", ".webp", ".avif", ".bmp", ".tif", ".tiff", ".gif"}
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "thumbnails"
+
+
+def uri(p):
+    return "file://" + urllib.parse.quote(str(p))
+
+
+def fresh(thumb, mtime):
+    """The thumbnail exists and says it was made from this version of the picture."""
+    try:
+        with Image.open(thumb) as t:
+            return int(float(t.info.get("Thumb::MTime", -1))) == mtime, t.info
+    except Exception:
+        return False, {}
+
+
+def make(path, mtime, size):
+    """A 256 px "large" thumbnail, written atomically; returns (thumb, w, h) or ("", w, h)."""
+    u = uri(path)
+    out = CACHE / "large" / (hashlib.md5(u.encode()).hexdigest() + ".png")
+    w = h = 0
+    try:
+        with Image.open(path) as im:
+            w, h = im.size
+            im.draft("RGB", (512, 512))         # JPEG: decode at 1/2…1/8 scale, much faster
+            im.seek(0)
+            im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB")
+            im.thumbnail((256, 256), Image.LANCZOS)
+            meta = PngImagePlugin.PngInfo()
+            meta.add_text("Thumb::URI", u)
+            meta.add_text("Thumb::MTime", str(mtime))
+            meta.add_text("Thumb::Size", str(size))
+            meta.add_text("Thumb::Image::Width", str(w))
+            meta.add_text("Thumb::Image::Height", str(h))
+            meta.add_text("Software", "yohaku-walls")
+            out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            tmp = out.with_suffix(f".{os.getpid()}.tmp")
+            im.save(tmp, "PNG", pnginfo=meta)
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, out)
+        return str(out), w, h
+    except Exception:
+        return "", w, h
+
+
+def size_of(path):
+    try:
+        with Image.open(path) as im:      # reads the header only
+            return im.size
+    except Exception:
+        return 0, 0
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
+        sys.exit(__doc__.split("\n\n")[1])
+    d = Path(sys.argv[1]).expanduser()
+    if not d.is_dir():
+        sys.exit(f"yohaku-walls: no such folder: {d}")
+    pics = []
+    for e in os.scandir(d):
+        if e.name.startswith(".") or Path(e.name).suffix.lower() not in EXT:
+            continue
+        try:
+            if not e.is_file():
+                continue
+            st = e.stat()
+        except OSError:
+            continue
+        pics.append((st.st_mtime, e.path, e.name, int(st.st_mtime), st.st_size))
+    pics.sort(reverse=True)
+
+    def emit(path, name, mtime, size, thumb, w, h):
+        print(json.dumps({"path": path, "name": name, "w": w, "h": h, "bytes": size, "mtime": mtime, "thumb": thumb},
+                         ensure_ascii=False), flush=True)
+
+    todo = []
+    for _, path, name, mtime, size in pics:
+        h = hashlib.md5(uri(path).encode()).hexdigest() + ".png"
+        for kind in ("x-large", "large"):
+            ok, info = fresh(CACHE / kind / h, mtime)
+            if ok:
+                w, hh = int(info.get("Thumb::Image::Width", 0) or 0), int(info.get("Thumb::Image::Height", 0) or 0)
+                if not (w and hh):
+                    w, hh = size_of(path)
+                emit(path, name, mtime, size, str(CACHE / kind / h), w, hh)
+                break
+        else:
+            todo.append((path, name, mtime, size))
+    if not todo:
+        return
+    with ProcessPoolExecutor(max_workers=min(len(todo), max(2, (os.cpu_count() or 4) // 2))) as ex:
+        jobs = {ex.submit(make, p, m, s): (p, n, m, s) for p, n, m, s in todo}
+        for f in as_completed(jobs):
+            p, n, m, s = jobs[f]
+            thumb, w, h = f.result()
+            emit(p, n, m, s, thumb, w, h)
+
+
+if __name__ == "__main__":
+    main()

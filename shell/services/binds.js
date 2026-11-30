@@ -13,6 +13,7 @@ const SHELL = ["Shell", [
     ["control", "Control centre", "Mod+C", 'spawn "yohaku" "control";', true],
     ["player", "Music player", "Mod+M", 'spawn "yohaku" "player";', true],
     ["calendar", "Calendar and weather", "", 'spawn "yohaku" "calendar";', true],
+    ["walls", "Wallpaper", "Mod+W", 'spawn "yohaku" "walls";', true],
     ["dnd", "Do not disturb", "Mod+N", 'spawn "yohaku" "dnd";', true],
     ["lock", "Lock", "Mod+L", 'spawn "yohaku" "lock";', true],
     ["hotkeys", "All shortcuts", "Mod+Slash", 'spawn "yohaku" "keys";', true],

@@ -34,6 +34,8 @@ Lazy {
             { group: "Launcher", items: [
                 ["Open", "Return"], ["Actions of the row", "Tab"], ["Apps / windows", "Ctrl+Tab"],
                 ["Run in a terminal", "Shift+Return"], ["Move", "Up Down"], ["Close", "Escape"]] },
+            { group: "Wallpaper", items: [
+                ["Set", "Return"], ["Dots / letters / photo", "Tab"], ["Move", "Left Right"], ["Close", "Escape"]] },
             { group: "Player", items: [
                 ["Play / pause", "Space"], ["Seek", "Left Right"], ["Lyrics / equalizer", "Tab"]] },
             { group: "Settings window", items: [

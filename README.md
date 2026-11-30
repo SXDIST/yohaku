@@ -159,6 +159,7 @@ The keys follow three rules, so most of them can be guessed:
 | Super+Space | launcher: apps and open windows, arithmetic, web search, a command in the terminal |
 | Super+/ | every shortcut, on one sheet |
 | Super+S · Super+C · Super+M | Settings · control centre · music player |
+| Super+W | wallpaper: the pictures of a folder in dots, the chosen one as it will be, its style |
 | Super+N · Super+L | do not disturb · lock |
 | Super+T (or Super+Enter) · Super+B · Super+E | terminal · browser · files |
 | Super+Q · Super+Tab | close the window · overview of everything open |

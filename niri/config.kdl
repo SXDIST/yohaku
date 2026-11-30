@@ -49,6 +49,7 @@ binds {
     Mod+S repeat=false { spawn "yohaku" "settings"; }
     Mod+C repeat=false { spawn "yohaku" "control"; }
     Mod+M repeat=false { spawn "yohaku" "player"; }
+    Mod+W repeat=false { spawn "yohaku" "walls"; }
     Mod+N repeat=false { spawn "yohaku" "dnd"; }
     Mod+L repeat=false { spawn "yohaku" "lock"; }
     Mod+Slash repeat=false { spawn "yohaku" "keys"; }

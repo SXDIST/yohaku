@@ -1,7 +1,8 @@
 #version 440
-// The cover as the player's dot matrix: square dots of one size on a grid, each as bright as the picture is
-// there (the spectrum's shading), dark parts left as the faint unlit grid. A new cover replaces the old one
-// dot by dot in Bayer order as `progress` runs 0 → 1.
+// A picture as the player's dot matrix (covers, the wallpaper chooser): square dots of one size on a grid, each
+// as bright as the picture is there (the spectrum's shading), dark parts left as the faint unlit grid. A new
+// picture replaces the old one dot by dot in Bayer order as `progress` runs 0 → 1. The picture fills the item
+// (`frame` = its width / height, 1 for a cover), cropped about its centre.
 // The sources are the covers decoded at one texel per dot of the largest size (`texels`): there a dot reads its
 // texel exactly; smaller sizes average four taps. A light unsharp mask against the four neighbouring dots and
 // an S-curve keep edges and faces legible at a hundred dots across.
@@ -22,6 +23,7 @@ layout(std140, binding = 0) uniform buf {
     float aspect0;     // width / height of each source (centre-cropped to a square)
     float aspect1;
     float texels;      // the sources' size
+    float frame;       // the item's width / height: what the sources are cropped to
 };
 layout(binding = 1) uniform sampler2D src0;
 layout(binding = 2) uniform sampler2D src1;
@@ -31,9 +33,11 @@ float bayer2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75)))
 float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
 float bayer8(vec2 a) { return bayer4(0.5 * a) * 0.25 + bayer2(a); }
 
-vec2 crop(vec2 uv, float aspect) {          // centre square of a non-square cover
-    if (aspect > 1.0) uv.x = 0.5 + (uv.x - 0.5) / aspect;
-    else if (aspect > 0.0) uv.y = 0.5 + (uv.y - 0.5) * aspect;
+vec2 crop(vec2 uv, float aspect) {          // the centre of a source shaped otherwise than the item
+    if (aspect <= 0.0) return uv;
+    float r = aspect / max(frame, 0.01);
+    if (r > 1.0) uv.x = 0.5 + (uv.x - 0.5) / r;
+    else uv.y = 0.5 + (uv.y - 0.5) * r;
     return uv;
 }
 float lum(vec4 t) { return dot(t.rgb, vec3(0.2126, 0.7152, 0.0722)); }

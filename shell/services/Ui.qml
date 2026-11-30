@@ -26,7 +26,7 @@ Singleton {
         return "Super";
     }
 
-    property string open: ""            // the one popup that is open: "launcher", "control", "player", "calendar", "keys"
+    property string open: ""            // the one popup that is open: "launcher", "control", "player", "calendar", "keys", "walls"
     property string page: ""            // drill-in page of the control centre: "network", "bluetooth", "sound"
     property bool locked: false
     // the Settings window: a window of its own, open beside the popups

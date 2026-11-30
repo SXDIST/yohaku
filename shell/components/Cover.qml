@@ -1,8 +1,9 @@
 import QtQuick
 import qs
 
-// The track's cover as the player's dot matrix (shaders/cover.frag): square dots with the picture's shading,
+// The track's cover as the player's dot matrix (shaders/picture.frag): square dots with the picture's shading,
 // black left as the faint unlit grid. A new cover replaces the old one dot by dot in Bayer order (700 ms).
+// Any picture works the same way (the wallpaper chooser): it fills the item, cropped about its centre.
 // Two small images take turns: the one being shown and the previous one; each is decoded at one pixel per
 // dot of the largest size (112² ≈ 50 KB of texture).
 Item {
@@ -12,6 +13,7 @@ Item {
     property real gap: Theme.px(1)
     property real off: 0.055
     property int texels: 112                 // the decoded cover's size: one pixel per dot at the largest
+    property int duration: 700               // the dissolve from one picture to the next
 
     property int cur: 1                      // which image holds the cover on screen (a loads first)
     property real progress: 1
@@ -36,7 +38,7 @@ Item {
         progress = 0;
         reveal.restart();
     }
-    NumberAnimation { id: reveal; target: root; property: "progress"; from: 0; to: 1; duration: 700; easing.type: Easing.InOutCubic }
+    NumberAnimation { id: reveal; target: root; property: "progress"; from: 0; to: 1; duration: root.duration; easing.type: Easing.InOutCubic }
 
     component Src: Image {
         visible: false
@@ -66,6 +68,7 @@ Item {
         property real aspect0: was.aspect
         property real aspect1: now.aspect
         property real texels: root.texels
-        fragmentShader: Qt.resolvedUrl("../shaders/cover.frag.qsb")
+        property real frame: height > 0 ? width / height : 1
+        fragmentShader: Qt.resolvedUrl("../shaders/picture.frag.qsb")
     }
 }

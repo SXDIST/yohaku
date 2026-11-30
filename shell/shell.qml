@@ -19,6 +19,7 @@ import qs.osd
 import qs.services
 import qs.settings
 import qs.wallpaper
+import qs.walls
 
 // Always present: wallpaper and bar on each output. Everything else is created when it is needed and
 // destroyed when it is done (components/Lazy.qml).
@@ -26,6 +27,7 @@ ShellRoot {
     // services that act without anything on screen asking for them
     readonly property bool _nightLight: NightLight.on       // wlsunset follows the preference from login
     readonly property string _niri: NiriConf.path           // niri's part of the settings is written from the start
+    readonly property bool _wall: Wall.making               // a changed wallpaper is remade, whoever changed it
 
     // Settings → Appearance and Bar reach the design tokens here (Theme is below the services)
     Binding { target: Theme; property: "scale"; value: Prefs.uiScale }
@@ -60,6 +62,7 @@ ShellRoot {
     }
 
     Launcher {}
+    Walls {}
     Hotkeys {}
     // the launcher opens at once: the desktop entries are scanned at idle after start, not on first open
     Timer { interval: 2000; running: true; onTriggered: DesktopEntries.applications.values.length }
@@ -88,6 +91,7 @@ ShellRoot {
         function page(name: string): void { Ui.show("control"); Ui.page = name; }
         function player(): void { Ui.toggle("player"); }
         function calendar(): void { Ui.toggle("calendar"); }
+        function walls(): void { Ui.toggle("walls"); }
         // yohaku dictate [toggle|stop|cancel|again]: Voxtype starts or stops listening, throws it away, or types the last one again
         function dictate(what: string): void {
             if (what === "cancel") Dictation.cancel(); else if (what === "stop") Dictation.stop();
