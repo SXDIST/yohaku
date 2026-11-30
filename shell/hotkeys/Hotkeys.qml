@@ -34,6 +34,15 @@ Lazy {
                 ["Play / pause", "Space"], ["Seek", "Left Right"], ["Lyrics / equalizer", "Tab"]] },
             { group: "Settings window", items: [
                 ["Search", "Slash"], ["Undo", "Ctrl+Z"], ["Pages", "Ctrl+Page_Up Ctrl+Page_Down"]] },
+            // niri binds of the wheel (niri/config.kdl): Settings cannot record a wheel, so they are listed here
+            { group: "Mouse", items: [
+                ["Workspaces", "Mod+Wheel"], ["Windows", "Mod+Shift+Wheel"]] },
+            { group: "Screenshot", items: [
+                ["Area / text", "A T"], ["Whole screen", "Space"], ["Keep (copy and save)", "Return"], ["Copy only / save only", "Ctrl+C Ctrl+S"],
+                ["Edit", "E"], ["Copy the text in it", "Ctrl+Shift+C"], ["Pointer in the shot", "P"], ["Nudge / resize", "Left Shift+Left"], ["Step back", "Escape"]] },
+            { group: "Screenshot editor", items: [
+                ["Select / pen / marker", "V P M"], ["Line / arrow", "L A"], ["Box / oval", "B O"], ["Number / text / hide", "N T H"],
+                ["Crop / turn", "C R"], ["Size", "1 2 3"], ["Undo / redo", "Ctrl+Z Ctrl+Shift+Z"], ["Copy / save", "Ctrl+C Ctrl+S"]] },
         ]
         // [{group, rows: [{title, keys: [[cap, cap…], …]}]}]; a key "A B" is two alternatives
         readonly property var groups: {
@@ -53,7 +62,10 @@ Lazy {
                             rows.push({ title: title, keys: [B.pretty(it.def.replace(/\d$/, "1…5"), Ui.modKey)] });
                         continue;
                     }
-                    rows.push({ title: it.title, keys: [B.pretty(k, Ui.modKey)] });
+                    // a second key for the same action (Terminal: T and Return) joins the first one's row
+                    const same = rows.find(r => r.title === it.title);
+                    if (same) same.keys.push(B.pretty(k, Ui.modKey));
+                    else rows.push({ title: it.title, keys: [B.pretty(k, Ui.modKey)] });
                 }
                 if (rows.length) out.push({ group: g.group, rows: rows });
             }

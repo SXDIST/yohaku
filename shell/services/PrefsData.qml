@@ -146,9 +146,14 @@ JsonAdapter {
     property var rules: []                   // [{app, title, float, max, full, width, ws, output, opacity, noShare}]
     property var workspaces: []              // [{name, output}]
     property real motionSpeed: 1             // niri's animations: 2 = twice as slow
-    // screenshots
-    property bool shotPointer: true
-    property bool shotDisk: true             // also saved to the folder (always copied)
+    // screenshots (shell/capture)
+    property bool shotPointer: false         // the pointer in the shot (P switches it in the overlay)
+    property bool shotDisk: true             // kept in the screenshots folder
+    property bool shotCopy: true             // put on the clipboard
+    property string shotFormat: "png"        // "png" · "jpg"
+    property bool shotCard: true             // the shot's thumbnail in the corner a few seconds
+    property bool shotRead: true             // the words on the frozen screen are read at once (Text mode)
+    property string shotTranslate: ""        // translate into: "" = the system's language
     // power
     property string powerKey: "sleep"        // what the power button does: "sleep" (niri) · "system" (logind)
     property bool lidLock: true

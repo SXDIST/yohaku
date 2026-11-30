@@ -59,6 +59,16 @@ panels. Type to filter.
 
 <p align="center"><img src="docs/media/keys.gif" alt="The shortcuts sheet, then filtered to what moves windows"></p>
 
+### Screenshots
+
+Super+Shift+S (or Print) freezes the screen. Drag a region or click a window (the one under the pointer
+lights up), or switch to **Text**: the words on the screen are read in the background (tesseract), so you can
+drag across them, copy, fix, translate or search them. Enter copies and saves the shot; it then waits a few
+seconds as a thumbnail in the corner: click it to open the editor, drag it into any app. The editor has a
+pen, marker, lines and arrows, boxes, ovals, numbers, text, pixelate, crop, turn and mirror, and an eye that
+finds mail addresses, phone and card numbers, keys and IP addresses in the picture and hides them.
+Shift+Print keeps the whole screen at once, Alt+Print the focused window.
+
 ### Control centre, notifications, lock
 
 <table>
@@ -102,7 +112,7 @@ Packages, by distribution (the installer prints the exact line for yours):
 
 | | needed | for parts of Settings |
 |---|---|---|
-| Arch | `niri quickshell wireplumber pipewire playerctl wl-clipboard libnotify networkmanager xdg-utils fontconfig qt6ct` | `kitty cava bluez-utils brightnessctl ddcutil power-profiles-daemon zenity imagemagick wlsunset fprintd adw-gtk3`, AUR `phinger-cursors wl-mirror` |
+| Arch | `niri quickshell wireplumber pipewire playerctl wl-clipboard libnotify networkmanager xdg-utils fontconfig qt6ct` | `kitty cava bluez-utils brightnessctl ddcutil power-profiles-daemon zenity imagemagick wlsunset fprintd grim tesseract-data-eng translate-shell python-pillow adw-gtk3`, AUR `phinger-cursors wl-mirror` |
 | Fedora | the same names; Quickshell from the `errornointernet/quickshell` COPR | |
 | openSUSE, Debian/Ubuntu | see `./install.sh --check` | Quickshell may need building: [quickshell.org](https://quickshell.org/docs/guide/install-setup/) |
 
@@ -117,7 +127,7 @@ Changes to sound, Bluetooth and network are only logged unless you add `--live`;
 The keys follow three rules, so most of them can be guessed:
 
 - **Super + a letter** opens what starts with it: **S**ettings, **C**ontrol centre, **M**usic, **N**otifications
-  (do not disturb), **L**ock, **B**rowser, files (**E**xplorer), **Q**uit a window, **F**ull size.
+  (do not disturb), **L**ock, **T**erminal, **B**rowser, files (**E**xplorer), **Q**uit a window, **F**ull size.
 - **Super + an arrow or a number** goes there; **with Shift** the window goes along. Up and down go past the
   last window to the next workspace.
 - **Shift on a letter** is the bigger version: F maximizes, Shift+F goes fullscreen.
@@ -128,12 +138,13 @@ The keys follow three rules, so most of them can be guessed:
 | Super+/ | every shortcut, on one sheet |
 | Super+S · Super+C · Super+M | Settings · control centre · music player |
 | Super+N · Super+L | do not disturb · lock |
-| Super+Enter · Super+B · Super+E | terminal · browser · files |
+| Super+T (or Super+Enter) · Super+B · Super+E | terminal · browser · files |
 | Super+Q · Super+Tab | close the window · overview of everything open |
 | Super+← → ↑ ↓ · with Shift | focus there · move the window there |
 | Super+1…5 · with Shift | go to a workspace · send the window there |
+| Super+wheel · Super+Shift+wheel | through the workspaces · through the windows |
 | Super+F · Super+Shift+F · Super+R · Super+V | maximize · fullscreen · next width · float |
-| Print · Shift+Print · Alt+Print | screenshot of a region · the screen · the window |
+| Super+Shift+S or Print · Shift+Print · Alt+Print | screenshot: a region, a window or its text · the screen · the window |
 | Ctrl+Alt+Delete | log out (asks first) |
 
 Volume, microphone, media and brightness keys work as printed, on the lock screen too.

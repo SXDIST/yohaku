@@ -4,6 +4,8 @@
 #
 #   yohaku                    start the shell (niri does this at login)
 #   yohaku launcher|keys|control|player|settings [page]|lock|dnd
+#   yohaku shot [screen|window] a screenshot: pick a region, a window or text; or the whole screen / the window
+#   yohaku shot edit FILE     a picture in the screenshot editor
 #   yohaku browser|files      the default browser, the home folder in the default file manager
 #   yohaku brightness up|down the screen's backlight by 5 %, shown on screen (brightnessctl)
 #   yohaku pref KEY [JSON]    read or set one setting (yohaku pref gaps 8)
@@ -31,6 +33,11 @@ browser)  # the desktop entry xdg-settings names, started as the launcher would;
               IFS=:; for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
                   [ -f "$dir/applications/$d" ] && exec gio launch "$dir/applications/$d"
               done
+shot)     case ${2:-} in
+              ""|screen|window) call shot "${2:-}" "" ;;
+              edit) [ -f "${3:-}" ] || { echo "yohaku shot edit FILE" >&2; exit 2; }; call shot edit "$(realpath -- "$3")" ;;
+              *) echo "yohaku shot [screen|window|edit FILE]" >&2; exit 2 ;;
+          esac ;;
           fi
           exec xdg-open "https://" ;;
 files)    exec xdg-open "$HOME" ;;
@@ -40,6 +47,6 @@ brightness)
           # -e: steps follow the eye (even at the dark end); -n: never all the way to black
           brightnessctl -q -e -n2 set "$step" || exit 0
           call brightness "$(brightnessctl -m | cut -d, -f4 | tr -d %)" ;;
--h|--help|help) sed -n '2,12s/^# \{0,1\}//p' "$self" ;;
+-h|--help|help) sed -n '2,14s/^# \{0,1\}//p' "$self" ;;
 *)        echo "yohaku: no command '$1' (yohaku help)" >&2; exit 2 ;;
 esac

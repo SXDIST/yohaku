@@ -61,6 +61,10 @@ Changes apply at once; Ctrl Z takes them back (newest first; a dragged slider is
 change page, PgUp/PgDn/Home/End scroll, Esc leaves the search.
 
 The whole row answers the pointer: it lifts (`Theme.hover`, ink at 5 % — `Theme.raised` alone disappears on the
+capture/             screenshots (services/Shot): Capture (the frozen screen: area, window, text), ShotCard (the
+                     thumbnail), Editor + Mark + marks.js (the editor); scripts/yohaku-shot does the OCR, finds
+                     private words, translates, and places tiled windows on the frame for a niri that does not
+                     report where they are (stock niri gives tiled windows no position)
 grain), a click anywhere on it flips a switch, opens a choice's list (↑↓ ↵ Esc there too), starts typing or
 listening. A value that is not its default has a small mark before its name; hovering the row shows ↺, which says
 the default and goes back to it (defaults: `services/PrefsData.qml`, kept untouched as `Prefs.defaults`). A row

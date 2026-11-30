@@ -28,6 +28,11 @@ window-rule {
     match app-id="^org.quickshell$" title="^Settings"
     open-floating true
 }
+// the screenshot editor too
+window-rule {
+    match app-id="^org.quickshell$" title="^Screenshot"
+    open-floating true
+}
 
 // the shell (bin/yohaku: qs -p <this clone>/shell)
 spawn-at-startup "yohaku"
@@ -50,7 +55,8 @@ binds {
     Mod+Shift+Slash repeat=false { spawn "yohaku" "keys"; }      // Super+? finds it too
 
     // apps
-    Mod+Return { spawn "kitty"; }
+    Mod+T { spawn "kitty"; }
+    Mod+Return { spawn "kitty"; }            // the terminal's second key
     Mod+B { spawn "yohaku" "browser"; }      // the apps chosen in Settings → Apps, or the default ones
     Mod+E { spawn "yohaku" "files"; }
 
@@ -83,11 +89,18 @@ binds {
     Mod+Shift+5 { move-column-to-workspace 5; }
     Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
     Mod+WheelScrollUp   cooldown-ms=150 { focus-workspace-up; }
+    // Shift on the wheel scrolls through the windows (columns) instead; a sideways wheel does it without
+    Mod+Shift+WheelScrollDown { focus-column-right; }
+    Mod+Shift+WheelScrollUp   { focus-column-left; }
+    Mod+WheelScrollRight { focus-column-right; }
+    Mod+WheelScrollLeft  { focus-column-left; }
 
-    // screenshots: a region, Shift for the whole screen, Alt for the window (as on most systems)
-    Print { screenshot; }
-    Shift+Print { screenshot-screen; }
-    Alt+Print { screenshot-window; }
+    // screenshots (the shell's: the screen freezes, pick a region, a window or text; then edit, copy, keep).
+    // Print does the same; Shift for the whole screen, Alt for the window, kept at once (as on most systems)
+    Mod+Shift+S repeat=false { spawn "yohaku" "shot"; }
+    Print repeat=false { spawn "yohaku" "shot"; }
+    Shift+Print repeat=false { spawn "yohaku" "shot" "screen"; }
+    Alt+Print repeat=false { spawn "yohaku" "shot" "window"; }
 
     // the keys printed on the keyboard; they work on the lock screen too. The shell shows the OSD by
     // watching PipeWire; brightness goes through `yohaku brightness`, which shows it

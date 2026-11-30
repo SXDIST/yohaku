@@ -17,7 +17,8 @@ const SHELL = ["Shell", [
     ["hotkeys", "All shortcuts", "Mod+Slash", 'spawn "yohaku" "keys";', true],
 ]];
 const APPS = ["Apps", [
-    ["terminal", "Terminal", "Mod+Return", 'spawn $terminal;'],
+    ["terminal", "Terminal", "Mod+T", 'spawn $terminal;'],
+    ["terminal-2", "Terminal", "Mod+Return", 'spawn $terminal;', false, false, "A second key"],
     ["browser", "Browser", "Mod+B", 'spawn $browser;'],
     ["files", "Files", "Mod+E", 'spawn $files;'],
 ]];
@@ -40,10 +41,12 @@ const WINDOWS = ["Windows", [
 ]];
 const WORKSPACES = ["Workspaces", [1, 2, 3, 4, 5].map(n => ["ws" + n, "Workspace " + n, "Mod+" + n, "focus-workspace " + n + ";"])
     .concat([1, 2, 3, 4, 5].map(n => ["to" + n, "Move to workspace " + n, "Mod+Shift+" + n, "move-column-to-workspace " + n + ";"]))];
+// the shell's own (shell/capture): the screen freezes, a region, a window or its text is picked
 const SCREENSHOTS = ["Screenshots", [
-    ["shot", "Region", "Print", "screenshot show-pointer=$pointer;"],
-    ["shot-screen", "Screen", "Shift+Print", "screenshot-screen show-pointer=$pointer write-to-disk=$disk;"],
-    ["shot-window", "Window", "Alt+Print", "screenshot-window write-to-disk=$disk;"],
+    ["shot", "Screenshot", "Mod+Shift+S", 'spawn "yohaku" "shot";', true],
+    ["shot-print", "Screenshot", "Print", 'spawn "yohaku" "shot";', true, false, "A second key"],
+    ["shot-screen", "Whole screen", "Shift+Print", 'spawn "yohaku" "shot" "screen";', true],
+    ["shot-window", "Focused window", "Alt+Print", 'spawn "yohaku" "shot" "window";', true],
 ]];
 const SESSION = ["Session", [
     ["quit", "Log out", "Ctrl+Alt+Delete", "quit;"],
@@ -63,8 +66,9 @@ const MEDIA = ["Keyboard keys", [
 
 const GROUPS = [SHELL, APPS, WINDOWS, WORKSPACES, SCREENSHOTS, SESSION, MEDIA];
 
-// [{group, items: [{id, title, def, act, once, fixed}]}]
-const ALL = GROUPS.map(([group, items]) => ({ group, items: items.map(([id, title, def, act, once, fixed]) => ({ id, title, def, act, once: !!once, fixed: !!fixed })) }));
+// [{group, items: [{id, title, def, act, once, fixed, sub}]}]; sub: a word under the title in Settings
+// (a second key for the same action: the sheet of shortcuts shows both on one row)
+const ALL = GROUPS.map(([group, items]) => ({ group, items: items.map(([id, title, def, act, once, fixed, sub]) => ({ id, title, def, act, once: !!once, fixed: !!fixed, sub: sub || "" })) }));
 const BY_ID = {};
 for (const g of ALL) for (const it of g.items) BY_ID[it.id] = it;
 

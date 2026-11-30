@@ -70,6 +70,10 @@ optional=(
   "fprintd-list        fprintd               fprintd               fprintd               fprintd               fingerprint on the lock screen"
   "nm-connection-editor network-manager-applet nm-connection-editor NetworkManager-connection-editor network-manager-gnome VPN, DNS, static addresses"
   "wl-mirror           wl-mirror             -                     -                     -                     mirroring a screen"
+  "grim                grim                  grim                  grim                  grim                  screenshots (Super Shift S, Print)"
+  "tesseract           tesseract-data-eng    tesseract             tesseract             tesseract-ocr         the text on screenshots (Text mode, hide private)"
+  "trans               translate-shell       translate-shell       translate-shell       translate-shell       translating text from screenshots"
+  "py:PIL              python-pillow python3-pillow python3-Pillow python3-pil better text reading on screenshots"
 )
 # Looks: GTK 3 theme the session recolours, and the cursor Yohaku is drawn with. Checked as files.
 looks=(
@@ -92,7 +96,8 @@ check() { # list kind
     set -- $line
     local what=$1 pkg; pkg=$(col "$@")
     local why=""; [ $# -gt 5 ] && why=$(echo "$line" | awk '{for (i=6;i<=NF;i++) printf "%s ", $i}')
-    if [ "${what:0:1}" = / ]; then [ -e "$what" ] || [ -e "$HOME/.local/share/${what#/usr/share/}" ] && continue
+    if [ "${what:0:3}" = py: ]; then python3 -c "import ${what#py:}" 2>/dev/null && continue     # a Python module
+    elif [ "${what:0:1}" = / ]; then [ -e "$what" ] || [ -e "$HOME/.local/share/${what#/usr/share/}" ] && continue
     else command -v "$what" >/dev/null 2>&1 && continue; fi
     if [ "$kind" = required ]; then note "missing: $what${pkg:+ ($pkg)}"; missing_req=1
     else note "not installed: $what — ${why% }"; fi

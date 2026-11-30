@@ -9,6 +9,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.bar
+import qs.capture
 import qs.hotkeys
 import qs.launcher
 import qs.lock
@@ -60,6 +61,10 @@ ShellRoot {
     Popups {}
     Lock {}
     Settings {}
+    // screenshots: the frozen screen, the thumbnail in the corner, the editor (shell/capture, services/Shot)
+    Capture {}
+    ShotCard {}
+    Editor {}
 
     // qs -p <shell> ipc call yohaku <function> [arg]   (niri binds call these)
     IpcHandler {
@@ -73,6 +78,8 @@ ShellRoot {
         function control(): void { Ui.toggle("control"); }
         function page(name: string): void { Ui.show("control"); Ui.page = name; }
         function player(): void { Ui.toggle("player"); }
+        // yohaku shot [screen|window|edit FILE]: the overlay, or the whole screen / the focused window at once
+        function shot(kind: string, arg: string): void { Shot.take(kind, arg); }
         // Settings, at a page ("" = the last one; "bar", "keyboard"…); a second call closes it.
         // "/words" opens it searching for them
         function settings(page: string): void { Ui.settingsAt(page); }

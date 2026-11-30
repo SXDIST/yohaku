@@ -312,15 +312,25 @@ const PAGES = [
 { id: "rules", group: "Windows", icon: "app-window", title: "Window rules", sub: "How a given app's windows open: floating, maximized, on which workspace or screen, how wide, hidden from sharing.",
   groups: [ { title: "", rows: [ { t: "custom", src: "RulesPage.qml", kw: "window rule app float floating maximize workspace screen opacity screencast block" } ] } ] },
 { id: "shortcuts", group: "Windows", icon: "command", title: "Shortcuts", sub: "A letter opens what starts with it; with Shift the window goes along. Click a shortcut and press new keys: Esc cancels, Backspace clears it, a key another action had moves here.",
-  groups: B.ALL.map(g => ({ title: g.group, rows: g.items.map(it => ({ t: "bind", id: it.id, title: it.title, sub: it.fixed ? "The key on the keyboard" : "",
+  groups: B.ALL.map(g => ({ title: g.group, rows: g.items.map(it => ({ t: "bind", id: it.id, title: it.title, sub: it.fixed ? "The key on the keyboard" : it.sub,
                                                                        kw: "shortcut keybind hotkey " + B.pretty(it.def).join(" ") })) })) },
-{ id: "screenshots", group: "Windows", icon: "camera", title: "Screenshots", sub: "Print takes a region, Ctrl Print the screen, Alt Print the window. Each is copied, ready to paste.",
+{ id: "screenshots", group: "Windows", icon: "camera", title: "Screenshots", sub: "Super Shift S or Print freezes the screen: drag a region, click a window, or pick its text. Shift Print keeps the whole screen, Alt Print the window.",
   groups: [
-    { title: "", rows: [
-        { t: "text", key: "screenshotDir", title: "Saved to", placeholder: "~/Pictures/Screenshots", kw: "screenshot folder path" },
-        { t: "switch", key: "shotDisk", title: "Save screens and windows", sub: "Off: only copied. A region is always saved too" },
-        { t: "switch", key: "shotPointer", title: "Include the pointer", sub: "In a region, P toggles it as you choose" },
-        { t: "button", title: "The folder", btns: (P) => [["Open", R => R.detached(["sh", "-c", "mkdir -p " + JSON.stringify(P.screenshotDir).replace(/^"~/, "\"$HOME") + " && xdg-open " + JSON.stringify(P.screenshotDir).replace(/^"~/, "\"$HOME")])]] },
+    { title: "Keeping", rows: [
+        { t: "switch", key: "shotCopy", title: "Copy to the clipboard", sub: "Ready to paste", kw: "clipboard paste" },
+        { t: "switch", key: "shotDisk", title: "Save to the folder", sub: "Off: only copied; the thumbnail still saves it", kw: "save disk file" },
+        { t: "text", key: "screenshotDir", title: "Folder", placeholder: "~/Pictures/Screenshots", kw: "screenshot folder path directory" },
+        { t: "seg", key: "shotFormat", title: "Format", sub: "PNG is exact, JPG is smaller. The whole screen and windows stay PNG", opts: [["png", "PNG"], ["jpg", "JPG"]], kw: "jpeg png file type" },
+        { t: "button", title: "The folder", btns: (P) => [["Open", R => R.detached(["sh", "-c", 'f=$1; case $f in "~"*) f=$HOME${f#"~"};; esac; mkdir -p -- "$f" && exec xdg-open "$f"', "sh", P.screenshotDir || "~/Pictures/Screenshots"])]] },
+    ] },
+    { title: "The shot", rows: [
+        { t: "switch", key: "shotPointer", title: "Include the pointer", sub: "As the shot starts; P switches it on the frozen screen", kw: "cursor mouse" },
+        { t: "switch", key: "shotCard", title: "Thumbnail in the corner", sub: "A few seconds: click to edit, drag it into an app, copy it again or throw it away", kw: "preview thumbnail corner drag" },
+        { t: "switch", key: "shotRead", title: "Read the text at once", sub: "The words on the frozen screen are found in the background, so Text mode is ready. Off: only when it is chosen. Needs tesseract", kw: "ocr text recognition tesseract" },
+        { t: "choice", key: "shotTranslate", title: "Translate into", sub: "Text mode's translation (translate-shell)", kw: "translate language trans",
+          opts: [["", "The system's language"], ["en", "English"], ["ru", "Russian"], ["uk", "Ukrainian"], ["de", "German"], ["fr", "French"], ["es", "Spanish"],
+                 ["it", "Italian"], ["pt", "Portuguese"], ["pl", "Polish"], ["tr", "Turkish"], ["ja", "Japanese"], ["ko", "Korean"], ["zh-CN", "Chinese"]] },
+        { t: "note", title: "In the editor (E on the frozen screen, or a click on the thumbnail): pen, marker, arrows, boxes, numbers, text, pixelate, crop, turn. Its eye hides mail addresses, phone and card numbers and keys by itself." },
     ] },
   ] },
 
