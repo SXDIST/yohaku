@@ -75,6 +75,10 @@ channel with members, settings, menus.
   `var()` chains or `color-mix()` to resolve per element), no `X *` or broad `:has()` rules (tried on every
   element at every restyle), colours of inverted rows set through Discord's variables, no colour fades on
   rows, no `*::before`. Only transforms, opacity and clipping animate.
+- To give it to someone (Vencord, Vesktop or BetterDiscord, on Windows too): `themes/vesktop/make-theme --share >
+  yohaku.theme.css`. The same file, with the fonts loaded from Google Fonts (Inter, JetBrains Mono, Literata,
+  Noto Serif JP for the kanji), since theirs will not have them. It goes in Vencord's themes folder (Settings →
+  Themes → Open Themes Folder), then on with its switch.
 - When Discord changes its colours: run `dump-colours.js` in a copy's devtools with no theme on, then
   `python3 palette.py dump.tsv > colours.css`; the rules that recast them are in `palette.py`.
 - To work on it: start a copy with `--remote-debugging-port`, `VENCORD_USER_DATA_DIR` set to a copy of

@@ -1,8 +1,13 @@
 #!/bin/sh
 # make-theme: one CSS file for Vesktop (stdout): yohaku.css with colours.css put in at its "@colours" line and the
 # shell's grain tile inlined where it says url("@grain"). session/sync-config-home runs it.
+# make-theme --share: the same, for someone else's Vencord, Vesktop or BetterDiscord (Windows too): the fonts
+# (Inter, JetBrains Mono, Literata, Noto Serif JP for the kanji) come from Google Fonts, which Vencord allows.
 here=$(dirname "$(readlink -f "$0")")
 grain=$(base64 -w0 "$here/../../shell/assets/grain.png")
-awk -v c="$here/colours.css" -v g="data:image/png;base64,$grain" '
+fonts=""
+[ "$1" = --share ] && fonts='@import url("https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=JetBrains+Mono:wght@100..800&family=Literata:ital,opsz,wght@0,7..72,200..900;1,7..72,200..900&family=Noto+Serif+JP:wght@200..900&display=swap");'
+awk -v c="$here/colours.css" -v g="data:image/png;base64,$grain" -v f="$fonts" '
+  !done && /^ \*\/$/ { print; if (f != "") print f; done = 1; next }
   /^\/\* @colours:/ { while ((getline l < c) > 0) print l; next }
   { gsub(/url\("@grain"\)/, "url(\"" g "\")"); print }' "$here/yohaku.css"
