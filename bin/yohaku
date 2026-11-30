@@ -3,7 +3,7 @@
 # so nothing names the folder Yohaku was cloned into.
 #
 #   yohaku                    start the shell (niri does this at login)
-#   yohaku launcher|keys|control|player|settings [page]|lock|dnd
+#   yohaku launcher|keys|control|player|calendar|settings [page]|lock|dnd
 #   yohaku shot [screen|window] a screenshot: pick a region, a window or text; or the whole screen / the window
 #   yohaku shot edit FILE     a picture in the screenshot editor
 #   yohaku record [pause|stop] record the screen (pick what), or stop the recording that runs; pause / go on
@@ -22,7 +22,7 @@ case ${1:-} in
 launcher) call toggle launcher ;;
 keys)     call toggle keys ;;
 settings) call settings "${2:-}" ;;
-control|player|lock|dnd|close) call "$1" ;;
+control|player|calendar|lock|dnd|close) call "$1" ;;
 shot)     case ${2:-} in
               ""|screen|window) call shot "${2:-}" "" ;;
               edit) [ -f "${3:-}" ] || { echo "yohaku shot edit FILE" >&2; exit 2; }; call shot edit "$(realpath -- "$3")" ;;

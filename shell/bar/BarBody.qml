@@ -3,7 +3,7 @@ import qs
 import qs.components
 import qs.services
 
-// What the bar draws: mark, workspaces, window title · track and clock · alerts, tray, layout, volume,
+// What the bar draws: mark, workspaces, window title · track, clock and weather · alerts, tray, layout, volume,
 // notifications. The bar's window (Bar.qml) holds one; Settings → Bar holds another as its live preview
 // (`preview`: nothing in it reacts to the pointer and it starts no spectrum of its own).
 Item {
@@ -74,17 +74,59 @@ Item {
             onMenu: root.menu()
         }
         Rectangle { visible: music.visible; width: 1; height: Theme.px(14); color: Theme.ink4; anchors.verticalCenter: parent.verticalCenter }
-        Text {
-            anchors.baseline: day.baseline
-            text: Time.bar
-            color: Theme.ink
-            font.family: Theme.fMono
-            font.pixelSize: Theme.px(13)
-            font.weight: Font.Medium
-            font.letterSpacing: Theme.px(13) * 0.04
-            renderType: Text.NativeRendering
+        // clock, date and weather: a click opens the calendar (an underline marks it open)
+        Item {
+            id: clock
+            anchors.verticalCenter: parent.verticalCenter
+            width: when.implicitWidth; height: Theme.barH
+            readonly property bool open: !!root.win && Ui.open === "calendar" && Ui.screen === root.win.screen
+            MouseArea {
+                anchors.fill: parent; anchors.leftMargin: -Theme.s2; anchors.rightMargin: -Theme.s2
+                enabled: !root.preview
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { if (Ui.screen !== root.win.screen) Ui.show("calendar"); else Ui.toggle("calendar"); }
+            }
+            Rectangle {
+                y: Theme.barBottom ? 0 : parent.height - 1; x: -Theme.s2
+                width: parent.width + Theme.s2 * 2; height: 1; color: Theme.ink
+                opacity: clock.open ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.mBase } }
+            }
+            Row {
+                id: when
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.s3
+                Text {
+                    anchors.baseline: day.baseline
+                    text: Time.bar
+                    color: Theme.ink
+                    font.family: Theme.fMono
+                    font.pixelSize: Theme.px(13)
+                    font.weight: Font.Medium
+                    font.letterSpacing: Theme.px(13) * 0.04
+                    renderType: Text.NativeRendering
+                }
+                Label { id: day; anchors.verticalCenter: parent.verticalCenter; text: Time.day; visible: !!text }
+                Row {
+                    visible: Prefs.barWeather && Weather.has
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.px(6)
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: Weather.now ? Weather.icon(Weather.now.code, Weather.now.day) : ""
+                        size: 14; color: clock.open ? Theme.ink : Theme.ink2
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Weather.now ? Weather.deg(Weather.now.temp) : ""
+                        color: clock.open ? Theme.ink : Theme.ink2
+                        font.family: Theme.fMono
+                        font.pixelSize: Theme.px(12.5)
+                        renderType: Text.NativeRendering
+                    }
+                }
+            }
         }
-        Label { id: day; anchors.verticalCenter: parent.verticalCenter; text: Time.day; visible: !!text }
     }
 
     // right: the tray, then the system cluster. A click on the cluster opens the control centre (an

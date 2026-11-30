@@ -78,6 +78,13 @@ const PAGES = [
         { t: "switch", key: "clock24", title: "24-hour time" },
         { t: "switch", key: "clockSeconds", title: "Seconds", sub: "The bar wakes every second while shown" },
         { t: "seg", key: "dateFormat", title: "Date", opts: [["short", "Short"], ["long", "Long"], ["numeric", "29.11"], ["none", "None"]] },
+        { t: "note", title: "Click the clock for the calendar and the weather." },
+    ] },
+    { title: "Weather", rows: [
+        { t: "switch", key: "barWeather", title: "Weather", sub: "After the clock: the sky and the temperature", kw: "forecast temperature" },
+        { t: "text", key: "weatherPlace", title: "City", sub: "Empty: guessed from this computer's address", placeholder: "Automatic", kw: "location place town weather" },
+        { t: "seg", key: "weatherUnits", title: "Units", opts: [["c", "°C, m/s"], ["f", "°F, mph"]], kw: "celsius fahrenheit metric imperial" },
+        { t: "note", title: "From Open-Meteo, every 30 minutes while shown; only the place is sent. With no city set, GeoJS sees this computer\'s address to find it." },
     ] },
     { title: "Music", rows: [
         { t: "seg", key: "barText", title: "Text", sub: "Lyrics fall back to the title when a track has none", opts: [["title", "Title"], ["lyrics", "Lyrics"], ["none", "None"]] },

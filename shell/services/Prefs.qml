@@ -29,6 +29,9 @@ Singleton {
     property alias barText: adapter.barText              // music: "title" · "lyrics" · "none"
     property alias barViz: adapter.barViz                // "small" · "wide" · "off"
     property alias barEdge: adapter.barEdge              // the bar's bottom hairline becomes the spectrum
+    property alias barWeather: adapter.barWeather        // the weather after the clock
+    property alias weatherPlace: adapter.weatherPlace    // a city; "" = guessed from the address
+    property alias weatherUnits: adapter.weatherUnits    // "c" (and m/s) · "f" (and mph)
     property alias barPosition: adapter.barPosition      // "top" · "bottom"
     property alias barVolume: adapter.barVolume          // the volume icon in the right cluster
     // shown only while true, in the signal colour (bar/Alerts.qml)

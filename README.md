@@ -45,6 +45,11 @@ and the bands over the live spectrum.
 
 <p align="center"><img src="docs/media/player.gif" alt="The player singing along, then the equalizer and back"></p>
 
+### Calendar and weather
+
+A click on the clock drops the month and the weather: now, the next 24 hours as a row of dots, and the week
+from low to high. The weather comes from Open-Meteo (no account); the city is guessed, or set in Settings → Bar.
+
 ### Settings
 
 28 pages, a live preview where a row changes something you can see, search over every row (`/`), and Ctrl+Z

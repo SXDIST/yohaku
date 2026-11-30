@@ -2,10 +2,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs
+import qs.calendar
 import qs.control
 import qs.player
 
-// The bar. Left: mark, workspaces, window title. Centre: clock. Right: tray, layout, volume, notifications.
+// The bar. Left: mark, workspaces, window title. Centre: clock, date and weather (a click opens the
+// calendar). Right: tray, layout, volume, notifications.
 // Only what matters right now; no "LABEL value" pairs.
 PanelWindow {
     id: bar
@@ -20,5 +22,6 @@ PanelWindow {
 
     Control { bar: bar }
     Player { bar: bar }
+    Calendar { bar: bar }
     MusicMenu { id: menu; bar: bar; from: body.musicItem }
 }

@@ -14,6 +14,8 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | Lock screen | while locked | destroyed on unlock |
 | Control centre | while open | +25 MB while open; ~+10 MB stays after the first open |
 | Player | while open | +30 MB while open (60 fps spectrum, ~7 % CPU while music plays) |
+| Calendar | while open | +10 MB while open, nothing stays after it closes |
+| Weather | while the bar shows it or the calendar is open | one request every 30 minutes; the last answer is cached |
 | Settings | while open (a normal window) | +34 MB open on one page, up to +80 MB after visiting all 16; ~+37 MB RSS stays after the first close, flat over further open/close cycles; 0 % CPU of its own while idle |
 | Music in the bar | while a track exists | +0 MB; ~2.4 % CPU while playing (cava + one bar redraw per frame, 20 fps) |
 
@@ -26,12 +28,12 @@ shows who is watching what. Child processes get `setpriv --pdeathsig`, so none o
 ## Layout
 
 ```
-shell.qml            outputs → Wallpaper + Bar (+ its Control centre, Player, music menu); Launcher, Osd,
+shell.qml            outputs → Wallpaper + Bar (+ its Control centre, Player, Calendar, music menu); Launcher, Osd,
                      Popups, Lock; IPC
 Theme.qml            tokens: colour, type, space, motion
 services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon), Ui (open popup, lock),
                      Launches (launcher counts), Prefs (state/prefs.json), Media (MPRIS), Cava (spectrum),
-                     Lyrics (LRCLIB, NetEase…), Eq (Easy Effects presets), Sys (stats),
+                     Lyrics (LRCLIB, NetEase…), Eq (Easy Effects presets), Sys (stats), Weather (Open-Meteo),
                      Net (NetworkManager), NightLight (wlsunset), Alerts (what the bar raises: offline,
                      recording, microphone, disk, updates, battery), PrefsData (every setting and its default)
 components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label, Icon (+ icons.js, generated),
@@ -54,6 +56,7 @@ capture/             screenshots (services/Shot): Capture (the frozen screen: ar
                      round a region being recorded); SoundToggle + Level (the recording's sounds and their live
                      levels: yohaku-shot levels, two parec, only while shown); scripts/yohaku-record runs the
                      recorder apart from the shell
+calendar/            the calendar under the clock: Calendar (the window), Month, WeatherView
 bar/ wallpaper/ launcher/ hotkeys/ osd/ notifications/ lock/ control/ player/
 ```
 
@@ -143,6 +146,7 @@ niri binds call `yohaku <fn>` (`bin/yohaku`, on the session's `PATH`; it runs `q
 | Mod+S | `settings` (Settings; `settings <page>`, `settings "/words"`) |
 | Mod+C | `control` (control centre; also a click on the bar's right cluster) |
 | Mod+M | `player` (also a click on the track in the bar; right-click: what the bar shows) |
+| none (set one in Settings → Shortcuts) | `calendar` (also a click on the clock, date or weather in the bar) |
 | Mod+N | `dnd` (Do not disturb) |
 | Mod+L | `lock` |
 | Mod+/ (and Mod+?) | `toggle keys`: every shortcut on one sheet (`hotkeys/Hotkeys.qml`), changed keys included; typing filters, Esc clears then closes |
@@ -166,9 +170,15 @@ With no match, ↵ searches the web (the engine and the browser: Settings → La
 and Shift+↵ runs the query in the chosen terminal. Arithmetic in the query line
 (`2*(3+4)`) gives a result row; ↵ copies it.
 
-Control centre and player: Esc closes (or goes back from a page); a click anywhere off the panel closes.
+Control centre, player and calendar: Esc closes (or goes back from a page); a click anywhere off the panel closes.
 Player: ⇥ lyrics ⇄ equalizer · Space play/pause · ←→ seek 5 s (the step and the opening tab: Settings → Music). On the equalizer: drag a knob (frequency
 and gain), scroll on it to nudge the gain, double-click empty space to add a band, right-click to remove.
+Calendar: ←→ (or the wheel over the month) other months · Home this month · R fetch the weather again.
+
+Weather (`services/Weather.qml`): Open-Meteo, no account or key. The city is Settings → Bar → Weather's;
+left empty, GeoJS guesses it from the public address, kept only when that is in the system's time zone (a
+VPN's exit elsewhere is not where you are), else it is the time zone's city (Europe/Moscow → Moscow).
+Only the place is sent to Open-Meteo.
 
 ## Control centre and player
 

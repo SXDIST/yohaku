@@ -79,6 +79,7 @@ ShellRoot {
         function control(): void { Ui.toggle("control"); }
         function page(name: string): void { Ui.show("control"); Ui.page = name; }
         function player(): void { Ui.toggle("player"); }
+        function calendar(): void { Ui.toggle("calendar"); }
         // yohaku shot [screen|window|edit FILE]: the overlay, or the whole screen / the focused window at once
         function shot(kind: string, arg: string): void { Shot.take(kind, arg); }
         // yohaku record [pause|stop]: Video on the frozen screen, or stop the running recording; pause / go on
@@ -97,7 +98,7 @@ ShellRoot {
         function state(): string {
             return JSON.stringify({ open: Ui.open, page: Ui.page, locked: Ui.locked, settings: Ui.settings ? Ui.settingsPage : "",
                 watchers: { media: Media.watchers, cava: Cava.watchers, cavaFast: Cava.fastWatchers,
-                            lyrics: Lyrics.watchers, eq: Eq.watchers, sys: Sys.watchers } });
+                            lyrics: Lyrics.watchers, eq: Eq.watchers, sys: Sys.watchers, weather: Weather.watchers } });
         }
     }
 }

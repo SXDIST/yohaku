@@ -19,6 +19,9 @@ JsonAdapter {
     property string barText: "title"
     property string barViz: "small"
     property bool barEdge: false
+    property bool barWeather: true
+    property string weatherPlace: ""
+    property string weatherUnits: "c"
 
     property bool dnd: false
     property int notifTimeout: 6
