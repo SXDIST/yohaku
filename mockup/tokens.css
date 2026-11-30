@@ -20,6 +20,9 @@
 @font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-Regular.ttf"); font-weight: 400; }
 @font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-Light.ttf"); font-weight: 300; }
 @font-face { font-family: "Space Mono"; src: url("fonts/SpaceMono-Regular.ttf"); }
+@font-face { font-family: "Inter"; src: url("fonts/Inter[opsz,wght].ttf"); font-style: normal; }
+@font-face { font-family: "Inter"; src: url("fonts/Inter-Italic[opsz,wght].ttf"); font-style: italic; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono[wght].ttf"); font-style: normal; }
 
 :root {
   /* colour: warm monochrome. One ink, used at fixed strengths. */
@@ -35,8 +38,8 @@
 
   /* type */
   --f-display: "Literata", serif;        /* big moments only: lock clock, launcher title */
-  --f-ui:      "Geologica", sans-serif;  /* everything else */
-  --f-mono:    "Geist Mono", monospace;  /* numbers, keys, indices */
+  --f-ui:      "Inter", sans-serif;  /* everything else */
+  --f-mono:    "JetBrains Mono", monospace;  /* numbers, keys, indices */
 
   --t-label:  11px;  /* uppercase, tracked */
   --t-small:  12px;

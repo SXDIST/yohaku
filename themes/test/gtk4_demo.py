@@ -38,7 +38,7 @@ def build(app):
     g2.add(sc)
     pb = Gtk.ProgressBar(fraction=0.38, margin_top=12); g2.add(pb)
     e = Gtk.SearchEntry(placeholder_text="Search…", margin_top=12); g2.add(e)
-    tvw = Gtk.TextView(css_classes=["monospace"], margin_top=12); tvw.get_buffer().set_text("monospace: Geist Mono 0123456789 — кириллица"); g2.add(tvw)
+    tvw = Gtk.TextView(css_classes=["monospace"], margin_top=12); tvw.get_buffer().set_text("monospace: JetBrains Mono 0123456789 — кириллица"); g2.add(tvw)
     page.add(g2)
     split.set_end_child(page)
     tv.set_content(split)

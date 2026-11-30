@@ -11,9 +11,10 @@ get() { # family-dir file
   if [ -f "$mock" ]; then cp "$mock" "$2"; return 0; fi
   curl -fsSL -o "$2" "https://raw.githubusercontent.com/google/fonts/main/ofl/$1/$(sed 's/\[/%5B/g; s/\]/%5D/g' <<<"$2")"
 }
-get geologica 'Geologica[CRSV,SHRP,slnt,wght].ttf'
-get geistmono 'GeistMono[wght].ttf'
-get geistmono 'GeistMono-Italic[wght].ttf'
+get inter 'Inter[opsz,wght].ttf'
+get inter 'Inter-Italic[opsz,wght].ttf'
+get jetbrainsmono 'JetBrainsMono[wght].ttf'
+get jetbrainsmono 'JetBrainsMono-Italic[wght].ttf'
 get literata  'Literata[opsz,wght].ttf'
 get literata  'Literata-Italic[opsz,wght].ttf'
 ls -1 *.ttf

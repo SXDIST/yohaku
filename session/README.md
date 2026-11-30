@@ -10,7 +10,7 @@ changes them. `../install.sh` sets it up; this is how it works.
 |---|---|---|
 | compositor | its own | `yohaku.service` → `niri --session`, `NIRI_CONFIG=<clone>/niri/config.kdl`, `<clone>/bin` first on `PATH` |
 | config home | `~/.config` | `~/.local/state/yohaku/config`: a link to every entry of `~/.config`, except `gtk-3.0`, `gtk-4.0`, `qt6ct`, `kitty`, `fastfetch`, `fontconfig`, `strata` (from `themes/`) and `mimeapps.list` (a copy, so default apps chosen in Settings stay in this session) |
-| fonts | yours | `themes/fonts` (bundled): Geologica, Literata, Geist Mono as sans-serif, serif, monospace; Noto for CJK and emoji. Settings → Fonts picks others |
+| fonts | yours | `themes/fonts` (bundled): Inter, Literata, JetBrains Mono as sans-serif, serif, monospace; Noto for CJK and emoji. Settings → Fonts picks others |
 | gsettings | your dconf | your dconf **plus** a read-only layer on top (`themes/dconf`, `DCONF_PROFILE`): fonts, hinting, cursor, dark scheme locked; every other key is shared and saved as usual |
 | environment | the user manager's | `yohaku.env` + the unit's `Environment=` lines, **unit-local**: only niri and its children get them |
 | autostart | `xdg-desktop-autostart.target` | Settings → Autostart: its own list, and `~/.config/autostart` only when you switch it on |

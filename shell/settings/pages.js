@@ -44,14 +44,14 @@ const PAGES = [
   groups: [
     { title: "Shell", rows: [
         { t: "custom", src: "FontPreview.qml", preview: true, weight: 3 },
-        { t: "choice", key: "fontUi", title: "Interface", sub: "Bar, panels, this window", opts: (P, S) => { S.need("fonts"); return own("Geologica", S.fonts); } },
+        { t: "choice", key: "fontUi", title: "Interface", sub: "Bar, panels, this window", opts: (P, S) => { S.need("fonts"); return own("Inter", S.fonts); } },
         { t: "choice", key: "fontDisplay", title: "Titles and the clock", opts: (P, S) => { S.need("fonts"); return own("Literata", S.fonts); } },
-        { t: "choice", key: "fontMono", title: "Numbers", sub: "Times, percentages, sizes: a face whose digits line up", opts: (P, S) => { S.need("monoFonts"); return own("Geist Mono", S.monoFonts); } },
+        { t: "choice", key: "fontMono", title: "Numbers", sub: "Times, percentages, sizes: a face whose digits line up", opts: (P, S) => { S.need("monoFonts"); return own("JetBrains Mono", S.monoFonts); } },
     ] },
     { title: "Apps", rows: [
-        { t: "choice", key: "appFont", title: "Interface", opts: (P, S) => { S.need("fonts"); return own("Geologica", S.fonts); }, kw: "gtk qt system font" },
+        { t: "choice", key: "appFont", title: "Interface", opts: (P, S) => { S.need("fonts"); return own("Inter", S.fonts); }, kw: "gtk qt system font" },
         { t: "choice", key: "appDoc", title: "Documents", sub: "Serif text in readers and editors", opts: (P, S) => { S.need("fonts"); return own("Literata", S.fonts); } },
-        { t: "choice", key: "appMono", title: "Monospace", sub: "Terminals and code", opts: (P, S) => { S.need("monoFonts"); return own("Geist Mono", S.monoFonts); } },
+        { t: "choice", key: "appMono", title: "Monospace", sub: "Terminals and code", opts: (P, S) => { S.need("monoFonts"); return own("JetBrains Mono", S.monoFonts); } },
         { t: "seg", key: "appFontSize", title: "Size", opts: [[9, "9"], [10, "10"], [10.5, "10.5"], [11, "11"], [12, "12"], [13, "13"]] },
         { t: "slider", key: "appTextScale", title: "Text scale", sub: "Apps only, not the shell", min: 0.8, max: 2, step: 0.05, fmt: v => Math.round(v * 100) + "%", kw: "dpi zoom larger" },
         { t: "note", title: "Apps take the change when they open next." },

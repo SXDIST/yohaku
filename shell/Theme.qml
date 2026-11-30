@@ -36,8 +36,8 @@ Singleton {
     property string chosenDisplay: ""
     property string chosenMono: ""
     readonly property string fDisplay: chosenDisplay || (literata.status === FontLoader.Ready ? literata.name : "serif")
-    readonly property string fUi: chosenUi || (geologica.status === FontLoader.Ready ? geologica.name : "sans-serif")
-    readonly property string fMono: chosenMono || (geist.status === FontLoader.Ready ? geist.name : "monospace")
+    readonly property string fUi: chosenUi || (inter.status === FontLoader.Ready ? inter.name : "sans-serif")
+    readonly property string fMono: chosenMono || (jetbrains.status === FontLoader.Ready ? jetbrains.name : "monospace")
     readonly property string fCjk: "Noto Serif CJK JP"
 
     readonly property real tLabel: 11 * scale
@@ -71,8 +71,10 @@ Singleton {
 
     // fonts stay in the repo (themes/fonts); Qt.resolvedUrl on a folder does not survive qs path remapping
     readonly property string fontDir: "file://" + Quickshell.shellDir + "/../themes/fonts/"
-    FontLoader { id: geologica; source: t.fontDir + "Geologica%5BCRSV,SHRP,slnt,wght%5D.ttf" }
-    FontLoader { id: geist; source: t.fontDir + "GeistMono%5Bwght%5D.ttf" }
+    FontLoader { id: inter; source: t.fontDir + "Inter%5Bopsz,wght%5D.ttf" }
+    FontLoader { source: t.fontDir + "Inter-Italic%5Bopsz,wght%5D.ttf" }
+    FontLoader { id: jetbrains; source: t.fontDir + "JetBrainsMono%5Bwght%5D.ttf" }
+    FontLoader { source: t.fontDir + "JetBrainsMono-Italic%5Bwght%5D.ttf" }
     FontLoader { id: literata; source: t.fontDir + "Literata%5Bopsz,wght%5D.ttf" }
     FontLoader { source: t.fontDir + "Literata-Italic%5Bopsz,wght%5D.ttf" }   // same family, italic style
 }

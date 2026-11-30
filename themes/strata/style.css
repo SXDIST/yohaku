@@ -4,7 +4,7 @@
    session/sync-config-home. Class names are Strata 1.2's; they are not a stable interface.
 
    The shell's rules: the pointer lifts a row by 5 % ink, the current one by 9 % with a 2 px bone mark at its
-   left edge; hairlines at 16 %; numbers in Geist Mono; section labels small, tracked, uppercase. */
+   left edge; hairlines at 16 %; numbers in JetBrains Mono; section labels small, tracked, uppercase. */
 
 /* ---- rows under the pointer, selected, on the open path ---------------------------------------- */
 .file-list row:hover:not(:selected),
@@ -69,7 +69,7 @@
 .sidebar-row.active image,
 .sidebar-device.active .sidebar-row image { color: @strata_accent; }
 
-/* ---- numbers in Geist Mono, without the grey pill ------------------------------------------- */
+/* ---- numbers in JetBrains Mono, without the grey pill ------------------------------------------- */
 .file-size,
 .list-metadata-cell,
 .icons-card-details,
@@ -79,7 +79,7 @@
 .preview-video-time,
 .preview-archive-size,
 .preview-archive-count {
-    font-family: "Geist Mono", monospace;
+    font-family: "JetBrains Mono", monospace;
     font-size: 0.86em;
 }
 .file-list .file-row.active-path .file-size,
@@ -132,7 +132,7 @@ textview > popover.menu modelbutton:focus-visible {
 .folder-context-shortcut,
 text > popover.menu accelerator,
 textview > popover.menu accelerator {
-    font-family: "Geist Mono", monospace;
+    font-family: "JetBrains Mono", monospace;
     font-size: 0.8em;
     color: alpha(@strata_text, 0.58);
 }

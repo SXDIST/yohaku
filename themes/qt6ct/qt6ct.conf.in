@@ -9,8 +9,8 @@ standard_dialogs=xdgdesktopportal
 style=Fusion
 
 [Fonts]
-general="Geologica,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
-fixed="Geist Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+general="Inter,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+fixed="JetBrains Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 
 [Interface]
 stylesheets=@QT6CT@/qss/yohaku.qss

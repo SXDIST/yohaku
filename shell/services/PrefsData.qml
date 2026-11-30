@@ -180,7 +180,7 @@ JsonAdapter {
     property string notifSound: ""           // a sound theme event ("message-new-instant"), "" none
     property int notifHistory: 100
     property var notifApps: ({})             // {app name: "mute" (straight to the list) · "off" (dropped)}
-    // fonts and text; "" is Yohaku's own (Geologica, Literata, Geist Mono)
+    // fonts and text; "" is Yohaku's own (Inter, Literata, JetBrains Mono)
     property string fontUi: ""
     property string fontDisplay: ""
     property string fontMono: ""

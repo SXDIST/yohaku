@@ -3,9 +3,9 @@
 # apps started in Yohaku see it. Every other key still comes from (and is saved to) your usual dconf.
 
 [org/gnome/desktop/interface]
-font-name='Geologica 11'
+font-name='Inter 11'
 document-font-name='Literata 12'
-monospace-font-name='Geist Mono 11'
+monospace-font-name='JetBrains Mono 11'
 font-antialiasing='grayscale'
 font-hinting='slight'
 color-scheme='prefer-dark'

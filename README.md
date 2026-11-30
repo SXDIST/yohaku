@@ -9,7 +9,7 @@
 
 A desktop shell for [niri](https://github.com/YaLTeR/niri), written in [Quickshell](https://quickshell.org).
 余白 is the empty space left on a page: warm bone on black, square corners, hairlines, three typefaces
-(Geologica, Literata, Geist Mono), and nothing on screen that does not need to be there.
+(Inter, Literata, JetBrains Mono), and nothing on screen that does not need to be there.
 
 It is a whole session, not only a bar: a bar, a launcher, a control centre, a music player with synced
 lyrics and a spectrum, notifications, an on-screen display, a lock screen with idle and power handling, and a
@@ -210,8 +210,8 @@ about 155 MB and uses next to no CPU; the measured cost of each part is in [shel
 
 - [niri](https://github.com/YaLTeR/niri) by Ivan Molodetskikh and [Quickshell](https://quickshell.org) by
   outfoxxed, which all of this stands on.
-- Fonts: [Geologica](https://github.com/googlefonts/geologica),
-  [Literata](https://github.com/googlefonts/literata) and [Geist Mono](https://github.com/vercel/geist-font),
+- Fonts: [Inter](https://github.com/rsms/inter), [Literata](https://github.com/googlefonts/literata) and
+  [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono),
   under the SIL Open Font License (`themes/fonts/OFL-*.txt`).
 - Icons: [Lucide](https://lucide.dev) (ISC). Fuzzy search: [fuzzysort](https://github.com/farzher/fuzzysort)
   (MIT, `shell/launcher/fuzzysort.LICENSE`).

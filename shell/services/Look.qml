@@ -21,7 +21,7 @@ Singleton {
     readonly property string text: {
         const D = Prefs.data;
         return ["# Written by Yohaku (Settings → Fonts, Appearance); read by session/sync-config-home",
-                "APP_FONT=" + q(D.appFont || "Geologica"), "APP_MONO=" + q(D.appMono || "Geist Mono"), "APP_DOC=" + q(D.appDoc || "Literata"),
+                "APP_FONT=" + q(D.appFont || "Inter"), "APP_MONO=" + q(D.appMono || "JetBrains Mono"), "APP_DOC=" + q(D.appDoc || "Literata"),
                 "APP_FONT_SIZE=" + (+D.appFontSize || 11), "TEXT_SCALE=" + (+D.appTextScale || 1),
                 "FONT_AA=" + q(D.fontAa), "FONT_HINT=" + q(D.fontHint), "ICON_THEME=" + q(D.iconTheme || "Yohaku"),
                 "CURSOR_THEME=" + q(D.cursorTheme), "CURSOR_SIZE=" + D.cursorSize, "THEME_APPS=" + (D.themeApps ? 1 : 0), ""].join("\n");

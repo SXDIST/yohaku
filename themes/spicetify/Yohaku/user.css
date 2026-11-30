@@ -12,8 +12,8 @@
 
 /* user settings */
 :root {
-    /* Yohaku: UI in Geologica, headers and lyrics in Literata, numbers in Geist Mono (session fontconfig) */
-    --font-family: "Geologica", sans-serif;
+    /* Yohaku: UI in Inter, headers and lyrics in Literata, numbers in JetBrains Mono (session fontconfig) */
+    --font-family: "Inter", sans-serif;
     --font-size: 14px;
     --font-weight: 400; /* 200 : 900 */
     --line-height: 1.35;
@@ -1050,7 +1050,7 @@ button[data-testid="control-button-npv-episodes"] svg {
 /* numbers and times in mono */
 .playback-bar__progress-time-elapsed, .main-playbackBarRemainingTime-container, .main-trackList-rowDuration,
 .main-trackList-rowSectionIndex, [data-testid="playback-position"], [data-testid="playback-duration"] {
-    font-family: "Geist Mono", monospace !important;
+    font-family: "JetBrains Mono", monospace !important;
 }
 /* section labels: small, tracked, uppercase */
 .main-shelf-title, .main-type-mesto, .main-entityHeader-subtitle, .main-trackList-trackListHeaderRow {

@@ -55,8 +55,8 @@
   --error-color: #d8705a;
 
   --window-radius: 0px;
-  --document-font-family: "Geologica";
-  --monospace-font-family: "Geist Mono";
+  --document-font-family: "Inter";
+  --monospace-font-family: "JetBrains Mono";
 }
 
 /* Same colours under the pre-1.6 names, for plain GTK 4 apps and older libadwaita. */
@@ -87,8 +87,8 @@
 
 /* type: GTK 4 takes its settings from the portal, which runs outside the session with your other desktop's values
    (Pixeloid Sans 13.5), above settings.ini and the session's dconf layer. CSS wins over both: family and size here. */
-window, popover, tooltip, dialog { font-family: "Geologica"; font-size: 11pt; }
-textview.monospace, .monospace, terminal { font-family: "Geist Mono"; }
+window, popover, tooltip, dialog { font-family: "Inter"; font-size: 11pt; }
+textview.monospace, .monospace, terminal { font-family: "JetBrains Mono"; }
 .title-1, .title-2, .title-3, .large-title { font-family: "Literata"; font-weight: 300; }
 .caption-heading, preferencesgroup label.heading, .navigation-sidebar .heading {
   font-size: 0.8em; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: rgb(205 196 186 / 46%);
@@ -157,6 +157,6 @@ selection, text selection, label selection { background-color: #cdc4ba; color: #
 .nautilus-list-view columnview > listview > row:selected { box-shadow: inset 2px 0 #cdc4ba; }
 .nautilus-image:not(.file-thumbnail) { filter: none; }
 .nautilus-image.file-thumbnail { box-shadow: 0 0 0 1px rgb(205 196 186 / 16%); }
-.nautilus-list-view .numeric { font-family: "Geist Mono"; font-size: 0.9em; }
+.nautilus-list-view .numeric { font-family: "JetBrains Mono"; font-size: 0.9em; }
 .nautilus-list-view columnview > header > button { font-size: 0.8em; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; }
 .nautilus-path-button.current-dir label { font-weight: 500; }

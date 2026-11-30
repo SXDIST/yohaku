@@ -4,7 +4,7 @@
 Modes
   dots   halftone: ImageMagick ordered-dither h4x4a on a downscaled grayscale, point-upscaled
   ascii  chafa picks ASCII glyphs by shape (--symbols ascii -c none --font-ratio 1/2); each glyph
-         is drawn in Geist Mono and toned by the brightness of its cell
+         is drawn in JetBrains Mono and toned by the brightness of its cell
 
 Examples
   yohaku-wall photo.jpg wall.png                       dots, subject on the right, empty margin left
@@ -36,18 +36,16 @@ def find_font():
     env = os.environ.get("YOHAKU_FONT")
     if env:
         return env
-    here = Path(__file__).resolve().parent
-    for p in (here.parent / "mockup/fonts/GeistMono[wght].ttf",
-              Path.home() / ".local/share/fonts/GeistMono[wght].ttf"):
-        if p.exists():
-            return str(p)
+    p = Path(__file__).resolve().parent.parent / "themes/fonts/JetBrainsMono[wght].ttf"
+    if p.exists():
+        return str(p)
     try:
-        out = subprocess.run(["fc-match", "-f", "%{file}", "Geist Mono"], capture_output=True, text=True).stdout
-        if "Geist" in out:
+        out = subprocess.run(["fc-match", "-f", "%{file}", "JetBrains Mono"], capture_output=True, text=True).stdout
+        if "JetBrains" in out:
             return out
     except FileNotFoundError:
         pass
-    die("Geist Mono not found; set YOHAKU_FONT=/path/to/GeistMono.ttf")
+    die("JetBrains Mono not found; set YOHAKU_FONT=/path/to/a-mono-font.ttf")
 
 
 def find_chafa():
@@ -193,7 +191,7 @@ def main():
     ap.add_argument("--contrast", type=float, default=5, help="sigmoidal contrast (default 5, 0 = off)")
     ap.add_argument("--black", type=float, default=.12, help="tones below this become black (default .12)")
     ap.add_argument("--grain", type=float, default=.045, help="film grain strength (default .045)")
-    ap.add_argument("--weight", type=int, default=400, help="ascii: Geist Mono weight (default 400)")
+    ap.add_argument("--weight", type=int, default=400, help="ascii: JetBrains Mono weight, 100-800 (default 400)")
     ap.add_argument("--density", type=float, default=.85,
                     help="ascii: tone gain before glyph picking; lower = sparser glyphs (default .85)")
     ap.add_argument("--floor", type=float, default=.06, help="ascii: cells darker than this stay empty (default .06)")

@@ -41,9 +41,9 @@
 @define-color error_color #d8705a;
 @define-color borders alpha(#cdc4ba, 0.16);
 
-/* type: the session's dconf layer (themes/dconf) already gives GTK 3 Geologica 11; this keeps it if run elsewhere */
-window, menu, popover, tooltip, .csd { font-family: "Geologica"; }
-textview.monospace, .monospace, terminal, vte-terminal { font-family: "Geist Mono"; }
+/* type: the session's dconf layer (themes/dconf) already gives GTK 3 Inter 11; this keeps it if run elsewhere */
+window, menu, popover, tooltip, .csd { font-family: "Inter"; }
+textview.monospace, .monospace, terminal, vte-terminal { font-family: "JetBrains Mono"; }
 
 /* shape */
 * { border-radius: 0; }

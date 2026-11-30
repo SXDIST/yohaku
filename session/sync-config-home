@@ -27,7 +27,7 @@ COPY=(mimeapps.list)
 DC=$(dirname "$OV")/dconf
 
 # what Settings chose for other apps (written by the shell, shell/services/Look.qml); the defaults first
-APP_FONT=Geologica APP_MONO="Geist Mono" APP_DOC=Literata APP_FONT_SIZE=11 TEXT_SCALE=1
+APP_FONT=Inter APP_MONO="JetBrains Mono" APP_DOC=Literata APP_FONT_SIZE=11 TEXT_SCALE=1
 FONT_AA=grayscale FONT_HINT=slight ICON_THEME=Yohaku CURSOR_THEME=phinger-cursors-light CURSOR_SIZE=24 THEME_APPS=1
 LOOK=$(dirname "$OV")/look.env
 # shellcheck disable=SC1090
@@ -37,7 +37,7 @@ mkdir -p "$OV"
 is_own() { local x; for x in "${OWN[@]}" "${COPY[@]}"; do [[ $1 == "$x" ]] && return 0; done; return 1; }
 link() { mkdir -p "$(dirname "$2")"; ln -sfn "$1" "$2"; }
 # a themed file with the chosen fonts in place of Yohaku's
-fonts_in() { sed -e "s/\"Geologica\"/\"$APP_FONT\"/g; s/\"Geist Mono\"/\"$APP_MONO\"/g; s/\"Literata\"/\"$APP_DOC\"/g" \
+fonts_in() { sed -e "s/\"Inter\"/\"$APP_FONT\"/g; s/\"JetBrains Mono\"/\"$APP_MONO\"/g; s/\"Literata\"/\"$APP_DOC\"/g" \
                  -e "s/font-size: 11pt/font-size: ${APP_FONT_SIZE}pt/" "$1"; }
 shopt -s dotglob nullglob
 
@@ -71,7 +71,7 @@ look() {
   link "$THEMES/qt6ct/qss"    "$OV/qt6ct/qss"
   local qsize=$APP_FONT_SIZE
   sed -e "s|@QT6CT@|$OV/qt6ct|g" -e "s|^icon_theme=.*|icon_theme=$ICON_THEME|" \
-      -e "s|^general=\"Geologica,11,|general=\"$APP_FONT,$qsize,|" -e "s|^fixed=\"Geist Mono,11,|fixed=\"$APP_MONO,$qsize,|" \
+      -e "s|^general=\"Inter,11,|general=\"$APP_FONT,$qsize,|" -e "s|^fixed=\"JetBrains Mono,11,|fixed=\"$APP_MONO,$qsize,|" \
       "$THEMES/qt6ct/qt6ct.conf.in" > "$OV/qt6ct/qt6ct.conf"
   [[ $THEME_APPS == 1 ]] || sed -i -e '/^stylesheets=/d' -e 's/^custom_palette=.*/custom_palette=false/' "$OV/qt6ct/qt6ct.conf"
 
@@ -101,9 +101,9 @@ look() {
     <edit name="embeddedbitmap" mode="assign"><bool>false</bool></edit>
   </match>
 
-  <alias binding="strong"><family>sans-serif</family><prefer>$(fam "$APP_FONT" Geologica "Noto Sans" "Noto Sans CJK JP" "Noto Sans Symbols" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
+  <alias binding="strong"><family>sans-serif</family><prefer>$(fam "$APP_FONT" Inter "Noto Sans" "Noto Sans CJK JP" "Noto Sans Symbols" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
   <alias binding="strong"><family>serif</family><prefer>$(fam "$APP_DOC" Literata "Noto Serif" "Noto Serif CJK JP" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
-  <alias binding="strong"><family>monospace</family><prefer>$(fam "$APP_MONO" "Geist Mono" "Noto Sans Mono CJK JP" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
+  <alias binding="strong"><family>monospace</family><prefer>$(fam "$APP_MONO" "JetBrains Mono" "Noto Sans Mono CJK JP" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
   <!-- CSS names browsers and Electron ask for -->
   <alias binding="strong"><family>system-ui</family><prefer>$(fam "$APP_FONT")</prefer></alias>
   <alias binding="strong"><family>ui-sans-serif</family><prefer>$(fam "$APP_FONT")</prefer></alias>
@@ -178,7 +178,7 @@ if [[ -d $SRC/strata || -x $HOME/.local/bin/strata ]] || command -v strata >/dev
     if [[ -f $SRC/strata/settings.toml ]]; then cp "$SRC/strata/settings.toml" "$ST"; else : > "$ST"; fi
     # top-level keys go first: anything after a [table] header would land inside that table
     for kv in 'theme = "yohaku"' 'mode = "theme"' 'corner_roundness = 0' 'element_glow = false' \
-              'interface_font = "Geologica"' 'file_icon_colors = "theme"'; do
+              'interface_font = "Inter"' 'file_icon_colors = "theme"'; do
       k=${kv%% =*}
       if grep -q "^$k = " "$ST"; then sed -i "s|^$k = .*|$kv|" "$ST"
       elif [[ -s $ST ]]; then sed -i "1i $kv" "$ST"

@@ -18,7 +18,7 @@ Item {
                color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(14) }
         Text { text: "21:47  ·  64%  ·  2560 × 1440  ·  0123456789"; color: Theme.ink3; font.family: Theme.fMono; font.pixelSize: Theme.px(12.5) }
         Text { width: parent.width; elide: Text.ElideRight
-               text: "Apps: " + (Prefs.data.appFont || "Geologica") + " " + Prefs.data.appFontSize + " — the quick brown fox"
+               text: "Apps: " + (Prefs.data.appFont || "Inter") + " " + Prefs.data.appFontSize + " — the quick brown fox"
                color: Theme.ink2; font.family: Prefs.data.appFont || Theme.fUi; font.pointSize: Prefs.data.appFontSize * Prefs.data.appTextScale }
     }
 }
