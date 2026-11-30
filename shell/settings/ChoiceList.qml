@@ -85,7 +85,9 @@ Item {
         opacity: root.open ? 1 : 0
         transform: Translate { y: root.open ? 0 : (panel.fromAbove ? Theme.px(6) : -Theme.px(6)); Behavior on y { NumberAnimation { duration: Theme.mFast; easing.type: Easing.OutCubic } } }
         Behavior on opacity { NumberAnimation { duration: Theme.mFast; easing.type: Easing.OutCubic } }
-        MouseArea { anchors.fill: parent; onWheel: ev => ev.accepted = false }   // clicks on the panel stay on it
+        // clicks and the wheel on the panel stay on it: at either end of the list the ListView lets the
+        // wheel through, and the backdrop below would take it as "elsewhere" and close the list
+        MouseArea { anchors.fill: parent; onWheel: ev => ev.accepted = true }
 
         // the filter: what was typed, or how to start
         Item {
