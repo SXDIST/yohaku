@@ -3,7 +3,7 @@
 #
 # Every top-level entry of ~/.config is passed through as a symlink, so apps see your normal settings,
 # logins and caches. Only the few entries Yohaku themes are its own:
-#   gtk-3.0  gtk-4.0  qt6ct  kitty  fastfetch  fontconfig  strata
+#   gtk-3.0  gtk-4.0  qt6ct  kitty  fastfetch  fontconfig  strata  vesktop
 # Your usual desktop keeps reading ~/.config and never sees any of this.
 #
 # Usage: sync-config-home [OVERLAY_DIR] [--look]   (default: $XDG_STATE_HOME/yohaku/config)
@@ -20,14 +20,14 @@ STATE=${XDG_STATE_HOME:-$HOME/.local/state}/yohaku
 OV=$STATE/config
 LOOK_ONLY=0
 for a in "$@"; do case $a in --look) LOOK_ONLY=1 ;; *) OV=$a ;; esac; done
-OWN=(gtk-3.0 gtk-4.0 qt6ct kitty fastfetch fontconfig strata)
+OWN=(gtk-3.0 gtk-4.0 qt6ct kitty fastfetch fontconfig strata vesktop)
 # copied once, then the session's own: Settings → Default apps writes here (xdg-mime), and those choices
 # stay in the Yohaku session instead of changing another desktop's
 COPY=(mimeapps.list)
 DC=$(dirname "$OV")/dconf
 
 # what Settings chose for other apps (written by the shell, shell/services/Look.qml); the defaults first
-APP_FONT=Inter APP_MONO="JetBrains Mono" APP_DOC=Literata APP_FONT_SIZE=11 TEXT_SCALE=1
+APP_FONT="Inter" APP_MONO="JetBrains Mono" APP_DOC=Literata APP_FONT_SIZE=11 TEXT_SCALE=1
 FONT_AA=grayscale FONT_HINT=slight ICON_THEME=Yohaku CURSOR_THEME=phinger-cursors-light CURSOR_SIZE=24 THEME_APPS=1
 LOOK=$(dirname "$OV")/look.env
 # shellcheck disable=SC1090
@@ -40,6 +40,20 @@ link() { mkdir -p "$(dirname "$2")"; ln -sfn "$1" "$2"; }
 fonts_in() { sed -e "s/\"Inter\"/\"$APP_FONT\"/g; s/\"JetBrains Mono\"/\"$APP_MONO\"/g; s/\"Literata\"/\"$APP_DOC\"/g" \
                  -e "s/font-size: 11pt/font-size: ${APP_FONT_SIZE}pt/" "$1"; }
 shopt -s dotglob nullglob
+
+# Vesktop: the Yohaku theme (themes/vesktop, midnight-discord underneath) with the chosen fonts, into the
+# session's own Vesktop themes folder (set up in part 2); Vencord reloads a theme file when it changes
+vesktop_theme() {
+  local d=$OV/vesktop/themes
+  [[ -d $d && ! -L $d && ! -L $OV/vesktop ]] || return 0
+  if [[ $THEME_APPS == 1 ]]; then
+    "$THEMES/vesktop/make-theme" > "$d/.yohaku.theme.css.new" &&
+      fonts_in "$d/.yohaku.theme.css.new" > "$d/.yohaku.theme.css.tmp" && mv -f "$d/.yohaku.theme.css.tmp" "$d/yohaku.theme.css"
+    rm -f "$d/.yohaku.theme.css.new" "$d/.yohaku.theme.css.tmp"
+  else
+    rm -f "$d/yohaku.theme.css"
+  fi
+}
 
 # ── the look of other apps: GTK, Qt, fontconfig, dconf ──────────────────────────────────────────────
 look() {
@@ -101,7 +115,7 @@ look() {
     <edit name="embeddedbitmap" mode="assign"><bool>false</bool></edit>
   </match>
 
-  <alias binding="strong"><family>sans-serif</family><prefer>$(fam "$APP_FONT" Inter "Noto Sans" "Noto Sans CJK JP" "Noto Sans Symbols" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
+  <alias binding="strong"><family>sans-serif</family><prefer>$(fam "$APP_FONT" "Inter" "Noto Sans" "Noto Sans CJK JP" "Noto Sans Symbols" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
   <alias binding="strong"><family>serif</family><prefer>$(fam "$APP_DOC" Literata "Noto Serif" "Noto Serif CJK JP" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
   <alias binding="strong"><family>monospace</family><prefer>$(fam "$APP_MONO" "JetBrains Mono" "Noto Sans Mono CJK JP" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
   <!-- CSS names browsers and Electron ask for -->
@@ -111,6 +125,8 @@ look() {
   <alias binding="strong"><family>ui-monospace</family><prefer>$(fam "$APP_MONO")</prefer></alias>
 </fontconfig>
 EOF
+
+  vesktop_theme
 
   # dconf: a read-only layer over your usual dconf with the fonts, rendering, cursor, icons and dark scheme
   # locked. GTK 3 on Wayland (and Chromium/Electron through it) read those from gsettings, not settings.ini;
@@ -209,6 +225,42 @@ if [[ -d $SRC/strata || -x $HOME/.local/bin/strata ]] || command -v strata >/dev
       fi
     done
   fi
+fi
+
+# Vesktop (Discord): a data folder of its own in this session, so its theme stays here. Login (sessionData)
+# and Vencord's settings and plugins (settings/) pass through, so it is the same account and the same setup;
+# themes/ is the session's: yours linked in, plus yohaku.theme.css (vesktop_theme, also on --look). Vesktop's own
+# settings.json and state.json start as copies: it saves them by renaming a new file over the old, which
+# would replace a link. Vencord is told once to turn the Yohaku theme on (in your settings, where another
+# desktop simply finds no such file); turn it off in Vencord → Themes and it stays off.
+# A Vesktop that is running keeps the old link until it quits (a restart of the shell runs this too).
+VK=$OV/vesktop
+if [[ -L $VK ]] && pgrep -x vesktop >/dev/null; then
+  echo "yohaku: Vesktop is running, so its session folder and the Yohaku theme wait for the next session start" >&2
+elif [[ -d $SRC/vesktop ]] || command -v vesktop >/dev/null; then
+  [[ -L $VK ]] && rm -f "$VK"
+  mkdir -p "$VK/themes" "$SRC/vesktop"
+  for d in sessionData settings userAssets; do
+    mkdir -p "$SRC/vesktop/$d"; link "$SRC/vesktop/$d" "$VK/$d"
+  done
+  for f in settings.json state.json; do [[ -e $VK/$f || ! -f $SRC/vesktop/$f ]] || cp "$SRC/vesktop/$f" "$VK/$f"; done
+  # its launch flags (XWayland; see the file): yours if you keep a vesktop-flags.conf in ~/.config/vesktop/
+  if [[ -f $SRC/vesktop/vesktop-flags.conf ]]; then link "$SRC/vesktop/vesktop-flags.conf" "$VK/vesktop-flags.conf"
+  else link "$THEMES/vesktop/vesktop-flags.conf" "$VK/vesktop-flags.conf"; fi
+  for t in "$VK"/themes/*; do if [[ -L $t && ! -e $t ]]; then rm -f "$t"; fi; done      # themes you removed
+  for t in "$SRC"/vesktop/themes/*; do if [[ ${t##*/} != yohaku.theme.css ]]; then link "$t" "$VK/themes/${t##*/}"; fi; done
+  VS=$SRC/vesktop/settings/settings.json
+  if [[ ! -e $STATE/vesktop-theme-enabled && -f $VS ]] && ! pgrep -x vesktop >/dev/null; then
+    mkdir -p "$STATE"; python3 - "$VS" <<'PY' && : > "$STATE/vesktop-theme-enabled"
+import json, os, sys
+p = sys.argv[1]; s = json.load(open(p))
+t = s.setdefault("enabledThemes", [])
+if "yohaku.theme.css" not in t:
+    t.append("yohaku.theme.css")
+    open(p + ".tmp", "w").write(json.dumps(s, indent=4)); os.replace(p + ".tmp", p)
+PY
+  fi
+  vesktop_theme
 fi
 
 # applications: a data dir put ahead of /usr/share in the session's XDG_DATA_DIRS (yohaku.service), so an

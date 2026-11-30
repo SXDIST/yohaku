@@ -1,0 +1,383 @@
+/**
+ * @name Yohaku
+ * @description Discord as the Yohaku shell draws: warm bone on black, square corners, hairlines; Literata, Inter and JetBrains Mono.
+ * @author Yohaku
+ * @version 1.0.0
+ * @source https://github.com/SXDIST/yohaku/tree/main/themes/vesktop
+ */
+
+/* Yohaku for Vesktop. Built on midnight-discord (MIT, refact0r: midnight.css beside this file), which keeps
+   up with Discord's renamed classes; Yohaku sets midnight's options and colours here and adds its own rules
+   after it. make-theme puts the three into one file: yohaku.theme.css, in the Yohaku session's own Vesktop
+   themes folder (session/sync-config-home). */
+
+/* @midnight: make-theme puts midnight.css here; what follows overrides its defaults */
+
+/* ── midnight's options ─────────────────────────────────────────────────────────────────────────────── */
+body {
+    --font: "Inter";
+    --code-font: "JetBrains Mono";
+    font-weight: 400;
+
+    /* the parts sit edge to edge, a hairline between them, as in the shell's panels */
+    --gap: 0px;
+    --divider-thickness: 1px;
+    --border-thickness: 1px;
+
+    --animations: off;        /* midnight's list hover animations move padding: a layout pass per frame */
+    --list-item-transition: .14s cubic-bezier(.2, .8, .2, 1);
+    --dms-icon-svg-transition: .24s cubic-bezier(.2, .8, .2, 1);
+    --border-hover-transition: .14s ease;
+
+    /* niri has no use for the title bar's buttons; the inbox moves into the channel's bar */
+    --top-bar-height: 0px;
+    --top-bar-button-position: titlebar;
+    --top-bar-title-position: hide;
+    --subtle-top-bar-title: on;
+    --custom-window-controls: on;
+    --window-control-size: 14px;
+
+    --custom-dms-icon: off;
+    --custom-dms-background: off;
+    --background-image: off;
+    --transparency-tweaks: off;
+    --remove-bg-layer: off;
+    --panel-blur: off;
+    --custom-chatbar: off;
+    --chatbar-height: 47px;
+    --small-user-panel: on;
+}
+
+/* ── colours: the shell's tokens (mockup/tokens.css) ────────────────────────────────────────────────── */
+:root {
+    --colors: on;
+
+    --yk-base: #0b0a09;
+    --yk-raised: #131211;
+    --yk-ink: #cdc4ba;
+    --yk-ink2: rgba(205, 196, 186, .72);
+    --yk-ink3: rgba(205, 196, 186, .58);
+    --yk-ink4: rgba(205, 196, 186, .16);
+    --yk-ink5: rgba(205, 196, 186, .07);
+    --yk-signal: #c8553d;
+
+    --text-0: var(--yk-base);                       /* text on bone */
+    --text-1: var(--yk-ink);
+    --text-2: var(--yk-ink);                        /* headings */
+    --text-3: rgba(205, 196, 186, .86);             /* messages */
+    --text-4: var(--yk-ink3);                       /* icons, channels */
+    --text-5: rgba(205, 196, 186, .36);             /* muted channels, timestamps */
+
+    --bg-1: #1f1d1b;
+    --bg-2: #171614;
+    --bg-3: var(--yk-base);
+    --bg-4: var(--yk-base);
+    --hover: rgba(205, 196, 186, .05);
+    --active: rgba(205, 196, 186, .09);
+    --active-2: rgba(205, 196, 186, .13);
+    --message-hover: rgba(205, 196, 186, .025);
+
+    /* one ink: links, accents and the filled buttons are bone; the signal red only where Discord means alarm */
+    --accent-1: var(--yk-ink);
+    --accent-2: var(--yk-ink);
+    --accent-3: var(--yk-ink);
+    --accent-4: #ddd5cc;
+    --accent-5: #bdb4aa;
+    --accent-new: var(--yk-signal);
+    --mention: rgba(205, 196, 186, .06);
+    --mention-hover: rgba(205, 196, 186, .08);
+    --reply: rgba(205, 196, 186, .035);
+    --reply-hover: rgba(205, 196, 186, .05);
+
+    /* presence keeps its meaning, in the shell's muted tones */
+    --online: #8f9f7c;
+    --dnd: var(--yk-signal);
+    --idle: #c3a065;
+    --streaming: #9b8aa9;
+    --offline: rgba(205, 196, 186, .36);
+
+    --border-light: var(--yk-ink5);
+    --border: var(--yk-ink5);
+    --border-hover: var(--yk-ink5);
+    --button-border: var(--yk-ink4);
+
+    --red-1: #d9735e; --red-2: var(--yk-signal); --red-3: var(--yk-signal); --red-4: #b24a34; --red-5: #9c412d;
+    --green-1: #a3b28f; --green-2: #8f9f7c; --green-3: #8f9f7c; --green-4: #7d8c6b; --green-5: #6c7a5c;
+    --blue-1: var(--yk-ink); --blue-2: var(--yk-ink); --blue-3: var(--yk-ink); --blue-4: #ddd5cc; --blue-5: #bdb4aa;
+    --yellow-1: #d2b37c; --yellow-2: #c3a065; --yellow-3: #c3a065; --yellow-4: #a98a55; --yellow-5: #927748;
+    --purple-1: #ad9dba; --purple-2: #9b8aa9; --purple-3: #9b8aa9; --purple-4: #877695; --purple-5: #746481;
+}
+
+/* ── Yohaku, over midnight ──────────────────────────────────────────────────────────────────────────── */
+/* square: every corner, avatars and server icons too (Discord cuts them with SVG masks, not radii); the
+   presence mark a small square on the corner, ringed in the ground colour where the cut-out used to be */
+:root, body {
+    --radius-xs: 0; --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --radius-xl: 0; --radius-xxl: 0; --radius-round: 0;
+}
+* { border-radius: 0 !important; }   /* not on ::before/::after: that makes Chromium style a pseudo-element for every element */
+foreignObject[mask] { mask: none !important; }
+rect[mask^="url(#svg-mask-status"] { mask: none !important; stroke: var(--yk-base); stroke-width: 2px; paint-order: stroke; }
+
+/* nothing on screen that does not need to be there: niri closes and sizes the window itself, and the
+   reward banner over your name is an advert */
+[class^="winButtons_"], [class*=" winButtons_"] { display: none !important; }
+[class*="panels_"] > [class^="mask_"]:has([class*="questRewardTile"]) { display: none !important; }
+[class*="premiumTrialBadge"], [class*="textBadge_"]:is([class*="promo" i], [class*="offer" i]), a[href="/store"] [class*="Badge"], a[href="/shop"] [class*="Badge"] { display: none !important; }
+
+/* type, as the shell sets it: titles in Literata, light; small labels in JetBrains Mono capitals, tracked */
+[class*="heading-xxl/"], [class*="heading-xl/"], [class*="heading-lg/"],
+[class*="title_"]:is(h1, h2)[class*="heading"] {
+    font-family: "Literata", serif !important; font-weight: 300 !important; letter-spacing: 0 !important;
+}
+[class*="privateChannelsHeaderContainer_"] [class*="headerText_"], [class*="sectionTitle_"] h2,
+[class*="membersGroup_"], [class*="membersGroup_"] > *, [class*="membersGroup_"] > * > *,
+[class*="mainContent_"] > h3[class*="name_"], [class*="mainContent_"] > h3[class*="name_"] > *,
+[class*="eyebrow"], [class*="labelText_"], [class*="sectionLabel_"] > h3 {
+    font-family: "JetBrains Mono", monospace !important; font-size: 11px !important; font-weight: 400 !important;
+    letter-spacing: .22em !important; text-transform: uppercase !important; color: var(--yk-ink3) !important;
+}
+/* times in mono, faint */
+[class*="timestamp_"], [class*="timestamp_"] time, time[id^="message-timestamp"] {
+    font-family: "JetBrains Mono", monospace !important; font-size: 10.5px !important; letter-spacing: .04em; color: rgba(205, 196, 186, .36) !important;
+}
+/* names a touch heavier than the message under them */
+[class*="username_"] { font-weight: 500 !important; }
+
+/* counts of unread: the signal red, square, the number in bone */
+[class*="numberBadge_"], [class*="textBadge_"] { background-color: var(--yk-signal) !important; color: var(--yk-ink) !important; }
+
+/* selected text: inverted, bone under black */
+::selection { background: var(--yk-ink); color: var(--yk-base); }
+
+/* code: the raised ground, a hairline round it */
+code, pre code, [class*="codeContainer_"] { background: var(--yk-raised) !important; border: 1px solid var(--yk-ink5) !important; }
+:not(pre) > code { padding: 0 .3em; }
+
+/* a message that names you: a bracket at its left edge, as the shell's corner ticks, in the signal red (the
+   one colour, for what is addressed to you), on a barely raised ground; the message you are answering gets
+   the same bracket in bone */
+:root { --mention: rgba(205, 196, 186, .035); --mention-hover: rgba(205, 196, 186, .055); }
+[class*="message_"]:is([class*="mentioned_"], [class*="replying_"])::before {
+    --c: var(--yk-signal);
+    left: 8px !important; top: 0 !important; bottom: 0 !important; height: auto !important; width: 9px !important;
+    border-radius: 0 !important; background-color: transparent !important;
+    background: linear-gradient(var(--c), var(--c)) left top / 1px 100% no-repeat,
+                linear-gradient(var(--c), var(--c)) left top / 9px 1px no-repeat,
+                linear-gradient(var(--c), var(--c)) left bottom / 9px 1px no-repeat !important;
+}
+[class*="message_"][class*="replying_"]::before { --c: var(--yk-ink2); }
+[class*="message_"][class*="replying_"] { background-color: var(--yk-ink5) !important; }
+
+/* @names and #channels in the text: a faint square chip in bone; under the pointer it inverts */
+.mention { background: var(--yk-ink5) !important; color: var(--yk-ink) !important; padding: 0 .2em !important; font-weight: 500;
+           transition: background-color .14s ease, color .14s ease; }
+.mention.interactive:hover { background: var(--yk-ink) !important; color: var(--yk-base) !important; }
+.mention.interactive:hover > * { color: var(--yk-base) !important; }
+
+/* scrollbars: a thin hairline handle, through Discord's own variables (a ::-webkit-scrollbar rule of our own
+   would be tried on every element at every restyle) */
+:root {
+    --scrollbar-thin-thumb: var(--yk-ink4); --scrollbar-thin-track: transparent;
+    --scrollbar-auto-thumb: var(--yk-ink4); --scrollbar-auto-track: transparent;
+    --scrollbar-auto-scrollbar-color-thumb: var(--yk-ink4); --scrollbar-auto-scrollbar-color-track: transparent;
+}
+
+/* switches, as the shell's: a hairline box with a square knob; on, it fills with bone */
+[data-mana-component="switch"] { background-color: transparent !important; border: 1px solid var(--yk-ink3) !important; transition: background-color .14s, border-color .14s; }
+[data-mana-component="switch"] rect { rx: 0; ry: 0; fill: var(--yk-ink3); transform: scale(.7); transform-box: fill-box; transform-origin: center; transition: fill .14s; }
+label:hover > [data-mana-component="switch"] { border-color: var(--yk-ink2) !important; background-color: var(--yk-ink5) !important; }
+label:hover > [data-mana-component="switch"] rect { fill: var(--yk-ink); }
+label:has(input:checked) > [data-mana-component="switch"] { background-color: var(--yk-ink) !important; border-color: var(--yk-ink) !important; }
+label:has(input:checked) > [data-mana-component="switch"] rect { fill: var(--yk-base); }
+
+/* what floats (dialogs, menus, popouts, tooltips): a black sheet with a faint hairline, as the shell's menus */
+[role="dialog"], [role="menu"], [class*="tooltip_"]:not([class*="tooltipPointer"]), [class*="popout_"]:not([class*="Wrapper"]) {
+    border: 1px solid var(--yk-ink4) !important; box-shadow: none !important;
+}
+/* the item under the pointer (or the keys) is inverted, as everywhere; the dangerous ones in the signal red */
+[role="menuitem"][class*="focused_"] { background-color: var(--yk-ink) !important; }
+[role="menuitem"][class*="focused_"][class*="colorDanger_"] { background-color: var(--yk-signal) !important; --yk-inv: var(--yk-ink); }
+
+/* ── Yohaku, part 2: the shell's manners ────────────────────────────────────────────────────────────── */
+/* the chosen row is inverted, as the shell's active tiles: bone fill, black ink (channels, DMs, tabs,
+   settings). The fill is drawn in from the left, as a brush stroke, in the shell's arriving curve */
+:is(li[class*="containerDefault_"] > div[class*="wrapper_"], [class*="privateChannels_"] [class*="interactive_"],
+    [class*="tabBar_"] [class*="item_"], [class*="itemContainer_"] > [class*="item_"]) {
+    background-image: linear-gradient(var(--yk-ink), var(--yk-ink)) !important; background-repeat: no-repeat !important;
+    background-position: left center !important; background-size: 0% 100% !important;
+    transition: background-size .24s cubic-bezier(.05, .7, .1, 1) !important;
+}
+:is(li[class*="containerDefault_"] > div[class*="modeSelected_"], [class*="privateChannels_"] [class*="interactiveSelected_"],
+    [class*="tabBar_"] [class*="item_"][aria-selected="true"], [class*="itemContainer_"] > [class*="item_"][class*="active_"]) {
+    background-size: 100% 100% !important; animation: yk-wipe .24s cubic-bezier(.05, .7, .1, 1);
+}
+@keyframes yk-wipe { from { background-size: 0% 100%; } }   /* the same stroke when Discord draws the row anew */
+/* inside what is inverted, Discord's own ink variables turn black, so text and icons follow by inheritance.
+   (Not "X *": a descendant-of-anything rule is tried on all ~15 000 elements, walking up each one's ancestors,
+   at every restyle; that was most of this theme's cost.) The red menu item sets --yk-inv to bone. */
+:is(li[class*="containerDefault_"] > div[class*="modeSelected_"], [class*="privateChannels_"] [class*="interactiveSelected_"],
+    [class*="tabBar_"] [class*="item_"][aria-selected="true"], [class*="itemContainer_"] > [class*="item_"][class*="active_"],
+    [role="menuitem"][class*="focused_"], [class*="tabBar_"] [class*="addFriend_"]:not([aria-selected="true"])) {
+    --yk-inv: var(--yk-base);
+    color: var(--yk-inv) !important;
+    --text-0: var(--yk-inv); --text-1: var(--yk-inv); --text-2: var(--yk-inv); --text-3: var(--yk-inv); --text-4: var(--yk-inv); --text-5: var(--yk-inv);
+    --interactive-normal: var(--yk-inv); --interactive-hover: var(--yk-inv); --interactive-active: var(--yk-inv); --interactive-muted: var(--yk-inv);
+    --interactive-text-default: var(--yk-inv); --interactive-text-hover: var(--yk-inv); --interactive-text-active: var(--yk-inv);
+    --interactive-icon-default: var(--yk-inv); --interactive-icon-hover: var(--yk-inv); --interactive-icon-active: var(--yk-inv);
+    --channels-default: var(--yk-inv); --channel-icon: var(--yk-inv);
+    --text-default: var(--yk-inv); --text-normal: var(--yk-inv); --text-muted: var(--yk-inv); --text-subtle: var(--yk-inv); --text-strong: var(--yk-inv);
+    --text-primary: var(--yk-inv); --text-secondary: var(--yk-inv); --text-tertiary: var(--yk-inv);
+    --header-primary: var(--yk-inv); --header-secondary: var(--yk-inv);
+    --icon-default: var(--yk-inv); --icon-muted: var(--yk-inv); --icon-strong: var(--yk-inv); --icon-subtle: var(--yk-inv);
+    --icon-primary: var(--yk-inv); --icon-secondary: var(--yk-inv); --icon-tertiary: var(--yk-inv);
+    --white: var(--yk-inv); --white-500: var(--yk-inv); --control-icon-only-icon-default: var(--yk-inv);
+}
+
+/* the channel's name in the bar on top: Literata italic, as the shell's titles; its topic quiet beside it */
+section[class*="title_"] h1[class*="title_"], [class*="titleWrapper_"] h1 {
+    font-family: "Literata", serif !important; font-style: italic !important; font-weight: 400 !important; font-size: 17px !important;
+}
+[class*="topic_"] { color: var(--yk-ink3) !important; }
+
+/* hairlines you can see: the parts are told apart by a line, not by shades of grey */
+:root { --border: var(--yk-ink4); --border-light: var(--yk-ink5); }
+
+/* the message box: an open field under one hairline, no filled block */
+[class*="channelTextArea_"] [class*="scrollableContainer_"] { background: transparent !important; }
+form [class*="channelTextArea_"] { background: transparent !important; border: 1px solid var(--yk-ink4) !important; }
+form [class*="channelTextArea_"]:focus-within { border-color: var(--yk-ink3) !important; }
+
+/* server icons in the rail in the shell's tone (warm grey); in colour under the pointer and when open */
+nav[class*="guilds_"] img { filter: var(--yk-tone); transition: filter .24s; }
+nav[class*="guilds_"] [class*="listItem_"]:hover img, nav[class*="guilds_"] [class*="selected_"] img { filter: none; }
+/* a closed folder: its four small icons on a faint ground, not on the folder's colour */
+[class*="folderPreviewWrapper_"] { background-color: var(--yk-ink5) !important; filter: var(--yk-tone); transition: filter .24s; }
+[class*="folderPreviewWrapper_"]:hover { filter: none; }
+:root { --yk-tone: grayscale(1) sepia(.22) brightness(.96) contrast(1.08); }
+
+/* names: role colours kept as a hint, not a fairground; nameplates and animated avatar frames gone
+   (they are videos and APNGs: a quieter list, and less for the GPU to draw) */
+/* names: in the one ink, in the interface's font (not the shop's display fonts, not a server's near-black
+   role colour); a role's colour stays as a small square before the name */
+[class*="username_"] {
+    -webkit-text-fill-color: var(--yk-name, var(--yk-ink)) !important; background-image: none !important; text-shadow: none !important; filter: none !important;
+}
+[class*="member_"] { --yk-name: var(--yk-ink2); }
+[class*="member_"]:hover { --yk-name: var(--yk-ink); }
+[class*="privateChannels_"] [class*="interactiveSelected_"] { --yk-name: var(--yk-base); }
+[class*="dnsFont_"], [class*="dnsFont_"] > * { font-family: var(--font), "Inter", sans-serif !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important; }
+[class*="nameGlow_"], [class*="usernameGlow_"] { display: none !important; }
+[class*="username_"]:is([style^="color: rgb"], [style*="--custom-gradient-color-1"])::before,
+[class*="nameContainer_"][style*="--custom-gradient-color-1"]::before {
+    content: ""; display: inline-block; flex: none; align-self: center; width: 5px; height: 5px; margin: 0 7px 0 1px; vertical-align: .18em;
+    background: var(--custom-gradient-color-1, currentColor); -webkit-text-fill-color: initial;
+}
+[class*="nameplated_"] > div[aria-hidden="true"], [class*="fitInAccount_"],
+img[class*="avatarDecoration_"], svg[class*="avatarDecoration_"] { display: none !important; }
+
+/* adverts and shop counters: not here */
+[class*="channelTextArea_"] [class*="buttons_"] :is([aria-label="Send a gift"], [aria-label="Open sticker picker"]),
+[class*="channelTextArea_"] [class*="app-launcher-entrypoint"],
+[class*="privateChannels_"] a:is([href="/store"], [href="/shop"], [href="/quest-home"], [href^="/discovery/quests"]),
+[data-list-item-id^="channels___shop-"], [data-list-item-id^="channels___shop-"] + [class*="link_"] { display: none !important; }
+
+/* counts in mono: "33 NEW", unread numbers */
+[class*="numberBadge_"], [class*="textBadge_"], [class*="newBadge"] { font-family: "JetBrains Mono", monospace !important; letter-spacing: .04em; }
+
+/* a server's banner in the shell's tone, a little dimmed, as Spotify's pictures */
+img[class*="bannerImg_"] { filter: var(--yk-tone) brightness(.8); }
+
+/* buttons beside an inverted tab are drawn, not filled: Add Friend as a hairline box */
+[class*="tabBar_"] [class*="addFriend_"]:not([aria-selected="true"]) {
+    background: transparent !important; box-shadow: inset 0 0 0 1px var(--yk-ink3) !important; --yk-inv: var(--yk-ink);
+}
+[class*="tabBar_"] [class*="addFriend_"]:not([aria-selected="true"]):hover { background: var(--yk-ink5) !important; }
+
+/* Active Now: cards on the ground, a hairline round each, as the shell's notifications */
+[class*="itemCard_"] { background: transparent !important; border: 1px solid var(--yk-ink4) !important; }
+[class*="itemCard_"] header { background: transparent !important; }
+[class*="itemCard_"]:hover { background: var(--yk-ink5) !important; }
+
+/* the search field: a hairline you can see (no :has() here or anywhere broad: it made every class change
+   restyle the page, about ten times midnight's own cost) */
+[class*="searchBar_"] { border-color: var(--yk-ink4) !important; background: transparent !important; }
+
+/* ── Yohaku, part 3: motion and the Japanese hand ───────────────────────────────────────────────────── */
+/* the shell's timings (mockup/tokens.css): fast 140, base 240, slow 420 ms; arriving on the emphasized
+   curve, leaving on ease-out. Only opacity, transforms and clipping move, which the GPU does for free */
+:root {
+    --yk-fast: .14s; --yk-base-t: .24s; --yk-slow: .42s;
+    --yk-out: cubic-bezier(.2, .8, .2, 1); --yk-emph: cubic-bezier(.05, .7, .1, 1);
+    --yk-cjk: "Noto Serif CJK JP", "Noto Serif JP", serif;
+}
+@keyframes yk-drop { from { clip-path: inset(0 0 100% 0); transform: translateY(-4px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes yk-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes yk-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes yk-slide { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+@keyframes yk-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* menus drop open like the control centre: a clipped reveal from the top, the groups following 24 ms apart */
+[role="menu"] { animation: yk-drop var(--yk-base-t) var(--yk-emph) both; }
+[role="menu"] [role="group"] { animation: yk-rise var(--yk-base-t) var(--yk-out) both; }
+[role="menu"] [role="group"]:nth-child(2) { animation-delay: 24ms; }
+[role="menu"] [role="group"]:nth-child(3) { animation-delay: 48ms; }
+[role="menu"] [role="group"]:nth-child(4) { animation-delay: 72ms; }
+[role="menu"] [role="group"]:nth-child(5) { animation-delay: 96ms; }
+[role="menu"] [role="group"]:nth-child(n+6) { animation-delay: 120ms; }
+/* profiles and other popouts rise a little; dialogs come in on the slow curve; tooltips just appear */
+[class*="userPopoutOuter_"], [class*="userProfileOuter_"], [class*="popout_"]:not([class*="Wrapper"]):not([role="menu"]) { animation: yk-rise var(--yk-base-t) var(--yk-emph) both; }
+[role="dialog"][class*="root_"] { animation: yk-rise var(--yk-slow) var(--yk-emph) both; }
+[class*="tooltip_"]:not([class*="tooltipPointer"]) { animation: yk-fade var(--yk-fast) var(--yk-out) both; }
+/* a new message settles in from below (only the last one: switching channels does not set the list moving) */
+[data-list-id="chat-messages"] > li:last-of-type { animation: yk-rise var(--yk-base-t) var(--yk-out) both; }
+/* rows answer the pointer at once: a colour fade on every row restyles the row and all inside it each frame */
+/* the line under the top bar's chosen tab is drawn, not switched (as the shell's workspace indicator) */
+[class*="unreadPill_"], [class*="divider_"][class*="isUnread_"]::before { animation: yk-fade var(--yk-base-t) var(--yk-out) both; }
+
+/* corner ticks: what floats carries the shell's brackets at its corners (the notifications' and popups') */
+[role="menu"], [class*="userPopoutOuter_"], [class*="itemCard_"], [class*="embedFull_"] { position: relative; }
+[role="menu"]::after, [class*="userPopoutOuter_"]::after, [class*="itemCard_"]::after, [class*="embedFull_"]::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; --c: var(--yk-ink2); --t: 9px;
+    background:
+        linear-gradient(var(--c), var(--c)) top left / var(--t) 1px no-repeat, linear-gradient(var(--c), var(--c)) top left / 1px var(--t) no-repeat,
+        linear-gradient(var(--c), var(--c)) top right / var(--t) 1px no-repeat, linear-gradient(var(--c), var(--c)) top right / 1px var(--t) no-repeat,
+        linear-gradient(var(--c), var(--c)) bottom left / var(--t) 1px no-repeat, linear-gradient(var(--c), var(--c)) bottom left / 1px var(--t) no-repeat,
+        linear-gradient(var(--c), var(--c)) bottom right / var(--t) 1px no-repeat, linear-gradient(var(--c), var(--c)) bottom right / 1px var(--t) no-repeat;
+}
+[class*="embedFull_"] { border: 1px solid var(--yk-ink4) !important; background: transparent !important; }
+
+/* the new-messages mark is a seal: 新 on the signal red, square, as a hanko's stamp */
+[class*="unreadPill_"] {
+    font-size: 0 !important; padding: 0 !important; margin-top: 0 !important; top: auto !important; width: 20px !important; height: 20px !important;
+    display: block !important; position: relative; background: var(--yk-signal) !important; overflow: hidden;
+}
+[class*="unreadPill_"] > * { display: none !important; }
+[class*="unreadPill_"]::after { content: "新"; position: absolute; inset: 0; display: block; text-align: center; font: 500 12px/20px var(--yk-cjk); color: var(--yk-ink); }
+
+/* 余白, the space around things: written once, faint and upright, in the empty half of the friends page */
+[class*="peopleColumn_"] { position: relative; }
+[class*="peopleColumn_"]::after {
+    content: "余白"; position: absolute; right: 7%; bottom: 9%; pointer-events: none; z-index: 0;
+    writing-mode: vertical-rl; font: 300 132px/1 var(--yk-cjk); letter-spacing: .18em; color: var(--yk-ink5);
+    animation: yk-fade var(--yk-slow) var(--yk-out) .12s both;
+}
+/* and 書 (write) at the end of the message field, where the launcher keeps 開 (open) */
+[class*="channelTextArea_"] [class*="inner_"] > [class*="buttons_"]::before {
+    content: "書"; align-self: center; margin: 0 14px 0 6px; pointer-events: none;
+    font: 400 15px/1 var(--yk-cjk); color: var(--yk-ink3); animation: yk-fade var(--yk-base-t) var(--yk-out) both;
+}
+
+/* pictures of the interface itself (a server's banner) are printed in the wallpaper's halftone: dots, warm grey */
+img[class*="bannerImg_"] {
+    -webkit-mask-image: linear-gradient(90deg, #000 2px, transparent 2px), linear-gradient(#000 2px, transparent 2px);
+    -webkit-mask-size: 3px 3px; -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+
+/* film grain, as the shell's (shell/components/Grain.qml): the same static 256 px tile, drawn plainly at the
+   same 4.5 %, over the whole window. One fixed layer of its own (will-change), so the compositor draws it
+   as a single quad: no restyle, no repaint when things scroll under it */
+#app-mount::after {
+    content: ""; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none;
+    background: url("@grain") repeat; background-size: 256px 256px; image-rendering: pixelated;
+    opacity: .045; will-change: transform;
+}
