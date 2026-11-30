@@ -324,6 +324,7 @@ Lazy {
                             highlightFollowsCurrentItem: true
                             preferredHighlightBegin: 0; preferredHighlightEnd: height - topMargin - bottomMargin
                             highlightRangeMode: ListView.ApplyRange
+                            SmoothWheel { flick: list; notch: list.rowH * 2 }
                             Behavior on height { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                             highlight: Rectangle {

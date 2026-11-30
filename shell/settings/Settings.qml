@@ -141,6 +141,7 @@ Lazy {
                     contentHeight: nav.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
+                    SmoothWheel { flick: navFlick }
                     Column {
                         id: nav
                         width: parent.width
@@ -211,8 +212,8 @@ Lazy {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 flickDeceleration: 4000; maximumFlickVelocity: 5000
-                function scrollBy(d) { anim.to = Math.max(0, Math.min(contentHeight - height, contentY + d)); anim.restart(); }
-                NumberAnimation { id: anim; target: flick; property: "contentY"; duration: Theme.mBase; easing.type: Easing.OutCubic }
+                function scrollBy(d) { wheel.glideBy(d); }
+                SmoothWheel { id: wheel; flick: flick }
                 Item {
                     id: content
                     x: Theme.px(64); y: Theme.px(44)
