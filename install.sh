@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# Yohaku installer. Run it from the clone, as yourself (not root); it asks for sudo only for what needs it.
+#
+#   ./install.sh            check what is missing, then install for this user and add "Yohaku" to the
+#                           login screen
+#   ./install.sh --deps     also install the missing packages with your package manager (asks for sudo)
+#   ./install.sh --check    only say what is missing
+#   ./install.sh --no-session   everything but the login-screen entry (no sudo at all)
+#   ./install.sh --uninstall    remove what install.sh added (your settings in ~/.local/state stay)
+#
+# What it puts where: ~/.local/bin/yohaku (a link to bin/yohaku), ~/.config/systemd/user/yohaku.service,
+# /usr/share/wayland-sessions/yohaku.desktop. The clone stays where it is: move it, and run this again.
+# Nothing else in ~/.config is written; the session keeps its own config home in ~/.local/state/yohaku.
+set -euo pipefail
+YOHAKU=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+BIN=${XDG_BIN_HOME:-$HOME/.local/bin}
+UNITS=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/yohaku
+SESSIONS=/usr/share/wayland-sessions
+
+say()  { printf '\033[1m%s\033[0m\n' "$*"; }
+note() { printf '  %s\n' "$*"; }
+[ "$(id -u)" -ne 0 ] || { echo "Run it as yourself, not as root: it installs for your user."; exit 1; }
+
+mode=install deps=0 session=1
+for a in "$@"; do
+  case $a in
+    --deps) deps=1 ;; --check) mode=check ;; --no-session) session=0 ;; --uninstall) mode=uninstall ;;
+    -h|--help) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    *) echo "unknown option $a (./install.sh --help)"; exit 2 ;;
+  esac
+done
+
+if [ $mode = uninstall ]; then
+  say "Removing Yohaku from this user"
+  [ -L "$BIN/yohaku" ] && rm -v "$BIN/yohaku"
+  [ -f "$UNITS/yohaku.service" ] && rm -v "$UNITS/yohaku.service" && systemctl --user daemon-reload
+  [ -f "$SESSIONS/yohaku.desktop" ] && { note "the login-screen entry needs sudo:"; sudo rm -v "$SESSIONS/yohaku.desktop"; }
+  note "Your settings stay in $STATE and ~/.local/state/quickshell; delete them by hand if you like."
+  exit 0
+fi
+
+# ── what is needed ─────────────────────────────────────────────────────────────────────────────────
+# command → package names: arch | fedora | opensuse | debian/ubuntu ("-" where the distro has none)
+# Required: without these the session does not start or the shell has no sound, network or players.
+required=(
+  "niri          niri               niri               niri               niri"
+  "qs            quickshell         quickshell         quickshell         -"
+  "wpctl         wireplumber        wireplumber        wireplumber        wireplumber"
+  "pw-play       pipewire           pipewire-utils     pipewire-tools     pipewire-bin"
+  "playerctl     playerctl          playerctl          playerctl          playerctl"
+  "wl-copy       wl-clipboard       wl-clipboard       wl-clipboard       wl-clipboard"
+  "notify-send   libnotify          libnotify          libnotify-tools    libnotify-bin"
+  "nmcli         networkmanager     NetworkManager     NetworkManager     network-manager"
+  "xdg-mime      xdg-utils          xdg-utils          xdg-utils          xdg-utils"
+  "fc-list       fontconfig         fontconfig         fontconfig         fontconfig"
+  "qt6ct         qt6ct              qt6ct              qt6ct              qt6ct"
+)
+# Recommended: a part of Settings or the bar needs them, and says so when they are missing.
+optional=(
+  "kitty               kitty                 kitty                 kitty                 kitty                 the default terminal (Settings → Default apps picks another)"
+  "cava                cava                  cava                  cava                  cava                  the player's spectrum"
+  "bluetoothctl        bluez-utils           bluez                 bluez                 bluez                 Bluetooth"
+  "brightnessctl       brightnessctl         brightnessctl         brightnessctl         brightnessctl         laptop screen brightness"
+  "ddcutil             ddcutil               ddcutil               ddcutil               ddcutil               monitor brightness over DDC/CI"
+  "powerprofilesctl    power-profiles-daemon power-profiles-daemon power-profiles-daemon power-profiles-daemon power profiles"
+  "zenity              zenity                zenity                zenity                zenity                file pickers (account picture, import)"
+  "magick              imagemagick           ImageMagick           ImageMagick           imagemagick           account picture"
+  "wlsunset            wlsunset              wlsunset              wlsunset              wlsunset              night light"
+  "fprintd-list        fprintd               fprintd               fprintd               fprintd               fingerprint on the lock screen"
+  "nm-connection-editor network-manager-applet nm-connection-editor NetworkManager-connection-editor network-manager-gnome VPN, DNS, static addresses"
+  "wl-mirror           wl-mirror             -                     -                     -                     mirroring a screen"
+)
+# Looks: GTK 3 theme the session recolours, and the cursor Yohaku is drawn with. Checked as files.
+looks=(
+  "/usr/share/themes/adw-gtk3-dark  adw-gtk3            adw-gtk3-theme     adw-gtk3           adw-gtk3           GTK 3 apps in the Yohaku look"
+  "/usr/share/icons/phinger-cursors-light phinger-cursors -              -                  -                  the cursor (Settings → Mouse picks another)"
+)
+
+distro=other
+if command -v pacman >/dev/null; then distro=arch
+elif command -v dnf >/dev/null; then distro=fedora
+elif command -v zypper >/dev/null; then distro=opensuse
+elif command -v apt-get >/dev/null; then distro=debian; fi
+col() { case $distro in arch) echo "$2";; fedora) echo "$3";; opensuse) echo "$4";; debian) echo "$5";; *) echo "-";; esac; }
+
+missing_pkgs=() missing_req=0
+check() { # list kind
+  local -n list=$1; local kind=$2 line
+  for line in "${list[@]}"; do
+    # shellcheck disable=SC2086
+    set -- $line
+    local what=$1 pkg; pkg=$(col "$@")
+    local why=""; [ $# -gt 5 ] && why=$(echo "$line" | awk '{for (i=6;i<=NF;i++) printf "%s ", $i}')
+    if [ "${what:0:1}" = / ]; then [ -e "$what" ] || [ -e "$HOME/.local/share/${what#/usr/share/}" ] && continue
+    else command -v "$what" >/dev/null 2>&1 && continue; fi
+    if [ "$kind" = required ]; then note "missing: $what${pkg:+ ($pkg)}"; missing_req=1
+    else note "not installed: $what — ${why% }"; fi
+    [ "$pkg" != - ] && missing_pkgs+=("$pkg")
+  done
+}
+
+say "Checking ($distro)"
+check required required
+check optional optional
+check looks optional
+if command -v niri >/dev/null; then
+  v=$(niri --version | grep -oE '[0-9]+\.[0-9]+' | head -1)
+  [ "$(printf '%s\n25.08\n' "$v" | sort -V | head -1)" = 25.08 ] || { note "niri $v is too old: Yohaku needs 25.08 or newer"; missing_req=1; }
+fi
+if command -v qs >/dev/null; then
+  v=$(qs --version | grep -oE '[0-9]+\.[0-9]+' | head -1)
+  [ "$(printf '%s\n0.3\n' "$v" | sort -V | head -1)" = 0.3 ] || { note "Quickshell $v is too old: Yohaku needs 0.3 or newer"; missing_req=1; }
+fi
+[ ${#missing_pkgs[@]} -eq 0 ] && [ $missing_req = 0 ] && note "everything is here"
+if [ $distro = arch ] && printf '%s\n' "${missing_pkgs[@]}" | grep -qx 'phinger-cursors\|wl-mirror'; then
+  note "(phinger-cursors and wl-mirror come from the AUR: paru -S phinger-cursors wl-mirror)"
+fi
+case $distro in
+  fedora) printf '%s\n' "${missing_pkgs[@]}" | grep -qx quickshell && note "(Quickshell on Fedora: sudo dnf copr enable errornointernet/quickshell)" ;;
+  debian) command -v qs >/dev/null || note "(Quickshell is not packaged for Debian/Ubuntu: build it from https://quickshell.org/docs/guide/install-setup/)" ;;
+esac
+
+if [ ${#missing_pkgs[@]} -gt 0 ]; then
+  pkgs=$(printf '%s\n' "${missing_pkgs[@]}" | grep -vx 'phinger-cursors\|wl-mirror' | sort -u | tr '\n' ' ')
+  case $distro in
+    arch) cmd="sudo pacman -S --needed $pkgs" ;; fedora) cmd="sudo dnf install $pkgs" ;;
+    opensuse) cmd="sudo zypper install $pkgs" ;; debian) cmd="sudo apt-get install $pkgs" ;; *) cmd="" ;;
+  esac
+  if [ -n "$cmd" ] && [ -n "${pkgs// }" ]; then
+    if [ $deps = 1 ] && [ $mode = install ]; then say "Installing packages"; $cmd || true
+    else note "to install them: $cmd"; fi
+  fi
+fi
+[ $mode = check ] && exit $missing_req
+if [ $missing_req = 1 ] && ! { command -v niri >/dev/null && command -v qs >/dev/null; }; then
+  echo; echo "niri and Quickshell are needed before Yohaku can be installed."; exit 1
+fi
+
+# ── install for this user ──────────────────────────────────────────────────────────────────────────
+say "Installing from $YOHAKU"
+mkdir -p "$BIN" "$UNITS" "$STATE"
+ln -sfn "$YOHAKU/bin/yohaku" "$BIN/yohaku"; note "$BIN/yohaku"
+case ":$PATH:" in *":$BIN:"*) ;; *) note "($BIN is not on your PATH: the session does not need it, your terminal does for \`yohaku\`)";; esac
+sed "s|@YOHAKU@|$YOHAKU|g" "$YOHAKU/session/yohaku.service.in" > "$UNITS/yohaku.service"; note "$UNITS/yohaku.service"
+systemctl --user daemon-reload
+[ -s "$STATE/niri.kdl" ] || cp "$YOHAKU/niri/settings-default.kdl" "$STATE/niri.kdl"
+chmod +x "$YOHAKU/bin/yohaku" "$YOHAKU/session/yohaku-session" "$YOHAKU/session/sync-config-home"
+"$YOHAKU/session/sync-config-home" "$STATE/config" >/dev/null && note "$STATE/config (the session's own config home)"
+niri validate -c "$YOHAKU/niri/config.kdl" >/dev/null 2>&1 || note "niri says the config is not valid: niri validate -c $YOHAKU/niri/config.kdl"
+
+if [ $session = 1 ]; then
+  tmp=$(mktemp); sed "s|@YOHAKU@|$YOHAKU|g" "$YOHAKU/session/yohaku.desktop.in" > "$tmp"
+  if cmp -s "$tmp" "$SESSIONS/yohaku.desktop" 2>/dev/null; then note "$SESSIONS/yohaku.desktop (already there)"
+  else say "Adding Yohaku to the login screen (sudo)"; sudo install -Dm644 "$tmp" "$SESSIONS/yohaku.desktop" && note "$SESSIONS/yohaku.desktop"; fi
+  rm -f "$tmp"
+fi
+
+echo
+say "Done."
+note "Log out and pick Yohaku on the login screen. Super+Space opens the launcher, Super+Comma Settings,"
+note "Super+Shift+/ every shortcut. To try it first in a window on your current niri desktop: dev/nested.sh window"
