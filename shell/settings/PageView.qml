@@ -42,9 +42,18 @@ Column {
         return key ? find(root) : null;
     }
 
-    Text {
-        text: root.page.title
-        color: Theme.ink; font.family: Theme.fDisplay; font.weight: Font.Light; font.pixelSize: Theme.px(44)
+    // the title types itself as the OSD's words do; another page backspaces it to what the two titles share
+    // and types the rest, with a hairline caret while it types
+    Typed {
+        text: titleTyper.typed
+        font: Qt.font({ family: Theme.fDisplay, weight: Font.Light, pixelSize: Theme.px(44) })
+        Typer { id: titleTyper; target: root.page.title; step: 46 }
+        Rectangle {
+            x: parent.advance + Theme.px(6); anchors.verticalCenter: parent.verticalCenter
+            width: 1; height: Theme.px(36); color: Theme.ink
+            opacity: titleTyper.running ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
+        }
     }
     Text {
         width: parent.width

@@ -63,7 +63,10 @@ Lazy {
             const i = pages.indexOf(win.page), n = pages.length;
             go(pages[(i + d + n) % n].id);
         }
-        Component.onCompleted: { Probe.need("dev"); Probe.need("has"); }
+        Component.onCompleted: { Probe.need("dev"); Probe.need("has"); enter.start(); }
+        // the opening is over: lines added to the side later (a tablet plugged in) are there at once
+        property bool settled: false
+        Timer { running: true; interval: 1400; onTriggered: win.settled = true }
 
         Item {
             id: body
@@ -97,7 +100,16 @@ Lazy {
                 Item {
                     id: top
                     x: Theme.px(24); y: Theme.px(22); width: parent.width - Theme.px(48); height: Theme.px(18)
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: "Settings" }
+                    // types itself as the window opens (the OSD's way), then the search hint, then the pages come in
+                    Typed {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: sideTyper.typed
+                        font: Qt.font({ family: Theme.fUi, pixelSize: Theme.tLabel, weight: Font.Medium,
+                                        capitalization: Font.AllUppercase, letterSpacing: Theme.tLabel * Theme.trackLabel })
+                        color: Theme.ink3
+                        renderType: Text.NativeRendering
+                        Typer { id: sideTyper; target: "Settings"; step: 34 }
+                    }
                     Text { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "余"; color: Theme.ink3; font.family: Theme.fCjk; font.pixelSize: Theme.px(15) }
                 }
                 Item {
@@ -118,7 +130,12 @@ Lazy {
                         Keys.onEscapePressed: { text = ""; body.forceActiveFocus(); }
                         Keys.onDownPressed: body.forceActiveFocus()
                         Keys.onReturnPressed: { const r = results.list[0]; if (r) win.go(r.page.id, r.row.key || r.row.title); body.forceActiveFocus(); }
-                        Text { anchors.fill: parent; visible: !query.text; text: "Search settings"; color: Theme.ink3; font: query.font }
+                        Typed {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: !query.text
+                            text: hintTyper.typed; color: Theme.ink3; font: query.font
+                            Typer { id: hintTyper; target: "Search settings"; on: sideTyper.typed === sideTyper.target; step: 26 }
+                        }
                     }
                     Item {
                         id: tail
@@ -153,14 +170,46 @@ Lazy {
                                 // groups part with a hairline, as in the mockup
                                 Rectangle { visible: grp.index > 0; width: parent.width - 1; height: 1; color: Theme.ink4 }
                                 Item { width: 1; height: Theme.px(grp.index > 0 ? 14 : 0) }
-                                Label { x: Theme.px(24); topPadding: Theme.px(4); bottomPadding: Theme.px(10); text: grp.modelData }
+                                // the group's name types just before its pages come in
+                                Item {
+                                    width: parent.width; height: grpName.implicitHeight + Theme.px(14)
+                                    Typed {
+                                        id: grpName
+                                        x: Theme.px(24); y: Theme.px(4)
+                                        text: grpTyper.typed
+                                        font: Qt.font({ family: Theme.fUi, pixelSize: Theme.tLabel, weight: Font.Medium,
+                                                        capitalization: Font.AllUppercase, letterSpacing: Theme.tLabel * Theme.trackLabel })
+                                        color: Theme.ink3
+                                        renderType: Text.NativeRendering
+                                        Typer { id: grpTyper; target: grpStart.done ? grp.modelData : ""; step: 30 }
+                                        Timer {
+                                            id: grpStart
+                                            property bool done: false
+                                            running: !done
+                                            interval: win.settled ? 0 : Math.round((80 + grp.index * 5 * 26) * Theme._m)
+                                            onTriggered: { done = true; if (win.settled) grpTyper.finish(); }
+                                        }
+                                    }
+                                }
                                 Repeater {
                                     model: P.PAGES.filter(p => p.group === grp.modelData && (!p.when || p.when(Prefs, Probe)))
                                     Item {
                                         id: item
                                         required property var modelData
+                                        required property int index
                                         readonly property bool on: !query.text && win.page.id === modelData.id
                                         width: nav.width - 1; height: Theme.px(36)
+                                        // as the window opens the pages come in line by line under the typed title
+                                        transform: Translate { id: rise }
+                                        Component.onCompleted: if (!win.settled) { opacity = 0; rise.y = Theme.px(3); come.start(); }
+                                        SequentialAnimation {
+                                            id: come
+                                            PauseAnimation { duration: Math.round((120 + (grp.index * 5 + item.index) * 26) * Theme._m) }
+                                            ParallelAnimation {
+                                                NumberAnimation { target: item; property: "opacity"; to: 1; duration: Theme.mBase; easing.type: Easing.OutCubic }
+                                                NumberAnimation { target: rise; property: "y"; to: 0; duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
+                                            }
+                                        }
                                         Rectangle {
                                             anchors.fill: parent
                                             color: item.on || hit.pressed ? Theme.press : hit.containsMouse ? Theme.hover : "transparent"
