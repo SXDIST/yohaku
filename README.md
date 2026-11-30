@@ -14,7 +14,7 @@ Nautilus) follow the look inside the session only; your other desktops keep thei
 You need niri 25.08 or newer and Quickshell 0.3 or newer. Then:
 
 ```sh
-git clone https://github.com/<you>/yohaku ~/.local/share/yohaku-src   # anywhere you like
+git clone https://github.com/SXDIST/yohaku ~/.local/share/yohaku-src   # anywhere you like
 cd ~/.local/share/yohaku-src
 ./install.sh          # says what is missing; add --deps to install it with your package manager
 ```
