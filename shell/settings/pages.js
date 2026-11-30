@@ -134,6 +134,13 @@ const PAGES = [
         { t: "switch", key: "barBattery", title: "Battery", sub: "Charge, in the signal colour when low", kw: "power charge",
           off: (P, A) => A.hasBattery ? "" : "No battery on this machine" },
     ] },
+    { title: "Load", rows: [
+        { t: "switch", key: "barCpu", title: "Processor", sub: "How busy, over the last 20 seconds", kw: "cpu load usage meter monitor" },
+        { t: "switch", key: "barGpu", title: "Graphics", sub: "NVIDIA, or AMD through the kernel; hidden when unknown", kw: "gpu video card load usage meter monitor" },
+        { t: "switch", key: "barMem", title: "Memory", sub: "In use, apart from what can be freed", kw: "ram memory usage meter monitor" },
+        { t: "seg", key: "barMeter", title: "Shown as", opts: [["both", "Graph and number"], ["number", "Number"], ["graph", "Graph"]], kw: "cpu gpu ram meter" },
+        { t: "note", title: "Read every 2 seconds while shown; at 90% and up for a few seconds a meter turns the signal colour. Click for the control centre." },
+    ] },
     { title: "Always", rows: [
         { t: "switch", key: "barTray", title: "Tray", sub: "App icons, drawn in one ink" },
         { t: "seg", key: "trayTint", title: "Tray icons", sub: "Drawn in bone, or in the apps' own colours", opts: [["bone", "Bone"], ["original", "Own colours"]], kw: "tray color colour tint monochrome" },

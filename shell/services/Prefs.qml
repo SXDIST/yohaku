@@ -34,6 +34,11 @@ Singleton {
     property alias weatherUnits: adapter.weatherUnits    // "c" (and m/s) · "f" (and mph)
     property alias barPosition: adapter.barPosition      // "top" · "bottom"
     property alias barVolume: adapter.barVolume          // the volume icon in the right cluster
+    // load meters, always shown (bar/Meters.qml)
+    property alias barCpu: adapter.barCpu
+    property alias barGpu: adapter.barGpu
+    property alias barMem: adapter.barMem
+    property alias barMeter: adapter.barMeter            // "both" · "number" · "graph"
     // shown only while true, in the signal colour (bar/Alerts.qml)
     property alias barNetLost: adapter.barNetLost
     property alias barRec: adapter.barRec                // screen being recorded or shared (niri casts)

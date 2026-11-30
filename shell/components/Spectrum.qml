@@ -17,7 +17,8 @@ ShaderEffect {
     implicitWidth: cols * (dotSize + gap) - gap
     implicitHeight: rows * (dotSize + gap) - gap
 
-    readonly property vector4d ink: Qt.vector4d(Theme.ink.r, Theme.ink.g, Theme.ink.b, 1)
+    property color color: Theme.ink
+    readonly property vector4d ink: Qt.vector4d(color.r, color.g, color.b, 1)
     readonly property size size: Qt.size(width, height)
     readonly property real peaks: showPeaks ? 1 : 0
 

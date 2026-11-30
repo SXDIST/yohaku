@@ -107,6 +107,10 @@ JsonAdapter {
     property bool barDisk: true
     property bool barUpdates: false
     property bool barBattery: true
+    property bool barCpu: false
+    property bool barGpu: false
+    property bool barMem: false
+    property string barMeter: "both"
 
     // ── added for the full Settings (2026-11-30) ────────────────────────
     // keyboard
