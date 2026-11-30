@@ -70,8 +70,9 @@ finds mail addresses, phone and card numbers, keys and IP addresses in the pictu
 Shift+Print keeps the whole screen at once, Alt+Print the focused window.
 
 Super+Shift+R records: the same frozen screen in **Video** mode picks a region, a window or the whole screen,
-with or without sound (what you hear, the microphone, both). A frame round the region has the time, pause
-and stop; the bar shows REC, and Super+Shift+R again stops. The video then waits in the corner like a shot:
+with what you hear and the microphone each on or off (S, M), each with its level live beside it, so you see
+there is sound before you take it. A frame round the region has the time, the levels, pause and stop; the
+bar shows REC, and Super+Shift+R again stops. The video then waits in the corner like a shot:
 click to play it, drag it into a chat. gpu-screen-recorder is used when it is installed, else wf-recorder.
 
 ### Control centre, notifications, lock

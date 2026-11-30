@@ -123,10 +123,8 @@ Lazy {
                 Shot.keep(f, how);
             }, Qt.size(Math.round(r.w), Math.round(r.h)));
         }
-        function cycleAudio() {
-            const l = ["none", "system", "mic", "both"];
-            Prefs.data.recAudio = l[(l.indexOf(Prefs.data.recAudio || "none") + 1) % l.length];
-        }
+        // the sound meters run while Video mode is on screen
+        Binding { target: Shot; property: "meterWanted"; value: win.video }
         function copyText() {
             const t = mode === "text" && picked.length ? (card.edited || pickedText) : textOf(wordsIn(sel));
             if (!t) { flash.say(Shot.reading ? "Still reading the text…" : "No text here"); Shot.readWords(); return; }
@@ -455,16 +453,21 @@ Lazy {
                 }
                 ToolButton { icon: "monitor"; tip: (win.video ? "Record the whole screen" : "The whole screen") + " · Space"; onClicked: { win.sel = null; win.finish("done"); } }
                 ToolButton { icon: "mouse-pointer-2"; tip: "The pointer in the shot · P"; visible: !win.video; on: Shot.pointer; onClicked: Shot.pointer = !Shot.pointer }
-                // the recording's sound, as Settings keeps it: none → what you hear → the microphone → both
-                ToolButton {
+                // the recording's sounds, each on or off (Settings keeps them), each with its level live
+                Rectangle { visible: win.video; width: 1; height: Theme.px(22); anchors.verticalCenter: parent.verticalCenter; color: Theme.ink4 }
+                SoundToggle {
                     visible: win.video
-                    readonly property string a: Prefs.data.recAudio || "none"
-                    icon: a === "none" ? "volume-x" : a === "mic" ? "mic" : "volume-2"
-                    on: a === "both"
-                    tip: "Sound: " + ({ none: "none", system: "what you hear", mic: "the microphone", both: "what you hear and the microphone" })[a] + " · S"
-                    onClicked: win.cycleAudio()
+                    icon: "volume-2"; iconOff: "volume-x"; level: Shot.sysLevel; on: Shot.sysOn
+                    tip: (on ? "Recording what you hear" : "Not recording what you hear") + " · S"
+                    onClicked: Shot.setSound(!Shot.sysOn, Shot.micOn)
                 }
-                Rectangle { visible: !win.video; width: 1; height: Theme.px(22); anchors.verticalCenter: parent.verticalCenter; color: Theme.ink4 }
+                SoundToggle {
+                    visible: win.video
+                    icon: "mic"; iconOff: "mic-off"; level: Shot.micLevel; on: Shot.micOn
+                    tip: (on ? "Recording the microphone" : "Not recording the microphone") + (Shot.micName ? " (" + Shot.micName + ")" : "") + " · M"
+                    onClicked: Shot.setSound(Shot.sysOn, !Shot.micOn)
+                }
+                Rectangle { width: 1; height: Theme.px(22); anchors.verticalCenter: parent.verticalCenter; color: Theme.ink4 }
                 ToolButton { visible: !win.video; icon: "scan-text"; tip: "Copy the text in it · Ctrl Shift C"; onClicked: win.copyText() }
                 ToolButton { visible: !win.video; icon: "scan-search"; tip: "Search the picture with Google Lens (sends it to Google)"; onClicked: win.finish("lens") }
                 ToolButton { visible: !win.video; icon: "pencil"; tip: "Edit · E"; onClicked: win.finish("edit") }
@@ -538,7 +541,9 @@ Lazy {
                 const ctrl = ev.modifiers & Qt.ControlModifier, shift = ev.modifiers & Qt.ShiftModifier;
                 const k = ev.key;
                 if (k === Qt.Key_Escape) win.stepBack();
-                else if (win.video && (k === Qt.Key_C || k === Qt.Key_S && !ctrl || k === Qt.Key_E || k === Qt.Key_P)) { if (k === Qt.Key_S) win.cycleAudio(); }
+                else if (win.video && !ctrl && k === Qt.Key_S) Shot.setSound(!Shot.sysOn, Shot.micOn);
+                else if (win.video && !ctrl && k === Qt.Key_M) Shot.setSound(Shot.sysOn, !Shot.micOn);
+                else if (win.video && (k === Qt.Key_C || k === Qt.Key_S || k === Qt.Key_E || k === Qt.Key_P)) {}
                 else if (ctrl && shift && k === Qt.Key_C) win.copyText();
                 else if (ctrl && k === Qt.Key_C) { if (win.mode === "text" && win.picked.length) win.copyText(); else win.finish("copy"); }
                 else if (ctrl && k === Qt.Key_S) { if (!win.video) win.finish("save"); }

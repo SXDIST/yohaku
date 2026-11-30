@@ -271,6 +271,10 @@ Singleton {
     property var recScreen: null
     property var recRect: null                // the region on recScreen (logical px); null: the whole screen
     property bool recBusy: false
+    property string recAudio: "none"          // what the running recording takes: none|system|mic|both
+    readonly property bool sysOn: Prefs.data.recAudio === "system" || Prefs.data.recAudio === "both"
+    readonly property bool micOn: Prefs.data.recAudio === "mic" || Prefs.data.recAudio === "both"
+    function setSound(sys, mic) { Prefs.data.recAudio = sys ? (mic ? "both" : "system") : (mic ? "mic" : "none"); }
     function recElapsed(now) { return recAcc + (recPaused || !recSince ? 0 : Math.max(0, now - recSince)); }
     function clock(ms) {
         const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, "0");
@@ -294,6 +298,7 @@ Singleton {
             const args = [root.recScript, "start", out, String(Prefs.data.recFps || 60), Prefs.data.recAudio || "none",
                           Prefs.data.recCodec || "auto", rec, s.name];
             if (r) args.push(Math.round(s.x + r.x) + "," + Math.round(s.y + r.y) + " " + Math.round(r.w) + "x" + Math.round(r.h));
+            root.recAudio = Prefs.data.recAudio || "none";
             recStart.command = args;
             recStart.running = true;
         }
@@ -346,6 +351,7 @@ Singleton {
                 root.recSince = on ? Number(r.since) || 0 : 0;
                 root.recAcc = on ? Number(r.acc) || 0 : 0;
                 root.recFile = on ? r.path : "";
+                if (on && r.audio) root.recAudio = r.audio;
                 if (!on) { root.recRect = null; return; }
                 // after a restart of the shell: the screen and the region from what the recorder was given
                 const all = Quickshell.screens;
@@ -357,6 +363,29 @@ Singleton {
     }
     // a recorder that dies by itself is noticed (a slow look while one runs)
     Timer { interval: 4000; repeat: true; running: root.recording && !root.recPaused; onTriggered: root.recState() }
+
+    // ── sound levels ────────────────────────────────────────────────────
+    // The loudness of what you hear and of the microphone (scripts/yohaku-shot levels, two parec), for the sound
+    // buttons of Video mode and the recording's frame. It runs only while one of them is on screen.
+    property bool meterWanted: false          // set by the overlay while it is in Video mode
+    readonly property bool _metering: (open && meterWanted) || (recording && !recPaused && !!recRect && recAudio !== "none")
+    property real sysLevel: 0
+    property real micLevel: 0
+    property string micName: ""
+    on_MeteringChanged: if (!_metering) { sysLevel = 0; micLevel = 0; }
+    Process {
+        id: levels
+        running: root._metering
+        command: ["setpriv", "--pdeathsig", "TERM", "--", root.script, "levels"]
+        stdout: SplitParser {
+            onRead: line => {
+                const sp = line.indexOf(" "), sp2 = line.indexOf(" ", sp + 1);
+                root.sysLevel = Number(line.slice(0, sp)) || 0;
+                root.micLevel = Number(line.slice(sp + 1, sp2 < 0 ? undefined : sp2)) || 0;
+                if (sp2 > 0) root.micName = line.slice(sp2 + 1);
+            }
+        }
+    }
 
     // ── the editor ──────────────────────────────────────────────────────────
     function edit(path) {

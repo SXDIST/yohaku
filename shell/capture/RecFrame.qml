@@ -7,7 +7,8 @@ import qs.components
 import qs.services
 
 // While a region is recorded: a hairline just outside it (so it is not in the video), corner ticks in the
-// signal colour, and below it (above, when there is no room) a small panel with the time, pause and stop.
+// signal colour, and below it (above, when there is no room) a small panel with the time, the levels of the
+// sounds it takes, pause and stop.
 // Only that panel takes the pointer. A whole-screen recording has none of this: the bar's REC says it.
 Lazy {
     id: lazy
@@ -65,7 +66,7 @@ Lazy {
                     anchors.centerIn: parent
                     spacing: Theme.s1
                     Item {
-                        width: time.implicitWidth + Theme.px(22); height: Theme.px(30)
+                        width: time.x + time.implicitWidth + Theme.s2; height: Theme.px(30)
                         Rectangle {
                             id: dot
                             x: Theme.s2; anchors.verticalCenter: parent.verticalCenter
@@ -83,6 +84,24 @@ Lazy {
                             text: Shot.clock(Shot.recElapsed(win.now))
                             color: Shot.recPaused ? Theme.ink3 : Theme.ink
                             font.family: Theme.fMono; font.pixelSize: Theme.tSmall; font.weight: Font.Medium
+                        }
+                    }
+                    // the sounds it takes, live
+                    Row {
+                        visible: Shot.recAudio !== "none"
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.px(10)
+                        rightPadding: Theme.s2
+                        Repeater {
+                            model: Shot.recAudio === "both" ? ["sys", "mic"] : [Shot.recAudio === "mic" ? "mic" : "sys"]
+                            Row {
+                                id: src
+                                required property string modelData
+                                spacing: Theme.px(5)
+                                anchors.verticalCenter: parent.verticalCenter
+                                Icon { anchors.verticalCenter: parent.verticalCenter; name: src.modelData === "mic" ? "mic" : "volume-2"; size: Theme.px(14); color: Shot.recPaused ? Theme.ink3 : Theme.ink2 }
+                                Level { anchors.verticalCenter: parent.verticalCenter; level: src.modelData === "mic" ? Shot.micLevel : Shot.sysLevel; lit: !Shot.recPaused }
+                            }
                         }
                     }
                     ToolButton { icon: Shot.recPaused ? "play" : "pause"; size: Theme.px(30); onClicked: Shot.recPause() }

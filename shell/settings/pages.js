@@ -334,7 +334,7 @@ const PAGES = [
     ] },
     { title: "Recording", rows: [
         { t: "text", key: "recordDir", title: "Folder", placeholder: "~/Videos", kw: "video recording folder path" },
-        { t: "seg", key: "recAudio", title: "Sound", sub: "What you hear, the microphone, or both. S switches it on the frozen screen", opts: [["none", "None"], ["system", "System"], ["mic", "Mic"], ["both", "Both"]], kw: "audio microphone sound" },
+        { t: "seg", key: "recAudio", title: "Sound", sub: "What you hear, the microphone, or both. On the frozen screen in Video mode S and M switch them, and each shows its level live", opts: [["none", "None"], ["system", "System"], ["mic", "Mic"], ["both", "Both"]], kw: "audio microphone sound" },
         { t: "seg", key: "recFps", title: "Frames per second", opts: [[30, "30"], [60, "60"]], kw: "fps framerate" },
         { t: "seg", key: "recCodec", title: "Encoder", sub: "The graphics card's H.264 costs next to no CPU; the processor's works everywhere", opts: [["auto", "Graphics card"], ["cpu", "Processor"]], kw: "codec nvenc vaapi x264 h264" },
         { t: "button", title: "The folder", btns: (P) => [["Open", R => R.detached(["sh", "-c", 'f=$1; case $f in "~"*) f=$HOME${f#"~"};; esac; mkdir -p -- "$f" && exec xdg-open "$f"', "sh", P.recordDir || "~/Videos"])]] },

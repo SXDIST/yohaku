@@ -7,6 +7,8 @@
   yohaku-shot translate <to> <text>    {"text", "to"} through translate-shell (`trans`); to "" = the system's
                                        language, or English when the text is in it already
   yohaku-shot lens <png>               a page that sends the picture to Google Lens: {"page": <html file>}
+  yohaku-shot levels                   the loudness of what you hear and of the microphone, ~20 times a second:
+                                       lines "<system> <mic> <mic's name>", each 0..1 (parec)
   yohaku-shot place <frame> <json>     where niri's tiled windows are on the frozen frame, for a niri that does
                                        not say it (stock niri gives no position to tiled windows): {"wins"}
 
@@ -303,8 +305,69 @@ def place(args):
     out({"wins": wins})
 
 
+def levels(args):
+    """Two meters for the recording's sound buttons: parec on the default output's monitor and on the default
+    input, peak per 50 ms on a 60 dB scale, falling slowly like a VU meter. Runs until the shell stops it."""
+    import ctypes
+    import signal
+    rate, chunk = 16000, 1600                     # 50 ms of 16-bit mono
+
+    def child():                                  # parec goes when this goes, however it goes
+        niced()
+        try:
+            ctypes.CDLL(None).prctl(1, signal.SIGTERM)    # PR_SET_PDEATHSIG
+        except OSError:
+            pass
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+    procs = []
+    for dev in ("@DEFAULT_MONITOR@", "@DEFAULT_SOURCE@"):
+        procs.append(subprocess.Popen(["parec", "--raw", "--format=s16le", "--channels=1", "--rate=%d" % rate,
+                                       "--latency-msec=50", "--client-name=yohaku-meter", "-d", dev],
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, preexec_fn=child))
+    try:
+        meter(procs, chunk)
+    except BrokenPipeError:
+        pass
+    finally:
+        for p in procs:
+            p.kill()
+
+
+def meter(procs, chunk):
+    import array
+    import math
+    import select
+    try:
+        name = subprocess.run(["sh", "-c", 'd=$(pactl get-default-source); pactl list sources | grep -A4 "Name: $d$" | sed -n "s/.*Description: //p"'],
+                              capture_output=True, text=True, timeout=3).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        name = ""
+    level = [0.0, 0.0]
+    bufs = [b"", b""]
+    last = 0.0
+    while True:
+        ready, _, _ = select.select([p.stdout for p in procs], [], [], 0.1)
+        for i, p in enumerate(procs):
+            if p.stdout in ready:
+                data = os.read(p.stdout.fileno(), chunk * 2)
+                if not data:
+                    return
+                bufs[i] += data
+                while len(bufs[i]) >= chunk:
+                    a = array.array("h", bufs[i][:chunk])
+                    bufs[i] = bufs[i][chunk:]
+                    peak = max(1, max(abs(min(a)), abs(max(a)))) / 32768
+                    v = max(0.0, min(1.0, (20 * math.log10(peak) + 60) / 60))
+                    level[i] = max(v, level[i] - 0.08)
+        now = time.monotonic()
+        if now - last >= 0.05:
+            last = now
+            sys.stdout.write("%.3f %.3f %s\n" % (level[0], level[1], name))
+            sys.stdout.flush()
+
+
 def main():
-    cmds = {"ocr": ocr, "private": private, "translate": translate, "lens": lens, "place": place}
+    cmds = {"levels": levels, "ocr": ocr, "private": private, "translate": translate, "lens": lens, "place": place}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         sys.stderr.write(__doc__)
         return 2

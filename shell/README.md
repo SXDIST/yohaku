@@ -51,7 +51,9 @@ capture/             screenshots (services/Shot): Capture (the frozen screen: ar
                      thumbnail), Editor + Mark + marks.js (the editor); scripts/yohaku-shot does the OCR, finds
                      private words, translates, and places tiled windows on the frame for a niri that does not
                      report where they are (stock niri gives tiled windows no position); RecFrame (the frame
-                     round a region being recorded); scripts/yohaku-record runs the recorder apart from the shell
+                     round a region being recorded); SoundToggle + Level (the recording's sounds and their live
+                     levels: yohaku-shot levels, two parec, only while shown); scripts/yohaku-record runs the
+                     recorder apart from the shell
 bar/ wallpaper/ launcher/ hotkeys/ osd/ notifications/ lock/ control/ player/
 ```
 

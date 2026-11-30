@@ -39,7 +39,7 @@ Lazy {
                 ["Workspaces", "Mod+Wheel"], ["Windows", "Mod+Shift+Wheel"]] },
             { group: "Screenshot", items: [
                 ["Area / text / video", "A T V"], ["Whole screen", "Space"], ["Keep (copy and save)", "Return"], ["Copy only / save only", "Ctrl+C Ctrl+S"],
-                ["Edit", "E"], ["Copy the text in it", "Ctrl+Shift+C"], ["Pointer in the shot", "P"], ["Sound of a recording", "S"], ["Nudge / resize", "Left Shift+Left"], ["Step back", "Escape"]] },
+                ["Edit", "E"], ["Copy the text in it", "Ctrl+Shift+C"], ["Pointer in the shot", "P"], ["Record what you hear", "S"], ["Record the microphone", "M"], ["Nudge / resize", "Left Shift+Left"], ["Step back", "Escape"]] },
             { group: "Screenshot editor", items: [
                 ["Select / pen / marker", "V P M"], ["Line / arrow", "L A"], ["Box / oval", "B O"], ["Number / text / hide", "N T H"],
                 ["Crop / turn", "C R"], ["Size", "1 2 3"], ["Undo / redo", "Ctrl+Z Ctrl+Shift+Z"], ["Copy / save", "Ctrl+C Ctrl+S"]] },
