@@ -11,7 +11,7 @@ Row {
     id: root
     property bool preview: false            // in Settings: the same, live, but nothing clickable
     spacing: Theme.px(18)
-    readonly property bool any: rec.on || off.on || mic.on || disk.on || upd.on || bat.on
+    readonly property bool any: rec.on || dict.on || off.on || mic.on || disk.on || upd.on || bat.on
 
     component Alert: Item {
         id: a
@@ -48,6 +48,11 @@ Row {
     }
 
     Alert { id: rec; on: Alerts.recording; square: true; mono: true; text: Alerts.recText; onClicked: Alerts.recClick() }
+    // dictation (Voxtype): the time while it listens (a click writes it now), the mark alone while it writes
+    Alert { id: dict; on: Prefs.data.barDictation && Dictation.active; icon: "mic"; warn: false; mono: true
+        text: Dictation.listening ? Dictation.clock(Dictation.elapsed) : ""
+        opacity: !on ? 0 : Dictation.busy ? 0.55 : 1
+        onClicked: if (Dictation.listening) Dictation.stop() }
     Alert { id: off; on: Alerts.offline; icon: "wifi-off"; text: "Offline" }
     Alert { id: mic; on: Alerts.mic; icon: "mic"; text: Alerts.micApps.join(", ") }
     Alert { id: disk; on: Alerts.disk; icon: "hard-drive"; text: Alerts.diskText }

@@ -1,0 +1,213 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs
+import qs.components
+import qs.services
+
+// Dictation (Voxtype, services/Dictation): a small card above the bottom edge (or under the bar) while it
+// listens and writes, then a moment of how it went. The voice is drawn as the spectrum's dots: the last 2.5 s
+// of the microphone's level, mirrored about a centre line, new sound entering at the right. The word types
+// itself like the OSD's: Listening → Writing → "42 characters". A click on the card stops and writes now;
+// × throws the recording away. The window exists only while shown and never takes the keyboard.
+Scope {
+    id: root
+    readonly property bool on: Prefs.data.dictCard
+    readonly property bool top: Prefs.data.dictPlace === "top"
+    readonly property bool want: on && !Ui.locked && (Dictation.active || !!Dictation.result)
+    // the OSD steps up while this sits at the bottom (osd/Osd.qml)
+    readonly property bool atBottom: lazy.active && !top
+    readonly property real cardH: Theme.px(48)
+
+    // what the card says, typed like the OSD's words: the old text backspaces to the shared start, the new types on
+    readonly property string target: Dictation.listening ? "Listening" : Dictation.busy ? "Writing" : Dictation.resultText
+    property string typed: ""
+    onTargetChanged: kick()
+    onWantChanged: if (want) { typed = ""; kick(); }
+    function kick() {
+        if (Theme._m === 0) { typed = target; return; }
+        if (!typer.running) typer.start();
+    }
+    Timer {
+        id: typer
+        repeat: true
+        interval: Math.round(44 * Theme._m)
+        onTriggered: {
+            const t = root.target;
+            if (!t.startsWith(root.typed)) { root.typed = root.typed.slice(0, -1); interval = Math.round(22 * Theme._m); }
+            else if (root.typed.length < t.length) { root.typed = t.slice(0, root.typed.length + 1); interval = Math.round(44 * Theme._m); }
+            else stop();
+        }
+    }
+
+    Lazy {
+        id: lazy
+        want: root.want
+        PanelWindow {
+            id: win
+            screen: Ui.screen
+            anchors.bottom: !root.top
+            anchors.top: root.top
+            margins.bottom: Theme.s8
+            margins.top: Theme.s3
+            exclusionMode: root.top ? ExclusionMode.Normal : ExclusionMode.Ignore
+            implicitWidth: Theme.px(440)
+            implicitHeight: root.cardH + Theme.px(12)
+            color: "transparent"
+            mask: Region { item: box }                       // only the card takes the pointer
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "yohaku-dictation"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+            // the level runs only while a card shows it
+            Component.onCompleted: Dictation.watchLevel()
+            Component.onDestruction: Dictation.unwatchLevel()
+
+            Panel {
+                id: box
+                readonly property bool live: Dictation.active
+                // hugs what it holds: the word and, while it listens or writes, the voice, the time and ×
+                width: Math.min(parent.width, row.implicitWidth + Theme.px(40))
+                x: (parent.width - width) / 2
+                height: root.cardH
+                y: lazy.shown ? (root.top ? 0 : Theme.px(12)) : (root.top ? -Theme.px(8) : Theme.px(20))
+                opacity: lazy.shown ? 1 : 0
+                Behavior on width { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph } }
+                Behavior on y { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.BezierSpline; easing.bezierCurve: lazy.shown ? Theme.easeEmph : Theme.easeOut } }
+                Behavior on opacity { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.OutCubic } }
+                clip: true
+
+                // the pointer over it: the card lifts; a click stops and writes what was said
+                // (off: it opens Settings → Dictation, where it is turned on or installed)
+                readonly property bool off: !!Dictation.result && Dictation.result.kind === "off"
+                readonly property bool clickable: Dictation.listening || off
+                Rectangle { anchors.fill: parent; anchors.margins: 1; color: hit.pressed ? Theme.press : Theme.hover; opacity: hit.containsMouse && box.clickable ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Theme.mFast } } }
+                MouseArea {
+                    id: hit
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: box.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: {
+                        if (Dictation.listening) Dictation.stop();
+                        else if (box.off) { Dictation.result = null; Ui.showSettings("dictation"); }
+                    }
+                }
+
+                // writing: a hairline runs along the edge that faces the screen's middle (no spinners)
+                Rectangle {
+                    id: run
+                    visible: Dictation.busy
+                    y: root.top ? box.height - 2 : 1
+                    height: 1; width: box.width * 0.28
+                    color: Theme.ink2
+                    NumberAnimation on x {
+                        running: run.visible && Theme._m > 0
+                        loops: Animation.Infinite
+                        from: -run.width; to: box.width
+                        duration: 1100; easing.type: Easing.InOutSine
+                    }
+                }
+
+                Row {
+                    id: row
+                    x: Theme.px(20)
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.px(14)
+
+                    // a bone square breathing while it listens (REC's square, in ink: this one is yours);
+                    // a tick after it typed; the signal colour when it went wrong
+                    Item {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Theme.px(16); height: width
+                        Rectangle {
+                            id: dot
+                            visible: box.live
+                            anchors.centerIn: parent
+                            width: Theme.px(7); height: width
+                            color: Theme.ink
+                            opacity: Dictation.busy ? 0.45 : 1
+                            SequentialAnimation on opacity {
+                                running: Dictation.listening && Theme._m > 0; loops: Animation.Infinite
+                                NumberAnimation { to: 0.35; duration: 900; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
+                            }
+                        }
+                        Icon {
+                            visible: !box.live
+                            anchors.centerIn: parent
+                            size: Theme.px(15)
+                            name: Dictation.resultBad ? (Dictation.result && Dictation.result.kind === "off" ? "mic-off" : "x") : "check"
+                            color: Dictation.resultBad ? Theme.signal : Theme.ink
+                        }
+                    }
+
+                    // the word, in the display face like the OSD's
+                    Typed {
+                        id: word
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.typed
+                        font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(15), weight: Font.Light, italic: true })
+                        color: Dictation.resultBad && !box.live ? Theme.signal : Theme.ink
+                        // the whole word's room, so the card does not shrink and grow under a backspacing typer
+                        width: Math.max(advance, metrics.advanceWidth)
+                        TextMetrics { id: metrics; font: word.font; text: root.target }
+                        Rectangle {
+                            x: parent.advance + Theme.px(3)
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 1; height: Theme.px(13)
+                            color: parent.color
+                            opacity: typer.running ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
+                        }
+                    }
+
+                    // the voice: two dot matrices about a centre line, the lower one mirrored
+                    Item {
+                        id: voice
+                        visible: box.live
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: up.width; height: up.height * 2 + Theme.px(1)
+                        opacity: Dictation.busy ? 0.35 : 1
+                        Behavior on opacity { NumberAnimation { duration: Theme.mBase } }
+                        readonly property var values: Dictation.wave
+                        Spectrum {
+                            id: up
+                            cols: 44; rows: 5
+                            dotSize: 2; gap: 1; off: 0.08
+                            values: voice.values
+                        }
+                        Spectrum {
+                            y: up.height + Theme.px(1)
+                            cols: 44; rows: 5
+                            dotSize: 2; gap: 1; off: 0.08
+                            values: voice.values
+                            transform: Scale { yScale: -1; origin.y: up.height / 2 }
+                        }
+                    }
+
+                    // the time; the last ten seconds before the limit count down in the signal colour
+                    Text {
+                        visible: box.live
+                        anchors.verticalCenter: parent.verticalCenter
+                        readonly property bool ending: Dictation.listening && Dictation.left >= 0 && Dictation.left <= 10
+                        text: ending ? "−" + Dictation.clock(Dictation.left) : Dictation.clock(Dictation.elapsed)
+                        color: ending ? Theme.signal : Theme.ink2
+                        font.family: Theme.fMono; font.pixelSize: Theme.px(12); font.weight: Font.Medium
+                        renderType: Text.NativeRendering
+                        width: Theme.px(36)
+                    }
+
+                    // throw it away
+                    IconButton {
+                        visible: box.live
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "x"; size: 14; color: Theme.ink3
+                        onClicked: Dictation.cancel()
+                    }
+                }
+            }
+        }
+    }
+}

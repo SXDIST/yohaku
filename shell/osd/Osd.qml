@@ -13,6 +13,7 @@ Scope {
     property string kind: ""        // volume · output · mic · layout · dnd · brightness
     property real level: 0          // brightness, 0…1: the backlight keys (yohaku brightness) report it
     property bool want: false
+    property real lift: 0           // room kept below for the dictation card while it shows (osd/DictationCard)
 
     property bool armed: false      // nothing at startup: values settle first
     Timer { running: true; interval: 2000; onTriggered: osd.armed = true }
@@ -83,7 +84,7 @@ Scope {
         PanelWindow {
             screen: Ui.screen
             anchors.bottom: true
-            margins.bottom: Theme.s8
+            margins.bottom: Theme.s8 + osd.lift
             exclusionMode: ExclusionMode.Ignore
             implicitWidth: Theme.px(380)
             implicitHeight: box.height + Theme.px(12)

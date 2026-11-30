@@ -52,7 +52,7 @@ from low to high. The weather comes from Open-Meteo (no account); the city is gu
 
 ### Settings
 
-28 pages, a live preview where a row changes something you can see, search over every row (`/`), and Ctrl+Z
+29 pages, a live preview where a row changes something you can see, search over every row (`/`), and Ctrl+Z
 for the last change. A page whose hardware is missing is left out, not greyed.
 
 <p align="center"><img src="docs/media/settings.gif" alt="Moving through Settings pages, then searching for night light"></p>
@@ -79,6 +79,15 @@ with what you hear and the microphone each on or off (S, M), each with its level
 there is sound before you take it. A frame round the region has the time, the levels, pause and stop; the
 bar shows REC, and Super+Shift+R again stops. The video then waits in the corner like a shot:
 click to play it, drag it into a chat. gpu-screen-recorder is used when it is installed, else wf-recorder.
+
+### Dictation
+
+Super+D and speak; Super+D again, and what you said is typed into the window you are in.
+[Voxtype](https://voxtype.io) hears and writes on this computer (Whisper and others, on the GPU when there
+is one). While it listens a small card shows your voice as a line of dots, the time and a way to throw it
+away; then a moment of how it went ("42 characters"). The bar keeps a mark and the time. Settings →
+Dictation sets Voxtype itself: the model, the language, pasted or typed (wtype, dotool, ydotool), Enter after,
+holding a key to talk, the microphone, what music does meanwhile, history.
 
 ### Control centre, notifications, lock
 
@@ -157,6 +166,7 @@ The keys follow three rules, so most of them can be guessed:
 | Super+F · Super+Shift+F · Super+R · Super+V | maximize · fullscreen · next width · float |
 | Super+Shift+S or Print · Shift+Print · Alt+Print | screenshot: a region, a window or its text · the screen · the window |
 | Super+Shift+R | record the screen (again: stop) |
+| Super+D | dictate: speak, Super+D again, the words are typed where you are (Voxtype) |
 | Ctrl+Alt+Delete | log out (asks first) |
 
 Volume, microphone, media and brightness keys work as printed, on the lock screen too.
@@ -170,7 +180,7 @@ yohaku help
 
 ## Settings
 
-28 pages, in five groups. What a page cannot do on this computer (no battery, no touchpad, no Wi-Fi card)
+29 pages, in five groups. What a page cannot do on this computer (no battery, no touchpad, no Wi-Fi card)
 is left out rather than greyed.
 
 - **Look**: size, motion and its speed, high contrast, film grain; fonts of the shell and of apps (with
@@ -184,7 +194,8 @@ is left out rather than greyed.
 - **Windows**: gaps, columns, focus ring or border, shadows, corners, struts, the overview, the hot corner;
   named workspaces; window rules (float, maximize, workspace, screen, width, opacity, hidden from screen
   sharing); shortcuts; screenshots.
-- **Apps**: the launcher; default apps for files and links; autostart; music.
+- **Apps**: the launcher; default apps for files and links; autostart; music; dictation (Voxtype: the
+  model and language, how the words reach the window, hold-to-talk, the microphone, the card).
 - **System**: date and time, region and language, accessibility, your account (picture, name, password),
   about (computer name, settings import and export, updates).
 

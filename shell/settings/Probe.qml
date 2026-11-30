@@ -18,6 +18,7 @@ Singleton {
 
     // the shell's own state for rows in pages.js (they cannot import singletons)
     readonly property var ui: Ui
+    readonly property var vox: Dictation                        // Voxtype: its daemon, its settings (Settings → Dictation)
     readonly property var outputs: NiriConf.outputsNow          // [{name, make, model, modes, …}]
     readonly property var outputOpts: outputs.map(o => [o.name, (o.make + " " + o.model).trim() ? o.name + " · " + (o.make + " " + o.model).trim() : o.name])
     function readOutputs() { if (!outputs.length) NiriConf.readOutputs(); }

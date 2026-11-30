@@ -57,7 +57,9 @@ ShellRoot {
     Hotkeys {}
     // the launcher opens at once: the desktop entries are scanned at idle after start, not on first open
     Timer { interval: 2000; running: true; onTriggered: DesktopEntries.applications.values.length }
-    Osd { id: osd }
+    Osd { id: osd; lift: dictation.atBottom ? dictation.cardH + Theme.s3 : 0 }
+    // dictation (Voxtype): the card while it listens and writes (services/Dictation)
+    DictationCard { id: dictation }
     Popups {}
     Lock {}
     Settings {}
@@ -80,6 +82,11 @@ ShellRoot {
         function page(name: string): void { Ui.show("control"); Ui.page = name; }
         function player(): void { Ui.toggle("player"); }
         function calendar(): void { Ui.toggle("calendar"); }
+        // yohaku dictate [toggle|stop|cancel|again]: Voxtype starts or stops listening, throws it away, or types the last one again
+        function dictate(what: string): void {
+            if (what === "cancel") Dictation.cancel(); else if (what === "stop") Dictation.stop();
+            else if (what === "again") Dictation.typeLast(); else Dictation.toggle();
+        }
         // yohaku shot [screen|window|edit FILE]: the overlay, or the whole screen / the focused window at once
         function shot(kind: string, arg: string): void { Shot.take(kind, arg); }
         // yohaku record [pause|stop]: Video on the frozen screen, or stop the running recording; pause / go on
@@ -98,7 +105,8 @@ ShellRoot {
         function state(): string {
             return JSON.stringify({ open: Ui.open, page: Ui.page, locked: Ui.locked, settings: Ui.settings ? Ui.settingsPage : "",
                 watchers: { media: Media.watchers, cava: Cava.watchers, cavaFast: Cava.fastWatchers,
-                            lyrics: Lyrics.watchers, eq: Eq.watchers, sys: Sys.watchers, weather: Weather.watchers } });
+                            lyrics: Lyrics.watchers, eq: Eq.watchers, sys: Sys.watchers, weather: Weather.watchers, dictation: Dictation.levelWatchers },
+                dictation: { up: Dictation.up, state: Dictation.state } });
         }
     }
 }

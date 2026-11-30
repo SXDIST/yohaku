@@ -104,6 +104,9 @@ binds {
     // recording: the same frozen screen in Video mode; the same keys again stop it
     Mod+Shift+R repeat=false { spawn "yohaku" "record"; }
 
+    // dictation (Voxtype): press, speak, press again; the text goes into the focused window
+    Mod+D repeat=false { spawn "yohaku" "dictate"; }
+
     // the keys printed on the keyboard; they work on the lock screen too. The shell shows the OSD by
     // watching PipeWire; brightness goes through `yohaku brightness`, which shows it
     XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "-l" "1" "@DEFAULT_AUDIO_SINK@" "5%+"; }

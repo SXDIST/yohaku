@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Set Voxtype's typing tools in order: `driver_order` in the [output] table of its config.toml.
+
+    yohaku-voxtype-drivers CONFIG '["wtype", "dotool", "clipboard"]'    the order
+    yohaku-voxtype-drivers CONFIG '[]'                                    voxtype's own order (the line goes)
+
+Settings → Dictation → Typing tool runs it: `voxtype config set` takes single values, not this array.
+Only that one key is touched; comments and everything else stay as they were. Written atomically, mode kept.
+"""
+import json
+import os
+import re
+import sys
+import tempfile
+
+path, order = sys.argv[1], json.loads(sys.argv[2])
+# an unknown name makes voxtype drop the whole [output] table to its defaults, so only these
+KNOWN = {"wtype", "eitype", "dotool", "xdotool", "ydotool", "clipboard", "xclip", "hyprland"}
+if not isinstance(order, list) or not all(d in KNOWN for d in order):
+    sys.exit("the order must be a list of: " + ", ".join(sorted(KNOWN)))
+try:
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().split("\n")
+except FileNotFoundError:
+    lines = []
+line = "driver_order = [" + ", ".join(json.dumps(d) for d in order) + "]" if order else None
+
+out, section, done, skipping = [], None, False, False
+for raw in lines:
+    if skipping:                         # the rest of an array written over several lines
+        skipping = "]" not in raw
+        continue
+    head = re.match(r"\s*\[([^\[\]]+)\]\s*(#.*)?$", raw)
+    if head:
+        section = head.group(1).strip()
+        out.append(raw)
+        if section == "output" and line and not done:
+            out.append(line)
+            done = True
+        continue
+    if section == "output" and re.match(r"\s*driver_order\s*=", raw):
+        skipping = "]" not in raw
+        continue
+    out.append(raw)
+if line and not done:
+    while out and out[-1] == "":
+        out.pop()
+    out += ["", "[output]", line, ""]
+
+os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o600
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", prefix=".config.toml.")
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    f.write("\n".join(out))
+os.chmod(tmp, mode)
+os.replace(tmp, os.path.realpath(path) if os.path.islink(path) else path)

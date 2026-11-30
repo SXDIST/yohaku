@@ -50,6 +50,12 @@ const SCREENSHOTS = ["Screenshots", [
     ["shot-window", "Focused window", "Alt+Print", 'spawn "yohaku" "shot" "window";', true],
     ["record", "Record the screen", "Mod+Shift+R", 'spawn "yohaku" "record";', true],
 ]];
+// dictation (Voxtype, services/Dictation): press to talk, press again to write it into the focused window
+const DICTATION = ["Dictation", [
+    ["dictate", "Dictate", "Mod+D", 'spawn "yohaku" "dictate";', true],
+    ["dictate-cancel", "Throw the dictation away", "", 'spawn "yohaku" "dictate" "cancel";', true],
+    ["dictate-again", "Type the last dictation again", "", 'spawn "yohaku" "dictate" "again";', true],
+]];
 const SESSION = ["Session", [
     ["quit", "Log out", "Ctrl+Alt+Delete", "quit;"],
 ]];
@@ -66,7 +72,7 @@ const MEDIA = ["Keyboard keys", [
     ["bright-down", "Darker", "XF86MonBrightnessDown", 'spawn "yohaku" "brightness" "down";', false, true],
 ]];
 
-const GROUPS = [SHELL, APPS, WINDOWS, WORKSPACES, SCREENSHOTS, SESSION, MEDIA];
+const GROUPS = [SHELL, APPS, WINDOWS, WORKSPACES, SCREENSHOTS, DICTATION, SESSION, MEDIA];
 
 // [{group, items: [{id, title, def, act, once, fixed, sub}]}]; sub: a word under the title in Settings
 // (a second key for the same action: the sheet of shortcuts shows both on one row)

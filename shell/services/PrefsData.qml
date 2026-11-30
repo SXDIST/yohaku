@@ -202,4 +202,8 @@ JsonAdapter {
     // apps
     property var autostart: []               // [{cmd, name}] started with the session (niri spawn-at-startup)
     property bool xdgAutostart: false        // also ~/.config/autostart (the freedesktop entries)
+    // dictation (Voxtype; its own settings stay in its config.toml)
+    property bool dictCard: true             // the card while it listens and writes
+    property string dictPlace: "bottom"      // "bottom" (above the edge, where the OSD is) · "top" (under the bar)
+    property bool barDictation: true         // the bar: a mark and the time while it listens
 }

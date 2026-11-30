@@ -7,6 +7,7 @@
 #   yohaku shot [screen|window] a screenshot: pick a region, a window or text; or the whole screen / the window
 #   yohaku shot edit FILE     a picture in the screenshot editor
 #   yohaku record [pause|stop] record the screen (pick what), or stop the recording that runs; pause / go on
+#   yohaku dictate [cancel|again] dictation (Voxtype): start or stop listening; throw it away; type the last one again
 #   yohaku browser|files      the default browser, the home folder in the default file manager
 #   yohaku brightness up|down the screen's backlight by 5 %, shown on screen (brightnessctl)
 #   yohaku pref KEY [JSON]    read or set one setting (yohaku pref gaps 8)
@@ -28,6 +29,7 @@ shot)     case ${2:-} in
               edit) [ -f "${3:-}" ] || { echo "yohaku shot edit FILE" >&2; exit 2; }; call shot edit "$(realpath -- "$3")" ;;
               *) echo "yohaku shot [screen|window|edit FILE]" >&2; exit 2 ;;
           esac ;;
+dictate)  case ${2:-} in ""|toggle|stop|cancel|again) call dictate "${2:-toggle}" ;; *) echo "yohaku dictate [stop|cancel|again]" >&2; exit 2 ;; esac ;;
 record)   case ${2:-} in ""|pause|stop) call record "${2:-}" ;; *) echo "yohaku record [pause|stop]" >&2; exit 2 ;; esac ;;
 pref)     [ $# -ge 2 ] || { echo "yohaku pref KEY [JSON]" >&2; exit 2; }
           # a leading space: qs ipc would read a value in [ ] as several arguments
@@ -49,6 +51,6 @@ brightness)
           # -e: steps follow the eye (even at the dark end); -n: never all the way to black
           brightnessctl -q -e -n2 set "$step" || exit 0
           call brightness "$(brightnessctl -m | cut -d, -f4 | tr -d %)" ;;
--h|--help|help) sed -n '2,15s/^# \{0,1\}//p' "$self" ;;
+-h|--help|help) sed -n '2,16s/^# \{0,1\}//p' "$self" ;;
 *)        echo "yohaku: no command '$1' (yohaku help)" >&2; exit 2 ;;
 esac

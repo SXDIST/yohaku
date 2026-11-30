@@ -5,7 +5,7 @@
 // by its title, its description and its `kw` words.
 //
 // Row kinds: switch · seg {opts: [[value, text]]} · choice {opts} (a longer list, opens below the row) ·
-// slider {min, max, step, fmt(v)} · text {placeholder} · time · note · custom {src, kw} ·
+// slider {min, max, step, fmt(v)} · text {placeholder, long: a sentence, wrapped under the name} · time · note · custom {src, kw} ·
 // custom {src, live: true}: a row of its own that also works in search results ·
 // custom {src, preview: true, weight}: a picture of what the rows around it do (not found by search;
 // `weight` is its height in rows, for splitting the page into columns) ·
@@ -19,6 +19,38 @@
 const pct = v => Math.round(v * 100) + "%";
 const sign = v => (v > 0 ? "+" : "") + v.toFixed(2);
 const own = (name, list) => [["", name + " (Yohaku)"]].concat(list);
+// Voxtype's own settings (its config.toml, through services/Dictation): a row brings get and set for one key.
+// The value shows as voxtype reports it; "" puts the key back to voxtype's default.
+const vx = (key, def) => (D, S) => { S.vox.need("cfg"); const v = S.vox.cfg[key]; return v === undefined || v === null ? def : v; };
+const vxSet = key => (v, R, S) => S.vox.set(key, v);
+const vxRow = (t, key, def, more) => Object.assign({ t: t, get: vx(key, def), set: vxSet(key) }, more);
+const vxIs = (key, val) => (P, S) => { S.vox.need("cfg"); return S.vox.cfg[key] === val; };
+const vxEngine = (P, S) => { S.vox.need("cfg"); return S.vox.cfg.engine || "whisper"; };
+// the models of the engines this voxtype has, the one in use first; ones not on disk are downloaded when picked
+const WHISPER_MB = { "tiny": "75 MB", "tiny.en": "75 MB", "base": "142 MB", "base.en": "142 MB", "small": "466 MB", "small.en": "466 MB",
+                     "medium": "1.5 GB", "medium.en": "1.5 GB", "large-v3": "2.9 GB", "large-v3-turbo": "1.6 GB" };
+const ENGINE = { whisper: "Whisper", parakeet: "Parakeet", cohere: "Cohere", gguf: "GGUF", moonshine: "Moonshine", sensevoice: "SenseVoice",
+                 paraformer: "Paraformer", dolphin: "Dolphin", omnilingual: "Omnilingual", openvino: "OpenVINO" };
+function modelOpts(P, S) {
+    S.vox.need("models");
+    return S.vox.models.map(m => [m.engine + "/" + m.name, m.name.replace(/\.gguf$/, "") + " · " + (ENGINE[m.engine] || m.engine)
+        + (m.installed ? "" : " · download" + (m.engine === "whisper" && WHISPER_MB[m.name] ? " " + WHISPER_MB[m.name] : ""))]);
+}
+function modelSet(v, R, S) {
+    const i = v.indexOf("/"), engine = v.slice(0, i), name = v.slice(i + 1);
+    const m = S.vox.models.find(x => x.engine === engine && x.name === name);
+    if (!m) return;
+    if (m.installed) { S.vox.pick(engine, name); return; }
+    // not on disk: downloaded in a terminal (its progress shows there), then switched to and the daemon restarted
+    R.inTerminal(["sh", "-c", 'voxtype -c "$1" setup --download --model "$2" --activate && systemctl --user try-restart voxtype.service; printf "\\nPress Enter to close. "; read _',
+                  "sh", S.vox.config, m.arg]);
+}
+const LANGS = [["auto", "Detect"], ["ru", "Russian"], ["en", "English"], ["ru,en", "Russian or English"], ["uk", "Ukrainian"], ["de", "German"],
+               ["fr", "French"], ["es", "Spanish"], ["it", "Italian"], ["pt", "Portuguese"], ["pl", "Polish"], ["nl", "Dutch"], ["tr", "Turkish"],
+               ["zh", "Chinese"], ["ja", "Japanese"], ["ko", "Korean"], ["ar", "Arabic"]];
+const KEYS = [["SCROLLLOCK", "Scroll Lock"], ["PAUSE", "Pause"], ["INSERT", "Insert"], ["RIGHTALT", "Right Alt"], ["RIGHTCTRL", "Right Ctrl"],
+              ["RIGHTMETA", "Right Super"], ["MENU", "Menu"], ["CAPSLOCK", "Caps Lock"], ["HOME", "Home"], ["F13", "F13"], ["F14", "F14"], ["F15", "F15"], ["F16", "F16"]];
+const DRIVER = { wtype: "wtype", eitype: "eitype", dotool: "dotool", ydotool: "ydotool" };
 
 const PAGES = [
 // ═══ Look ════════════════════════════════════════════════════════════════════════════════════════════
@@ -96,6 +128,7 @@ const PAGES = [
         { t: "switch", key: "barNetLost", title: "Network lost", sub: "Appears offline, in the signal colour", kw: "offline internet connection" },
         { t: "switch", key: "barRec", title: "Recording", sub: "Screen being recorded or shared, with elapsed time", kw: "rec screencast share obs" },
         { t: "switch", key: "barMic", title: "Microphone in use", sub: "Which app is listening", kw: "mic privacy" },
+        { t: "switch", key: "barDictation", title: "Dictation", sub: "A mark and the time while Voxtype listens", kw: "voxtype voice" },
         { t: "switch", key: "barDisk", title: "Low disk space", sub: "Under 10% free on any local disk", kw: "storage full" },
         { t: "switch", key: "barUpdates", title: "Updates", sub: "System packages and Flatpak, once a day; a click updates in a terminal", kw: "pacman apt dnf flatpak upgrade" },
         { t: "switch", key: "barBattery", title: "Battery", sub: "Charge, in the signal colour when low", kw: "power charge",
@@ -378,6 +411,92 @@ const PAGES = [
     { title: "Lyrics", rows: [
         { t: "switch", key: "lyricsAlign", title: "Time lyrics from the audio", sub: "Lyrics with no word times are aligned to the song's voice after a play. Nothing leaves this computer.", kw: "align sync karaoke words" },
         { t: "custom", src: "AlignState.qml", when: P => P.lyricsAlign, kw: "install setup gpu" },
+    ] },
+  ] },
+
+{ id: "dictation", group: "Apps", icon: "mic", title: "Dictation", sub: "Speak instead of typing: Super D, say it, Super D again, and the words are typed into the window you are in. Voxtype hears and writes, on this computer.",
+  groups: [
+    { title: "Voice typing", rows: [
+        { t: "custom", src: "DictationState.qml", live: true, kw: "voxtype install service status doctor check speech voice" },
+        { t: "switch", title: "Voice typing", sub: "Voxtype waits in the background and starts with the session",
+          get: (D, S) => { S.vox.need("svc"); return S.vox.svc.active; }, set: (v, R, S) => S.vox.setService(v),
+          when: (P, S) => { S.vox.need("svc"); return S.vox.has && S.vox.svc.unit; }, kw: "voxtype service enable daemon" },
+        { t: "bind", id: "dictate", title: "Dictate", sub: "Press, speak, press again", kw: "shortcut key dictation voice" },
+        { t: "bind", id: "dictate-cancel", title: "Throw it away", sub: "Also × on the card", kw: "shortcut cancel dictation" },
+        { t: "bind", id: "dictate-again", title: "Type the last one again", sub: "Into the window you are in now; needs History", kw: "shortcut paste last dictation" },
+    ] },
+    { title: "Hold to talk", when: (P, S) => S.vox.has, rows: [
+        vxRow("switch", "hotkey.enabled", false, { title: "Hold a key to talk", sub: "Voxtype watches the keyboard itself: hold to speak, let go to type. Works beside the shortcut above",
+          off: (P, A, S) => { S.vox.need("tools"); return S.vox.tools.input ? "" : "Needs the input group: sudo usermod -aG input $USER, then log in again"; }, kw: "push to talk hotkey evdev" }),
+        vxRow("choice", "hotkey.key", "SCROLLLOCK", { title: "Key", opts: KEYS, when: vxIs("hotkey.enabled", true), kw: "hotkey push to talk" }),
+        vxRow("seg", "hotkey.mode", "push_to_talk", { title: "It listens", opts: [["push_to_talk", "While held"], ["toggle", "Press, press again"]], when: vxIs("hotkey.enabled", true) }),
+        vxRow("choice", "hotkey.cancel_key", "", { title: "Throw away with", opts: [["", "No key"], ["ESC", "Esc"], ["BACKSPACE", "Backspace"], ["DELETE", "Delete"], ["F12", "F12"]],
+          when: vxIs("hotkey.enabled", true), kw: "cancel abort" }),
+    ] },
+    { title: "Speech", when: (P, S) => S.vox.has, rows: [
+        { t: "choice", title: "Model", sub: "Bigger hears better and takes longer. One that is not here yet downloads in a terminal",
+          opts: modelOpts, get: (D, S) => { S.vox.need("cfg"); const e = S.vox.cfg.engine || "whisper"; return e + "/" + (S.vox.cfg[e + ".model"] || ""); },
+          set: modelSet, kw: "whisper parakeet engine model large turbo download" },
+        vxRow("choice", "whisper.language", "auto", { title: "Language", sub: "Detect hears any; naming yours is faster and surer", opts: LANGS,
+          when: (P, S) => vxEngine(P, S) === "whisper", kw: "russian english language" }),
+        vxRow("switch", "whisper.translate", false, { title: "Into English", sub: "Speech in any language is written in English", when: (P, S) => vxEngine(P, S) === "whisper", kw: "translate" }),
+        vxRow("text", "whisper.initial_prompt", "", { title: "Hint", sub: "A sentence written the way you write: names, terms and punctuation lean that way", placeholder: "None", long: true,
+          when: (P, S) => vxEngine(P, S) === "whisper", kw: "prompt vocabulary names punctuation" }),
+        { t: "switch", title: "Load the model only to listen", sub: "Frees its memory between dictations; the words come a moment later",
+          get: (D, S) => { S.vox.need("cfg"); return !!S.vox.cfg[(S.vox.cfg.engine || "whisper") + ".on_demand_loading"]; },
+          set: (v, R, S) => S.vox.set((S.vox.cfg.engine || "whisper") + ".on_demand_loading", v), kw: "memory vram gpu on demand" },
+        vxRow("switch", "whisper.streaming", false, { title: "Type while speaking", sub: "Words appear as you say them and are corrected as you go",
+          when: (P, S) => vxEngine(P, S) === "whisper", kw: "streaming live realtime" }),
+    ] },
+    { title: "Typing", when: (P, S) => S.vox.has, rows: [
+        vxRow("seg", "output.mode", "type", { title: "The words arrive", sub: "Pasted is instant and right in any layout; typed goes key by key; copied waits for you to paste",
+          opts: [["paste", "Pasted"], ["type", "Typed"], ["clipboard", "Copied"]], kw: "output mode paste type clipboard wtype" }),
+        { t: "choice", title: "Typing tool", sub: "wtype types through Wayland and knows every layout; dotool and ydotool act as a keyboard. The others stay behind it",
+          opts: (P, S) => { S.vox.need("tools"); return [["", "Automatic: wtype first"]].concat(Object.keys(DRIVER).map(d => [d, DRIVER[d] + (S.vox.tools[d] ? "" : " · not installed")])); },
+          get: (D, S) => { S.vox.need("drivers"); return S.vox.drivers[0] || ""; }, set: (v, R, S) => S.vox.setDriver(v),
+          when: (P, S) => !vxIs("output.mode", "clipboard")(P, S), kw: "wtype dotool ydotool eitype driver keyboard" },
+        { t: "note", title: "Pasting needs wl-copy, which is not installed.", when: (P, S) => { S.vox.need("tools"); return vxIs("output.mode", "paste")(P, S) && !S.vox.tools["wl-copy"]; } },
+        { t: "note", title: "wtype is not installed: words cannot be typed until it is (or another tool is).",
+          when: (P, S) => { S.vox.need("tools"); S.vox.need("drivers"); return !vxIs("output.mode", "clipboard")(P, S) && !S.vox.tools[S.vox.drivers[0] || "wtype"]; } },
+        vxRow("slider", "output.type_delay_ms", 0, { title: "Between letters", sub: "Raise it when an app drops letters", min: 0, max: 50, step: 1, fmt: v => v + " ms",
+          when: vxIs("output.mode", "type"), kw: "delay speed" }),
+        vxRow("choice", "output.paste_keys", "", { title: "Paste with", sub: "Automatic: Ctrl V, and Ctrl Shift V in terminals",
+          opts: [["", "Automatic"], ["ctrl+v", "Ctrl V"], ["ctrl+shift+v", "Ctrl Shift V"], ["shift+insert", "Shift Insert"]], when: vxIs("output.mode", "paste"), kw: "paste keys" }),
+        vxRow("switch", "output.restore_clipboard", true, { title: "Put the clipboard back", sub: "What you had copied returns after the paste", when: vxIs("output.mode", "paste"), kw: "clipboard restore" }),
+        vxRow("switch", "output.wait_for_modifier_release", true, { title: "Wait for the keys to be let go", sub: "So the words never become shortcuts while Super is still held", kw: "modifier release" }),
+        vxRow("switch", "output.auto_submit", false, { title: "Press Enter after", sub: "Sends it at once in chats and terminals", kw: "submit enter return send" }),
+        vxRow("switch", "output.shift_enter_newlines", false, { title: "New lines as Shift Enter", sub: "So a chat does not send halfway", kw: "newline" }),
+        vxRow("switch", "output.fallback_to_clipboard", true, { title: "Copy when it cannot type", sub: "The words wait on the clipboard instead of being lost", kw: "fallback clipboard" }),
+        vxRow("text", "output.append_text", "", { title: "Add after", sub: "A space, say, so the next dictation does not stick to this one", placeholder: "Nothing", kw: "append space suffix" }),
+    ] },
+    { title: "Text", when: (P, S) => S.vox.has, rows: [
+        vxRow("switch", "text.filter_filler_words", true, { title: "Leave out filler words", sub: "Uh, um and the like", kw: "filler um uh" }),
+        vxRow("switch", "text.spoken_punctuation", false, { title: "Spoken punctuation", sub: "Saying \"period\", \"comma\" or \"new line\" writes the mark (English)", kw: "punctuation comma period" }),
+        vxRow("text", "output.post_process.command", "", { title: "Clean-up command", sub: "Gets the words on its input and gives them back fixed; empty: none", placeholder: "None", long: true, kw: "post process script llm" }),
+    ] },
+    { title: "Microphone", when: (P, S) => S.vox.has, rows: [
+        vxRow("choice", "audio.device", "default", { title: "Microphone", sub: "The system's follows Settings → Sound",
+          opts: (P, S) => { S.vox.need("devices"); return [["default", "The system's"]].concat(S.vox.devices.filter(d => /^sysdefault:CARD=/.test(d)).map(d => [d, d.replace(/^sysdefault:CARD=/, "")])); },
+          kw: "input device mic" }),
+        vxRow("seg", "audio.max_duration_secs", 60, { title: "Longest recording", sub: "It stops and writes by itself then; the card counts the last ten seconds",
+          opts: [[30, "30 s"], [60, "1 min"], [120, "2 min"], [300, "5 min"], [600, "10 min"]], kw: "limit duration" }),
+        { t: "seg", title: "Music while you speak", opts: [["pause", "Paused"], ["duck", "Quieter"], ["play", "Plays on"]],
+          get: (D, S) => { S.vox.need("cfg"); return S.vox.cfg["audio.duck_media"] ? "duck" : S.vox.cfg["audio.pause_media"] === false ? "play" : "pause"; },
+          set: (v, R, S) => S.vox.setMany([["audio.pause_media", v === "pause"], ["audio.duck_media", v === "duck"]]), kw: "media pause duck mpris" },
+        vxRow("switch", "audio.feedback.enabled", false, { title: "Sounds", sub: "A soft tone as it starts and stops listening", kw: "beep cue feedback" }),
+        vxRow("switch", "vad.enabled", false, { title: "Skip silence", sub: "A recording with no speech in it is dropped, not written", kw: "vad voice activity" }),
+    ] },
+    { title: "On screen", rows: [
+        { t: "switch", key: "dictCard", title: "Card while it listens", sub: "Your voice as dots, the time, and how it went. A click writes at once", kw: "widget osd indicator" },
+        { t: "seg", key: "dictPlace", title: "Card", opts: [["bottom", "Bottom"], ["top", "Top"]], when: P => P.data.dictCard, kw: "position place" },
+        { t: "switch", key: "barDictation", title: "In the bar", sub: "A mark and the time while it listens", kw: "bar indicator" },
+        vxRow("switch", "tray.enabled", true, { title: "Voxtype in the tray", sub: "Its own icon and menu; the card and the bar already show what it does", when: (P, S) => S.vox.has, kw: "tray icon" }),
+        vxRow("switch", "osd.enabled", false, { title: "Voxtype's own panel", sub: "Shows beside the card; one is enough", when: vxIs("osd.enabled", true), kw: "osd overlay" }),
+        vxRow("switch", "output.notification.on_transcription", false, { title: "Notification with the words", when: (P, S) => S.vox.has, kw: "notify" }),
+    ] },
+    { title: "History", when: (P, S) => S.vox.has, rows: [
+        vxRow("switch", "history.enabled", false, { title: "Keep a history", sub: "Every dictation in ~/.local/share/voxtype/history, so the last one can be typed again. Password managers are left out", kw: "history log" }),
+        vxRow("seg", "history.retention_days", 30, { title: "Keep for", opts: [[7, "A week"], [30, "A month"], [365, "A year"], [0, "Always"]], when: vxIs("history.enabled", true), kw: "retention" }),
     ] },
   ] },
 

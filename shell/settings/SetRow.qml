@@ -38,7 +38,9 @@ Item {
     readonly property bool hot: plain && !offWhy && hover.hovered
     // a wide control (five segments) beside a narrow column would squeeze the name to "Lock a…":
     // then the control goes under the name instead
-    readonly property bool stacked: row.t === "seg" && width - control.width - Theme.px(56) < Theme.px(170)
+    readonly property bool stacked: row.t === "seg" && width - control.width - Theme.px(56) < Theme.px(170) || long
+    // text {long: true}: a sentence or more (a dictation hint), written under the name across the row, wrapped
+    readonly property bool long: row.t === "text" && !!row.long
 
     // how a value reads ("Default: 6 s")
     function textOf(v) {
@@ -89,6 +91,7 @@ Item {
             if (root.row.t === "switch") root.set(!root.value);
             else if (root.row.t === "choice") choice.toggle();
             else if (root.row.t === "bind") bind.listen();
+            else if (root.long) { area.forceActiveFocus(); area.cursorPosition = area.length; }
             else { input.forceActiveFocus(); input.selectAll(); }
         }
     }
@@ -159,8 +162,8 @@ Item {
     Item {
         id: reset
         visible: root.plain && root.changed && !root.offWhy
-        x: root.stacked ? control.x + control.width + Theme.px(14) : control.x - width - Theme.px(14)
-        y: control.y + (control.height - height) / 2
+        x: root.long ? parent.width - width : root.stacked ? control.x + control.width + Theme.px(14) : control.x - width - Theme.px(14)
+        y: root.long ? names.y : control.y + (control.height - height) / 2
         width: Theme.px(16); height: Theme.px(16)
         opacity: root.hot || resetHit.containsMouse ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.mFast } }
@@ -178,7 +181,7 @@ Item {
         x: root.stacked ? 0 : parent.width - width
         y: root.stacked ? names.y + names.implicitHeight + Theme.px(12) : Theme.px(15) + Math.max(0, (Theme.px(18) - height) / 2)
         width: kid.width; height: kid.height
-        readonly property Item kid: sw.visible ? sw : seg.visible ? seg : slider.visible ? slider : field.visible ? field : bind.visible ? bind : btnRow.visible ? btnRow : choice
+        readonly property Item kid: sw.visible ? sw : seg.visible ? seg : slider.visible ? slider : field.visible ? field : longField.visible ? longField : bind.visible ? bind : btnRow.visible ? btnRow : choice
 
         Row {
             id: btnRow
@@ -244,7 +247,7 @@ Item {
         // text and time: commit on Enter or when focus leaves; Esc puts it back
         Item {
             id: field
-            visible: root.row.t === "text" || root.row.t === "time"
+            visible: (root.row.t === "text" || root.row.t === "time") && !root.long
             width: Theme.px(root.row.t === "time" ? 70 : 240); height: Theme.px(24)
             TextInput {
                 id: input
@@ -276,6 +279,37 @@ Item {
             }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1
                 color: input.activeFocus ? Theme.ink : root.hot ? Theme.ink3 : Theme.ink4
+                Behavior on color { ColorAnimation { duration: Theme.mFast } } }
+        }
+        // a long text: the whole of it, wrapped, as wide as the row. Enter or leaving the field keeps it,
+        // Shift Enter starts a new line, Esc puts it back
+        Item {
+            id: longField
+            visible: root.long
+            width: root.width; height: area.implicitHeight + Theme.px(12)
+            TextEdit {
+                id: area
+                width: parent.width
+                text: root.value === undefined ? "" : String(root.value)
+                color: Theme.ink; selectionColor: Theme.ink3; selectedTextColor: Theme.bg
+                font.family: Theme.fUi; font.pixelSize: Theme.px(13.5)
+                wrapMode: TextEdit.Wrap; selectByMouse: true
+                function commit() { if (text.trim() !== String(root.value === undefined ? "" : root.value)) root.set(text.trim()); }
+                onActiveFocusChanged: if (!activeFocus) commit()
+                Keys.onReturnPressed: ev => { if (ev.modifiers & Qt.ShiftModifier) ev.accepted = false; else focus = false; }
+                Keys.onEnterPressed: focus = false
+                Keys.onEscapePressed: { text = root.value === undefined ? "" : String(root.value); focus = false; }
+                Keys.onUpPressed: ev => ev.accepted = true
+                Keys.onDownPressed: ev => ev.accepted = true
+                Text {
+                    anchors.fill: parent
+                    visible: !area.text && !area.activeFocus
+                    text: root.row.placeholder || ""; color: Theme.ink3
+                    font: area.font
+                }
+            }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1
+                color: area.activeFocus ? Theme.ink : root.hot ? Theme.ink3 : Theme.ink4
                 Behavior on color { ColorAnimation { duration: Theme.mFast } } }
         }
         // a longer list: the chosen one and a chevron; the list opens over the page

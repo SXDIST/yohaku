@@ -39,6 +39,7 @@ Singleton {
             if (String(p["target.object"] || "").endsWith(".monitor")) continue;
             const app = p["application.name"] || n.description || n.name || "";
             if (/^(cava|angelos-cava|easyeffects|pavucontrol|pw-record|parec)$/i.test(app) || /cava/i.test(n.name)) continue;
+            if (Prefs.data.barDictation && /voxtype/i.test(app + " " + (n.name || ""))) continue;   // dictation has its own mark
             if (!out.includes(app)) out.push(app);
         }
         return out;

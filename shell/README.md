@@ -17,6 +17,7 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | Calendar | while open | +10 MB while open, nothing stays after it closes |
 | Weather | while the bar shows it or the calendar is open | one request every 30 minutes; the last answer is cached |
 | Settings | while open (a normal window) | +34 MB open on one page, up to +80 MB after visiting all 16; ~+37 MB RSS stays after the first close, flat over further open/close cycles; 0 % CPU of its own while idle |
+| Dictation card | while Voxtype listens or writes, and ~1.5 s after | one small window; while it listens `voxtype-audio-bridge` (the mic level, ~100 lines a second, read 25 times a second into a 64-dot line) |
 | Music in the bar | while a track exists | +0 MB; ~2.4 % CPU while playing (cava + one bar redraw per frame, 20 fps) |
 
 `components/Lazy.qml` is the pattern: a window is created when wanted, kept for its exit animation, then
@@ -34,7 +35,8 @@ Theme.qml            tokens: colour, type, space, motion
 services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon), Ui (open popup, lock),
                      Launches (launcher counts), Prefs (state/prefs.json), Media (MPRIS), Cava (spectrum),
                      Lyrics (LRCLIB, NetEase…), Eq (Easy Effects presets), Sys (stats), Weather (Open-Meteo),
-                     Net (NetworkManager), NightLight (wlsunset), Alerts (what the bar raises: offline,
+                     Net (NetworkManager), NightLight (wlsunset), Dictation (Voxtype: its state, the mic level,
+                     its settings), Alerts (what the bar raises: offline,
                      recording, microphone, disk, updates, battery), PrefsData (every setting and its default)
 components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label, Icon (+ icons.js, generated),
                      IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
@@ -57,14 +59,15 @@ capture/             screenshots (services/Shot): Capture (the frozen screen: ar
                      levels: yohaku-shot levels, two parec, only while shown); scripts/yohaku-record runs the
                      recorder apart from the shell
 calendar/            the calendar under the clock: Calendar (the window), Month, WeatherView
-bar/ wallpaper/ launcher/ hotkeys/ osd/ notifications/ lock/ control/ player/
+osd/                 Osd (volume, layout…), DictationCard (Voxtype listening and writing)
+bar/ wallpaper/ launcher/ hotkeys/ notifications/ lock/ control/ player/
 ```
 
 ## Settings
 
 Mod+S, the gear in the control centre, or "More settings" in the bar's music menu. One floating window
 (niri's window rule for `org.quickshell` / `Settings…`), created when opened and destroyed when closed.
-28 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
+29 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
 (battery, touchpad, tablet, lid, Wi-Fi) is left out, as `Probe` finds it. Every row is in `settings/pages.js`;
 search (/ or Ctrl F) reads the same list, so every row, shortcut included, is findable and works in the results.
 Changes apply at once; Ctrl Z takes them back (newest first; a dragged slider is one step). ↑↓ or Ctrl PgUp/PgDn
@@ -119,6 +122,16 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
 - **Launcher & apps**: terminal, browser and file manager are chosen among installed apps of that .desktop
   category; the command is what is stored, so a hand-written one still shows.
 - **Keyboard**: layouts as chips (the first is the default), added from xkb's list (`evdev.lst`), up to four.
+- **Dictation**: Voxtype's own settings, in its `config.toml` (`~/.config/voxtype`, the file its user service
+  reads), written with `voxtype config set` (checked by voxtype, comments kept); the typing tools' order
+  (`driver_order`, an array `config set` does not take) by `scripts/yohaku-voxtype-drivers`. Every change is
+  applied by one `systemctl --user try-restart voxtype.service` 1.2 s after the last one, never while it
+  listens or writes. A model not on disk downloads in a terminal (`voxtype setup --download --activate`).
+  Voice typing on/off is the user service (`enable --now` / `disable --now`); the card, its place and the
+  bar's mark are the shell's own (`dictCard`, `dictPlace`, `barDictation`). What Voxtype is doing comes from
+  the files it keeps in `$XDG_RUNTIME_DIR/voxtype` (state, recording.json, outcome.json), watched, never
+  polled; on a stand the real daemon is only watched (`YOHAKU_VOXTYPE_RUNTIME` / `YOHAKU_VOXTYPE_CONFIG`
+  point the shell at a test daemon, which it may drive).
 
 How a page reaches the system:
 - `settings/Probe.qml` asks the computer once, when a page first needs it: devices (touchpad, tablet, lid,
@@ -151,6 +164,7 @@ niri binds call `yohaku <fn>` (`bin/yohaku`, on the session's `PATH`; it runs `q
 | Mod+L | `lock` |
 | Mod+/ (and Mod+?) | `toggle keys`: every shortcut on one sheet (`hotkeys/Hotkeys.qml`), changed keys included; typing filters, Esc clears then closes |
 | Mod+B, Mod+E | `yohaku browser`, `yohaku files`: the apps chosen in Settings → Apps, else the system's defaults |
+| Mod+D | `dictate` (`dictate cancel`, `dictate again`: no key until given one in Settings → Shortcuts) |
 | volume / mute / mic keys | `wpctl …`; the OSD follows PipeWire by itself |
 | brightness keys | `yohaku brightness up|down`: brightnessctl, then `brightness <percent>` shows the OSD |
 

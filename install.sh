@@ -85,6 +85,8 @@ optional=(
   "wf-recorder         wf-recorder           wf-recorder           wf-recorder           wf-recorder           screen recording (gpu-screen-recorder, if installed, is used first)"
   "ffmpeg              ffmpeg                ffmpeg                ffmpeg                ffmpeg                recordings: pausing, the thumbnail's picture"
   "py:PIL              python-pillow python3-pillow python3-Pillow python3-pil better text reading on screenshots"
+  "voxtype             -                     -                     -                     -                     dictation, Super D (voxtype.io; Arch: voxtype-bin from the AUR)"
+  "wtype               wtype                 wtype                 wtype                 wtype                 dictation: typing the words into the window"
 )
 # Looks: GTK 3 theme the session recolours, and the cursor Yohaku is drawn with. Checked as files.
 looks=(
