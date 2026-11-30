@@ -84,7 +84,9 @@ Column {
                 source: Prefs.wallUrl
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true; cache: false
-                smooth: Prefs.wallPhoto
+                // shrunk ~2.0x (not exactly), nearest filtering beats against the dot grid into light and dark
+                // bands that read as rectangles; mipmaps average the dots, as the eye does on the desktop
+                smooth: true; mipmap: !Prefs.wallPhoto
                 sourceSize: Prefs.wallPhoto ? Qt.size(Theme.px(640) * 2, Theme.px(360) * 2) : undefined
             }
             Rectangle {     // while a new one is being made
