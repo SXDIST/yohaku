@@ -1,0 +1,58 @@
+/* Shared primitives for the mockup screens. Each one maps to a future QML component. */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--void); color: var(--ink); }
+body { font-family: var(--f-ui); font-size: var(--t-body); -webkit-font-smoothing: antialiased; }
+
+/* Label: small, uppercase, tracked. The site's "COMPOSITOR", "SHELL". */
+.label, .eyebrow {
+  font: 500 var(--t-label)/1 var(--f-ui);
+  letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-3);
+}
+.eyebrow { margin-bottom: 18px; }
+.mono { font-family: var(--f-mono); }
+
+/* Section title: number + label + hairline running to the edge. */
+.sec-title {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 8px;
+  font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-3);
+}
+.sec-title span { font-family: var(--f-mono); color: var(--ink-2); letter-spacing: 0; }
+.sec-title::after { content: ""; flex: 1; height: 1px; background: var(--ink-4); }
+
+/* Spec row: label ——— value. The signature element. */
+.spec { display: flex; align-items: baseline; gap: 12px; }
+.spec .k { font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+.spec .lead { flex: 1; height: 1px; background: var(--ink-4); transform: translateY(-3px); }
+.spec .v { white-space: nowrap; }
+
+/* Panel: flat surface, hairline border, film grain, corner ticks. */
+.panel {
+  position: relative; background: var(--base); border: var(--hair) solid var(--ink-4);
+  border-radius: var(--radius);
+}
+.grain::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .09; mix-blend-mode: screen;
+  background-image: url("assets/grain.png");
+}
+.ticks::after {
+  content: ""; position: absolute; inset: -1px; pointer-events: none;
+  --c: var(--ink-2); --t: var(--tick);
+  background:
+    linear-gradient(var(--c),var(--c)) top left / var(--t) 1px no-repeat,
+    linear-gradient(var(--c),var(--c)) top left / 1px var(--t) no-repeat,
+    linear-gradient(var(--c),var(--c)) top right / var(--t) 1px no-repeat,
+    linear-gradient(var(--c),var(--c)) top right / 1px var(--t) no-repeat,
+    linear-gradient(var(--c),var(--c)) bottom left / var(--t) 1px no-repeat,
+    linear-gradient(var(--c),var(--c)) bottom left / 1px var(--t) no-repeat,
+    linear-gradient(var(--c),var(--c)) bottom right / var(--t) 1px no-repeat,
+    linear-gradient(var(--c),var(--c)) bottom right / 1px var(--t) no-repeat;
+}
+
+/* Keycap hint */
+.key {
+  display: inline-block; min-width: 20px; padding: 3px 6px; text-align: center;
+  font: 10.5px/1 var(--f-mono); color: var(--ink-2); border: 1px solid var(--ink-4);
+}
+
+/* Icon: Lucide, 24-unit grid, 1.5 stroke ≈ 1px hairline at 16px */
+.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }

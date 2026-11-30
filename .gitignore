@@ -1,0 +1,4 @@
+# test-stand screenshots and logs
+dev/shots/
+__pycache__/
+*.new

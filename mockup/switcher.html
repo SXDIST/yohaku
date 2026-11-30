@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Yohaku — window switcher</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="control.css"><link rel="stylesheet" href="media.css"><link rel="stylesheet" href="screens.css">
+<script src="icons.js"></script><script src="screens-icons.js"></script><script src="art.js"></script><script src="screens-art.js"></script><script src="scene.js"></script><script src="cc.js"></script><script src="media.js"></script><script src="screens.js"></script></head></head>
+<body>
+<div class="scrim"></div>
+<div class="swt panel grain ticks" id="sw"></div>
+<script>
+scene({ title: '~/Work/Yohaku — ./render.sh', media: {} });
+// Most-recently-used order. Alt+Tab once = the window you were in before (card 2): one tap flips between two windows.
+const wins = [
+  { a: 'Kitty', t: '~/Work/Yohaku — ./render.sh', ws: '02', art: 'term-36x30', w: 180, cur: true },
+  { a: 'Spotify', t: 'Белый шум — Полынь', ws: '03', art: 'spot-90x30', w: 450, sel: true },
+  { a: 'Telegram', t: 'Анна Соколова', ws: '02', art: 'tg-36x30', w: 180 },
+  { a: 'Firefox', t: 'Type study — Yohaku', ws: '01', art: 'web-64x30', w: 320 },
+  { a: 'Steam', t: 'Download complete', ws: '04', art: 'steam-90x30', w: 450, urg: true },
+];
+document.getElementById('sw').innerHTML = `
+  <div class="hd"><span class="label">Recent windows</span>
+    <div class="hints">${hint('Super', 'Overview')}</div></div>
+  <div class="cards">${wins.map(w => `
+    <div class="card${w.sel ? ' sel' : ''}">
+      ${abox(SART[w.art], w.w, 300, w.sel ? 'lit' : 'dim')}
+      ${w.cur ? '<span class="cur">Current</span>' : ''}
+      <div class="meta"><span class="an">${w.a}</span><span class="ws${w.urg ? ' urg' : ''}">${w.ws}</span></div>
+      <div class="wt" style="max-width:${w.w}px">${w.t}</div>
+    </div>`).join('')}</div>
+  <div class="ft hints">${hint('Tab', 'Next')}${hint('⇧ Tab', 'Back')}${hint('`', 'Same app')}${hint('Q', 'Close window')}<span class="push">${hint('Release Alt', 'Focus')}</span></div>`;
+drawMinis();
+</script>
+</body></html>

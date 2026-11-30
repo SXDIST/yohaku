@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Yohaku — desktop</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css">
+<script src="icons.js"></script><script src="scene.js"></script></head>
+<body>
+<div class="notif panel grain ticks">
+  <div class="head"><span class="label">Telegram · now</span><span class="label mono" style="letter-spacing:0">×</span></div>
+  <h4>Анна Соколова</h4>
+  <p>Завтра в 10 у метро? Захвати, пожалуйста, зарядку.</p>
+  <div class="acts"><span>REPLY</span><span>MARK READ</span></div>
+  <div class="timer"></div>
+</div>
+
+<!-- OSD: icon, level, number. The device name appears only when the output changes. -->
+<div class="osd panel grain ticks">
+  <div class="osdrow">
+    <span id="osdi"></span>
+    <div class="track"><i></i></div>
+    <span class="v">64</span>
+  </div>
+</div>
+<script>scene(); document.getElementById('osdi').outerHTML = ico('volume-2');</script>
+</body></html>

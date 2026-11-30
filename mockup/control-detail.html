@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="shot" content="1640x1080"><title>Yohaku — control centre pages</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="control.css"><link rel="stylesheet" href="media.css">
+<script src="icons.js"></script><script src="art.js"></script><script src="cc.js"></script><script src="media.js"></script>
+<style>
+  body { width: 1640px; padding: 56px 80px; }
+  .cols { display: grid; grid-template-columns: repeat(3, 440px); gap: 60px; align-items: start; }
+  .capt { display: flex; gap: 12px; align-items: baseline; margin-bottom: 18px; }
+  .capt .d { color: var(--ink-2); font-size: 13px; }
+</style></head>
+<body>
+<div class="cols">
+  <div><div class="capt"><span class="label mono" style="letter-spacing:0">01</span><span class="label">Overview</span><span class="d">Tile toggles, chevron opens its page.</span></div><div id="a"></div></div>
+  <div><div class="capt"><span class="label mono" style="letter-spacing:0">02</span><span class="label">Bluetooth</span><span class="d">Hover shows the one action.</span></div><div id="b"></div></div>
+  <div><div class="capt"><span class="label mono" style="letter-spacing:0">03</span><span class="label">Sound</span><span class="d">Output device and per-app volume.</span></div><div id="c"></div></div>
+</div>
+<script>a.innerHTML = cc(); b.innerHTML = bluetoothPage(); c.innerHTML = soundPage();</script>
+</body></html>

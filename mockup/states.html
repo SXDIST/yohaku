@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="shot" content="2560x420"><title>Yohaku — bar states</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css">
+<style>
+  body { width: 2560px; height: 420px; padding: 40px 0; }
+  .st { position: relative; height: 34px; margin: 18px 0 44px; }
+  .st .bar { position: absolute; }
+  .cap { padding: 0 16px; display: flex; gap: 16px; align-items: baseline; }
+  .cap .d { color: var(--ink-2); font-size: 13px; }
+</style>
+<script src="icons.js"></script><script src="scene.js"></script></head>
+<body>
+<div class="cap"><span class="label mono" style="letter-spacing:0">01</span><span class="label">Calm</span><span class="d">Nothing needs you: no unread, no alerts.</span></div>
+<div class="st" id="s1"></div>
+<div class="cap"><span class="label mono" style="letter-spacing:0">02</span><span class="label">Default</span><span class="d">Unread notifications (filled dot), urgent window on workspace 04.</span></div>
+<div class="st" id="s2"></div>
+<div class="cap"><span class="label mono" style="letter-spacing:0">03</span><span class="label">Attention</span><span class="d">Network lost and screen recording: shown only while true, in the one signal colour. Muted volume dims.</span></div>
+<div class="st" id="s3"></div>
+<script>
+  const put = (id, o) => document.getElementById(id).innerHTML = bar(o);
+  put('s1', { unread: false, urgent: false, kb: 'en' });
+  put('s2', {});
+  put('s3', { muted: true, alerts: [{ icon: 'wifi-off', text: 'Offline' }] });
+  document.querySelector('#s3 .alert').insertAdjacentHTML('beforebegin', '<span class="alert"><span class="rec"></span><span class="mono">REC 02:14</span></span>');
+</script>
+</body></html>

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Yohaku — capture done</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="control.css"><link rel="stylesheet" href="media.css"><link rel="stylesheet" href="screens.css">
+<script src="icons.js"></script><script src="screens-icons.js"></script><script src="art.js"></script><script src="screens-art.js"></script><script src="scene.js"></script><script src="cc.js"></script><script src="media.js"></script><script src="screens.js"></script></head></head>
+<body>
+<div class="toast panel grain ticks" id="t"></div>
+<script>
+scene({ title: 'Telegram — Анна Соколова', media: {} });
+document.getElementById('t').innerHTML = `
+  <div class="in">${abox(SART['cap-40x12'], 200, 112, 'lit')}
+    <div><div class="label">Capture · now</div><h4>Copied and saved</h4>
+      <p>~/Pictures/Screenshots/<br>2026-11-29_17-42.png · 980 × 540</p></div></div>
+  <div class="acts"><span>EDIT</span><span>SHOW IN FOLDER</span><span>DELETE</span></div>
+  <div class="timer"></div>`;
+drawMinis();
+</script>
+</body></html>

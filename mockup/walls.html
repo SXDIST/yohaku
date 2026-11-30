@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="shot" content="2560x3440"><title>Yohaku — wallpapers</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css">
+<style>
+  /* sheet, not a desktop: undo desktop.css body sizing */
+  body { width: 2560px; height: auto; overflow: visible; }
+  .hero { position: relative; width: 2560px; height: 1440px; overflow: hidden; }
+  .hero img.w { position: absolute; inset: 0; width: 2560px; height: 1440px; }
+  .hero .bar { position: absolute; }
+  .head { padding: 64px 80px 24px; display: flex; align-items: baseline; gap: 40px; }
+  .head h1 { font: 300 48px/1 var(--f-display); margin: 0; }
+  .head p { margin: 0; color: var(--ink-2); font-size: 14px; max-width: 1100px; line-height: 1.6; }
+  .head code { font-family: var(--f-mono); font-size: 12.5px; color: var(--ink); }
+  .grid { display: grid; grid-template-columns: 420px repeat(3, 640px); gap: 28px 24px; padding: 8px 80px 80px; align-items: start; }
+  .colh { font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-3);
+          padding-bottom: 12px; border-bottom: 1px solid var(--ink-4); }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; outline: 1px solid var(--ink-4); }
+  .src img { width: 420px; height: 236px; object-fit: contain; background: #111; }
+  .w640 img { width: 640px; height: 360px; }
+  figcaption { margin-top: 10px; font: 12px/1.4 var(--f-mono); color: var(--ink-3); }
+  figcaption b { font-weight: 400; color: var(--ink-2); }
+  .strip { position: relative; height: 17px; margin-bottom: -17px; z-index: 1; background: var(--base); border-bottom: 1px solid var(--ink-4); }
+</style>
+<script src="icons.js"></script><script src="scene.js"></script></head>
+<body>
+<div class="hero"><img class="w" src="assets/walls/landscape-ascii.png" alt=""><div id="bar"></div></div>
+
+<div class="head">
+  <h1>Any image, one look.</h1>
+  <p><code>scripts/yohaku-wall</code> turns any picture into bone ink on black: <code>dots</code> (ImageMagick halftone) or
+  <code>ascii</code> (chafa picks glyphs by shape, each glyph toned by its cell). Mostly bright images are inverted so black stays
+  dominant; by default the image sits on the right and fades into an empty margin on the left. Above: Hokusai through
+  <code>-m ascii</code>, at full size under the real bar.</p>
+</div>
+
+<div class="grid" id="g"></div>
+<script>
+  document.getElementById('bar').outerHTML = bar({ urgent: false });
+  const rows = [
+    ['portrait', 'Portrait · dark, not inverted', ['portrait-lock', '--lock  (dimmed for the lock screen)']],
+    ['landscape', 'Landscape · mid tones', ['landscape-fill', '-p fill  (full bleed)']],
+    ['architecture', 'Photograph · bright → auto-inverted', ['architecture-fill-auto', '-m ascii -p fill --focus auto']],
+    ['bright', 'Painting · bright → auto-inverted', ['bright-noinvert', '--invert off --ink .32']],
+  ];
+  const g = document.getElementById('g');
+  g.innerHTML = ['Source', 'dots (default)', 'ascii', 'variant'].map(h => `<div class="colh">${h}</div>`).join('') +
+    rows.map(([k, d, [v, vd]]) => `
+      <figure class="src"><img src="assets/walls/src-${k}.jpg"><figcaption><b>${d}</b></figcaption></figure>
+      <figure class="w640"><div class="strip"></div><img src="assets/walls/${k}-dots.jpg"><figcaption>yohaku-wall <b>${k}.jpg</b> out.png</figcaption></figure>
+      <figure class="w640"><div class="strip"></div><img src="assets/walls/${k}-ascii.jpg"><figcaption>yohaku-wall <b>-m ascii</b> ${k}.jpg out.png</figcaption></figure>
+      <figure class="w640"><div class="strip"></div><img src="assets/walls/${v}.jpg"><figcaption><b>${vd}</b></figcaption></figure>`).join('');
+</script>
+</body></html>

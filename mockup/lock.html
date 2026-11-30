@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Yohaku — lock</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css">
+<style>
+  .lockdim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 55%, rgba(0,0,0,.15) 100%); }
+  .top { position: absolute; left: 120px; right: 120px; top: 72px; display: flex; justify-content: space-between; }
+  .lk { position: absolute; left: 120px; bottom: 140px; width: 980px; }
+  .big { font: 200 248px/.86 var(--f-display); letter-spacing: -.02em; color: var(--ink); margin: 0; }
+  .date { font: 300 italic 38px/1.2 var(--f-display); color: var(--ink-2); margin: 28px 0 56px; }
+  .np { display: flex; align-items: center; gap: 14px; color: var(--ink-2); font-size: 14px; }
+  .np .i { color: var(--ink-3); }
+  .pw .kb { margin-left: auto; font: 11.5px/1 var(--f-mono); letter-spacing: .06em; color: var(--ink-3); }
+  .pw { margin-top: 56px; width: 520px; }
+  .pw .line { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--ink-2); }
+  .pw .dots { font: 18px/1 var(--f-mono); letter-spacing: .5em; color: var(--ink); }
+  .pw .caret { width: 1px; height: 22px; background: var(--ink); }
+  .pw .hint { display: flex; justify-content: space-between; margin-top: 14px; }
+  .vert { position: absolute; right: 72px; top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; font-size: 26px; letter-spacing: .5em; color: var(--ink-3); }
+</style>
+<script src="icons.js"></script><script src="scene.js"></script></head>
+<body>
+<div class="lockdim"></div>
+<div class="top"><span class="label">余白 · Yohaku</span></div>
+<div class="lk">
+  <h1 class="big">17:42</h1>
+  <div class="date">Sunday, 29 November</div>
+  <div class="np"><span id="npi"></span><span>Ryuichi Sakamoto — <i>Aqua</i></span></div>
+  <div class="pw">
+    <div class="line"><span class="dots">••••••</span><span class="caret"></span><span class="kb">ru</span></div>
+  </div>
+</div>
+<script>scene({ noWindows: true, noBar: true }); document.getElementById('npi').outerHTML = ico('volume-2');</script>
+</body></html>

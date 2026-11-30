@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="shot" content="1920x1080"><title>Yohaku — motion</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css">
+<link rel="stylesheet" href="control.css"><link rel="stylesheet" href="media.css">
+<script src="icons.js"></script><script src="art.js"></script><script src="scene.js"></script><script src="cc.js"></script><script src="media.js"></script>
+<style>
+  /* Motion study. Every duration and curve comes from tokens.css:
+     fast 140 · base 240 · slow 420 ms; ease-out for leaving, emphasized for arriving. */
+  body { width: 1920px; height: 1080px; overflow: hidden; background: var(--void); position: relative; }
+  .col { position: absolute; top: 40px; bottom: 40px; }
+  .c1 { left: 40px; width: 560px; } .c2 { left: 660px; width: 560px; } .c3 { left: 1280px; width: 600px; }
+  .cap { display: flex; gap: 12px; align-items: baseline; margin-bottom: 14px; }
+  .cap .d { color: var(--ink-3); font-size: 12px; }
+  .stage { position: relative; margin-bottom: 34px; }
+
+  /* fragments of the bar */
+  .frag { position: relative; height: 34px; }
+  .frag .bar { position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 16px; }
+  .frag.right .bar { justify-content: flex-end; }
+
+  /* A · control centre: drops from the bar, clipped reveal, children follow 24 ms apart */
+  .sys::after { content: ""; position: absolute; left: -10px; right: -10px; bottom: -10px; height: 1px; background: var(--ink);
+    transform: scaleX(0); transition: transform var(--m-fast) var(--ease-out); }
+  .sys { position: relative; transition: color var(--m-base) var(--ease-out); }
+  .sys.open { color: var(--ink); }
+  .sys.open::after { transform: scaleX(1); transition: transform var(--m-base) var(--ease-emph); }
+  .ccw { position: absolute; right: 16px; top: 42px; clip-path: inset(-2px -2px 100% -2px); transform: translateY(-8px); opacity: 0;
+    transition: clip-path var(--m-base) var(--ease-out), transform var(--m-base) var(--ease-out), opacity var(--m-fast) linear var(--m-fast); }
+  .ccw.open { clip-path: inset(-2px -2px -2px -2px); transform: none; opacity: 1;
+    transition: clip-path var(--m-slow) var(--ease-emph), transform var(--m-slow) var(--ease-emph), opacity var(--m-fast) linear; }
+  .ccw .stag { opacity: 0; transform: translateY(4px); transition: opacity var(--m-fast) linear, transform var(--m-fast) linear; }
+  .ccw.open .stag { opacity: 1; transform: none; transition: opacity var(--m-base) var(--ease-out) calc(80ms + var(--i) * 24ms),
+                                                    transform var(--m-base) var(--ease-out) calc(80ms + var(--i) * 24ms); }
+
+  /* B · track change */
+  .pl { padding: 0; border: 0; }
+  #bMeta .tt { font-size: 28px; white-space: nowrap; }
+  .swap { transition: opacity var(--m-fast) var(--ease-out), transform var(--m-base) var(--ease-out); }
+  .swap.out { opacity: 0; transform: translateY(-6px); }
+  .swap.pre { opacity: 0; transform: translateY(6px); transition: none; }
+  .rail i, .rail b { transition: none; }
+
+  /* C · workspaces: one indicator slides, numbers cross-fade */
+  .ws { position: relative; }
+  .ws span.on::after { display: none; }
+  .ws span { transition: color var(--m-base) var(--ease-out); }
+  .wsi { position: absolute; bottom: -1px; height: 1px; width: 16px; background: var(--ink); transition: left var(--m-base) var(--ease-emph); }
+  .frag .title { transition: opacity var(--m-fast) var(--ease-out); }
+
+  /* D · notification */
+  .nwrap { height: 190px; position: relative; }
+  .notif { position: absolute; top: 0; right: 0; transform: translateX(28px); opacity: 0;
+    transition: transform var(--m-slow) var(--ease-emph), opacity var(--m-base) var(--ease-out); }
+  .notif.in { transform: none; opacity: 1; }
+  .notif.out { transform: translateX(12px); opacity: 0; transition: transform var(--m-base) var(--ease-out), opacity var(--m-fast) var(--ease-out); }
+  .notif .timer { width: 100%; transform-origin: 0 0; }
+
+  /* E · lyrics */
+  .lyrbox { position: relative; height: 470px; overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 26%, #000 70%, transparent 100%); }
+  .lytrack { position: absolute; left: 0; right: 0; top: 0; transition: transform var(--m-slow) var(--ease-emph); }
+  .lytrack .ln { margin: 0 0 20px; }
+  .lytrack .ln .tx { transition: font-size var(--m-slow) var(--ease-emph), color var(--m-slow) var(--ease-out); }
+  .lytrack .ln.cur .tx { font-size: 32px; white-space: nowrap;
+    background: linear-gradient(90deg, var(--ink) var(--p, 0%), var(--ink-2) var(--p, 0%)); -webkit-background-clip: text; color: transparent; }
+
+  /* F · spectrum */
+  .spbox { position: relative; }
+  .edgebar { position: relative; height: 34px; margin-top: 26px; }
+  .edgebar .bar { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; border-bottom-color: transparent; }
+  .edgebar canvas.edge2 { position: absolute; left: 0; bottom: -5px; }
+</style></head>
+<body>
+
+<!-- column 1 · control centre -->
+<div class="col c1">
+  <div class="cap"><span class="label mono" style="letter-spacing:0">A</span><span class="label">Open · close</span><span class="d">drop 420 ms · close 240 ms · rows 24 ms apart</span></div>
+  <div class="stage">
+    <div class="frag right"><div class="bar grain"><div class="r" id="aR"></div></div></div>
+    <div class="ccw" id="ccw"></div>
+  </div>
+</div>
+
+<!-- column 2 · track change, workspaces, notification -->
+<div class="col c2">
+  <div class="cap"><span class="label mono" style="letter-spacing:0">B</span><span class="label">Track change</span><span class="d">cover decodes left to right · 700 ms</span></div>
+  <div class="stage pl" id="pl" style="display:grid;grid-template-columns:336px 1fr;gap:0 24px;align-items:end"></div>
+
+  <div class="cap"><span class="label mono" style="letter-spacing:0">C</span><span class="label">Workspace</span><span class="d">indicator slides 240 ms · title cross-fades</span></div>
+  <div class="stage frag"><div class="bar grain"><div class="l" id="cL"></div></div></div>
+
+  <div class="cap"><span class="label mono" style="letter-spacing:0">D</span><span class="label">Notification</span><span class="d">in 420 ms from the edge · timer runs · out 240 ms</span></div>
+  <div class="stage nwrap"><div class="notif panel grain ticks" id="nt">
+    <div class="head"><span class="label">Telegram · now</span><span class="label mono" style="letter-spacing:0">×</span></div>
+    <h4>Анна Соколова</h4><p>Завтра в 10 у метро? Захвати, пожалуйста, зарядку.</p>
+    <div class="acts"><span>REPLY</span><span>MARK READ</span></div><div class="timer" id="ntT"></div>
+  </div></div>
+</div>
+
+<!-- column 3 · lyrics, spectrum -->
+<div class="col c3">
+  <div class="cap"><span class="label mono" style="letter-spacing:0">E</span><span class="label">Lyrics</span><span class="d">list glides 420 ms · line fills as it is sung</span></div>
+  <div class="stage lyrbox"><div class="lytrack" id="ly"></div></div>
+
+  <div class="cap"><span class="label mono" style="letter-spacing:0">F</span><span class="label">Spectrum</span><span class="d">fast attack · slow fall · peaks hold, then drop</span></div>
+  <div class="stage spbox"><canvas id="spc"></canvas>
+    <div class="edgebar"><div class="bar grain"><span class="np-bar"><canvas id="spm"></canvas><span class="lyr" id="spl"><span class="done">ни следа, </span><span class="todo">ни письма, ни ответа —</span></span></span></div><canvas class="edge2" id="spe"></canvas></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const raf = f => requestAnimationFrame(f);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ease = t => 1 - Math.pow(1 - t, 3);
+
+/* A · control centre ------------------------------------------------ */
+$('aR').innerHTML = `<div class="tray">${ico('send')}${ico('gamepad-2')}${ico('message-square')}</div><span class="vsep"></span>
+  <div class="sys" id="sys"><span class="kb">ru</span>${ico('volume-2')}${ico('bell-dot', 'unread')}</div>`;
+$('ccw').innerHTML = cc();
+[...$('ccw').querySelectorAll('.cch, .tile, .sec, .ccf')].forEach((el, i) => { el.classList.add('stag'); el.style.setProperty('--i', i); });
+(async function loopA() {
+  for (;;) {
+    await wait(900);  $('sys').classList.add('open'); $('ccw').classList.add('open');
+    await wait(2600); $('sys').classList.remove('open'); $('ccw').classList.remove('open');
+  }
+})();
+
+/* B · track change: ASCII decode ------------------------------------ */
+const TRACKS = [
+  { art: ART.lg,   tt: 'Белый шум',   ar: 'Полынь',      al: 'Поля · 2024',  len: '4:08' },
+  { art: ART.moon, tt: 'Лунная пыль', ar: 'Полынь',      al: 'Поля · 2024',  len: '3:51' },
+];
+$('pl').innerHTML = `<div class="ascii" style="width:336px;height:336px"><pre id="bArt"></pre></div>
+  <div><div class="swap" id="bMeta"><div class="tt" style="margin:0">${TRACKS[0].tt}</div><div class="ar">${TRACKS[0].ar}</div><div class="al">${TRACKS[0].al}</div></div>
+  <div class="prog" style="margin-top:18px"><span id="bPos">0:00</span>${rail(0)}<span id="bLen">${TRACKS[0].len}</span></div></div>`;
+$('bArt').textContent = TRACKS[0].art;
+document.fonts.ready.then(fitAscii);
+const SCR = '.,:;-=+*/\\|()<>~^_!?#%$@&0123456789abcdefghijklmnopqrstuvwxyz';
+function decode(pre, from, to, dur = 700) {
+  const A = from.split('\n'), B = to.split('\n'), rows = B.length, cols = Math.max(...B.map(l => l.length));
+  const thr = B.map((l, r) => [...Array(cols)].map((_, c) => c / cols * 0.72 + Math.random() * 0.22));
+  const t0 = performance.now();
+  return new Promise(done => {
+    (function frame(now) {
+      const p = (now - t0) / dur, out = [];
+      for (let r = 0; r < rows; r++) {
+        let line = '';
+        for (let c = 0; c < cols; c++) {
+          const a = (A[r] || '')[c] || ' ', b = B[r][c] || ' ', t = thr[r][c];
+          if (p > t + 0.1) line += b;
+          else if (p > t) line += (a === ' ' && b === ' ') ? ' ' : SCR[(Math.random() * SCR.length) | 0];
+          else line += a;
+        }
+        out.push(line);
+      }
+      pre.textContent = out.join('\n');
+      p < 1.15 ? raf(frame) : (pre.textContent = to, done());
+    })(t0);
+  });
+}
+let bi = 0, bStart = performance.now();
+(function progress() {
+  const s = (performance.now() - bStart) / 1000, pct = Math.min(100, s / 248 * 100 * 18);
+  const r = $('pl').querySelector('.rail'); r.querySelector('i').style.width = pct + '%'; r.querySelector('b').style.left = pct + '%';
+  $('bPos').textContent = `0:${String(Math.floor(s * 2.2)).padStart(2, '0')}`;
+  raf(progress);
+})();
+(async function loopB() {
+  for (;;) {
+    await wait(2600);
+    const nx = TRACKS[(bi + 1) % TRACKS.length], cur = TRACKS[bi];
+    const meta = $('bMeta'); meta.classList.add('out');
+    decode($('bArt'), cur.art, nx.art);
+    await wait(160);
+    meta.innerHTML = `<div class="tt" style="margin:0">${nx.tt}</div><div class="ar">${nx.ar}</div><div class="al">${nx.al}</div>`;
+    meta.classList.remove('out'); meta.classList.add('pre'); meta.offsetHeight; meta.classList.remove('pre');
+    $('bLen').textContent = nx.len; bStart = performance.now(); bi = (bi + 1) % TRACKS.length;
+    await wait(900);
+  }
+})();
+
+/* C · workspaces ----------------------------------------------------- */
+const WT = ['~/Work/Yohaku — ./render.sh', 'Telegram — Анна Соколова', 'Spotify — Белый шум', 'Steam'];
+$('cL').innerHTML = `<span class="mark cjk">余</span><div class="ws" id="ws"><span class="occ">01</span><span class="on">02</span><span class="occ">03</span><span class="occ">04</span><span>05</span><i class="wsi" id="wsi"></i></div><span class="title" id="wt">${WT[0]}</span>`;
+let wi = 1;
+const placeWs = () => { [...$('ws').children].forEach((s, i) => s.tagName === 'SPAN' && s.classList.toggle('on', i === wi)); $('wsi').style.left = (wi * 32 + 7) + 'px'; };
+placeWs();
+(async function loopC() {
+  const seq = [2, 3, 1, 2, 1];
+  for (let k = 0; ; k++) {
+    await wait(1300);
+    wi = seq[k % seq.length]; placeWs();
+    $('wt').style.opacity = 0; await wait(140); $('wt').textContent = WT[wi - 1] || WT[0]; $('wt').style.opacity = 1;
+  }
+})();
+
+/* D · notification ----------------------------------------------------- */
+(async function loopD() {
+  for (;;) {
+    const n = $('nt'), t = $('ntT');
+    n.classList.remove('out'); t.style.transition = 'none'; t.style.transform = 'scaleX(1)';
+    await wait(500); n.classList.add('in');
+    await wait(450); t.style.transition = 'transform 2600ms linear'; t.style.transform = 'scaleX(0)';
+    await wait(2700); n.classList.remove('in'); n.classList.add('out');
+    await wait(600);
+  }
+})();
+
+/* E · lyrics ------------------------------------------------------------ */
+$('ly').innerHTML = LYRICS.map(([t, x]) => `<div class="ln"><span class="ts">${t}</span><span class="tx">${Array.isArray(x) ? x.join('') : x}</span></div>`).join('');
+const lines = [...$('ly').children];
+let li = 2, lStart = performance.now();
+function placeLy() {
+  lines.forEach((l, i) => { l.classList.toggle('past', i < li); l.classList.toggle('cur', i === li); });
+  raf(() => $('ly').style.transform = `translateY(${170 - lines[li].offsetTop}px)`);
+  lStart = performance.now();
+}
+placeLy();
+(function fill() {
+  const p = Math.min(100, (performance.now() - lStart) / 1500 * 100);
+  lines[li].querySelector('.tx').style.setProperty('--p', ease(p / 100) * 100 + '%');
+  raf(fill);
+})();
+(async function loopE() { for (;;) { await wait(1700); li = li + 1 >= lines.length - 1 ? 1 : li + 1; placeLy(); } })();
+
+/* F · spectrum ------------------------------------------------------------ */
+const W = 600, dot = 4, gap = 3, cols = Math.floor((W + gap) / (dot + gap)), rows = 22;
+let lvl = spectrum(cols), tgt = spectrum(cols, 21), peak = lvl.slice(), hold = lvl.map(() => 0);
+const mini = spectrum(40, 5).map(v => Math.min(1, v * 1.7)), edgeCols = Math.floor((W + 1) / 3);
+let edge = spectrum(edgeCols, 9);
+let seed = 33, last = 0;
+(function draw(now) {
+  if (now - last > 33) {          // ~30 fps, like cava's default framerate
+    last = now;
+    if (Math.random() < 0.35) tgt = spectrum(cols, seed++);
+    lvl = lvl.map((v, i) => tgt[i] > v ? v + (tgt[i] - v) * 0.6 : v - 0.035);          // attack fast, fall slow
+    peak = peak.map((p, i) => { if (lvl[i] >= p) { hold[i] = 12; return lvl[i]; } return hold[i]-- > 0 ? p : p - 0.02; });
+    const c = $('spc'), p = dot + gap; c.width = cols * p - gap; c.height = rows * p - gap;
+    const g = c.getContext('2d');
+    for (let i = 0; i < cols; i++) {
+      const lit = Math.max(1, Math.round(lvl[i] * rows)), pk = Math.min(rows - 1, Math.round(peak[i] * rows));
+      for (let j = 0; j < rows; j++) {
+        let a = 0.055; if (j < lit) a = 0.16 + 0.74 * ((j + 1) / lit) ** 2; if (j === pk && pk >= lit) a = 0.8;
+        g.fillStyle = `rgba(${INK},${a})`; g.fillRect(i * p, c.height - (j + 1) * p + gap, dot, dot);
+      }
+    }
+    const m = lvl.filter((_, i) => i % Math.floor(cols / 40) === 0).slice(0, 40).map(v => Math.min(1, v * 1.7));
+    matrix($('spm'), { cols: 40, rows: 6, dot: 2, gap: 1, values: m, peaks: false, off: 0.08 });
+    edge = edge.map((v, i) => Math.max(0.05, Math.min(1, v * 0.8 + lvl[Math.floor(i / edgeCols * cols)] * 0.35 + (Math.random() - 0.5) * 0.1)));
+    matrix($('spe'), { cols: edgeCols, rows: 3, dot: 2, gap: 1, values: edge, peaks: false, off: 0.10 });
+  }
+  raf(draw);
+})(0);
+</script>
+</body></html>

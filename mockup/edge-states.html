@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="shot" content="2560x1180"><title>Yohaku — edge states</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css">
+<link rel="stylesheet" href="control.css"><link rel="stylesheet" href="media.css">
+<script src="icons.js"></script><script src="art.js"></script><script src="scene.js"></script><script src="cc.js"></script><script src="media.js"></script>
+<style>
+  body { width: 2560px; height: 1180px; padding: 56px 64px; }
+  h1 { font: 300 44px/1 var(--f-display); margin: 0 0 10px; }
+  .lede { color: var(--ink-2); font-size: 14px; margin: 0 0 40px; max-width: 900px; line-height: 1.6; }
+  .grid { display: grid; grid-template-columns: repeat(4, 560px); gap: 48px 48px; align-items: start; }
+  .cell .cap { display: flex; gap: 12px; align-items: baseline; margin-bottom: 14px; }
+  .cell .cap .d { color: var(--ink-3); font-size: 12.5px; }
+  .p { width: 560px; }
+  .quiet { font: 300 italic 22px/1.3 var(--f-display); color: var(--ink-2); }
+  .hint { font: 12.5px/1.5 var(--f-ui); color: var(--ink-3); margin-top: 8px; }
+  .acts2 { display: flex; gap: 10px; margin-top: 18px; }
+  .btn2 { font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); color: var(--ink); border: 1px solid var(--ink-3); padding: 8px 11px; text-transform: uppercase; }
+  .btn2.ghost { border-color: var(--ink-4); color: var(--ink-2); }
+  .resume { display: grid; grid-template-columns: 40px 1fr auto; gap: 2px 14px; align-items: center; margin-top: 12px; }
+  .resume .ascii { width: 40px; height: 40px; grid-row: 1 / span 2; }
+  .resume .n { font: 13.5px/1.2 var(--f-ui); color: var(--ink-2); } .resume .s { font: 12px/1.2 var(--f-ui); color: var(--ink-3); }
+  .resume .pl2 { grid-row: 1 / span 2; grid-column: 3; color: var(--ink); }
+  .plain { padding: 28px 32px; }
+  .plain p { margin: 0 0 12px; font: 300 20px/1.45 var(--f-display); color: var(--ink-2); }
+  .plain p.near { color: var(--ink); }
+  .tile.sig .s { color: var(--signal); } .tile.sig .i:first-child { color: var(--signal); }
+  .frag { position: relative; height: 34px; } .frag .bar { position: absolute; left: 0; right: 0; display: flex; justify-content: flex-end; align-items: center; padding: 0 16px; }
+  .lq { padding: 26px 28px 22px; display: flex; align-items: baseline; gap: 18px; border-bottom: 1px solid var(--ink-4); }
+  .lq .in { font: 300 34px/1 var(--f-display); } .lq .qi { width: 20px; height: 20px; color: var(--ink-3); align-self: center; }
+  .noq { padding: 22px 28px 8px; }
+  .it2 { display: grid; grid-template-columns: 18px 1fr auto; gap: 14px; align-items: center; padding: 12px 28px; color: var(--ink-2); font: 14px/1 var(--f-ui); }
+  .it2.sel { background: var(--raised); color: var(--ink); box-shadow: inset 2px 0 0 var(--ink); }
+  .it2 .i { width: 16px; height: 16px; color: var(--ink-3); }
+</style></head>
+<body>
+<div class="eyebrow">YOHAKU · 余白 · EDGE STATES</div>
+<h1>When there is nothing, or something is wrong</h1>
+<p class="lede">Rule: an empty state is one quiet line, never a big illustration; an error says what happened and offers the one action that fixes it. Anything that has nothing to show steps out of the way (the section shrinks or the bar item disappears).</p>
+
+<div class="grid">
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">01</span><span class="label">Nothing playing</span><span class="d">bar item gone; centre offers the last track</span></div>
+    <div class="p panel grain ticks"><div class="sec"><span class="label">Last played</span>
+      <div class="resume"><div id="rs"></div><span class="n">Белый шум</span><span class="pl2" id="rsp"></span><span class="s">Полынь · Spotify · 2 h ago</span></div></div></div></div>
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">02</span><span class="label">Lyrics · unsynced</span><span class="d">plain text, scrolls with progress</span></div>
+    <div class="p panel grain ticks"><div class="plain">
+      <p>Мы оставили свет в коридоре</p><p>и забыли, кто первым ушёл.</p><p class="near">Между нами — белое поле,</p><p class="near">по которому каждый прошёл</p><p>ни следа, ни письма, ни ответа —</p>
+      <div class="label" style="margin-top:18px">Unsynced · LRCLIB</div></div></div></div>
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">03</span><span class="label">Lyrics · instrumental</span><span class="d">the room goes to the spectrum</span></div>
+    <div class="p panel grain ticks"><div class="sec" style="padding:32px 32px 26px">
+      <div class="quiet" style="font-size:34px; color:var(--ink)">Instrumental.</div>
+      <div class="hint">Ryuichi Sakamoto — Aqua has no words. The bar shows the title instead.</div></div>
+      <div id="sp3"></div></div></div>
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">04</span><span class="label">Lyrics · not found</span><span class="d">one line, two choices</span></div>
+    <div class="p panel grain ticks"><div class="sec" style="padding:32px">
+      <div class="quiet">No lyrics found for this track.</div>
+      <div class="hint">Searched LRCLIB by title, artist and length.</div>
+      <div class="acts2"><span class="btn2">Search by title only</span><span class="btn2 ghost">Paste lyrics</span></div></div></div></div>
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">05</span><span class="label">No notifications</span><span class="d">section shrinks to one line</span></div>
+    <div class="p panel grain ticks"><div class="sec"><div class="nh" style="margin:0"><span class="label">Notifications</span><span class="quiet" style="font-size:16px; color:var(--ink-3)">Nothing new.</span></div></div></div></div>
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">06</span><span class="label">Do not disturb</span><span class="d">bell crossed; what was held is counted</span></div>
+    <div class="frag" style="margin-bottom:12px"><div class="bar grain"><div class="sys"><span class="kb">ru</span><span id="dv"></span><span id="db" style="color:var(--ink)"></span></div></div></div>
+    <div class="p panel grain ticks"><div class="tiles" style="border-top:0" id="dt"></div>
+      <div class="sec"><div class="nh" style="margin:0"><span class="label">Notifications</span><span class="act">SHOW 3 HELD</span></div>
+        <div class="hint" style="margin-top:6px">They appear here when Do not disturb ends at 08:00.</div></div></div></div>
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">07</span><span class="label">Offline · Bluetooth off</span><span class="d">the one signal colour, only while true</span></div>
+    <div class="p panel grain ticks"><div class="tiles" style="border-top:0" id="ot"></div></div></div>
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">08</span><span class="label">Launcher · no results</span><span class="d">offer what the query could still mean</span></div>
+    <div class="p panel grain ticks">
+      <div class="lq"><span id="lqi"></span><span class="in">xyzq</span><span style="margin-left:auto;font:11px/1 var(--f-mono);color:var(--ink-3)">0 / 212</span></div>
+      <div class="noq"><div class="quiet" style="font-size:18px">Nothing called “xyzq”.</div></div>
+      <div class="it2 sel" id="l1"></div><div class="it2" id="l2"></div><div class="it2" id="l3" style="margin-bottom:10px"></div></div></div>
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">09</span><span class="label">Equalizer · Easy Effects off</span><span class="d">say why, offer the fix</span></div>
+    <div class="p panel grain ticks"><div class="sec" style="padding:32px">
+      <div class="quiet">Easy Effects isn’t running.</div>
+      <div class="hint">The equalizer and presets need it. Your presets are safe in ~/.local/share/easyeffects.</div>
+      <div class="acts2"><span class="btn2">Start Easy Effects</span><span class="btn2 ghost">Start with session</span></div></div></div></div>
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">10</span><span class="label">Player closed mid-song</span><span class="d">the panel says so and closes itself</span></div>
+    <div class="p panel grain ticks"><div class="sec" style="padding:28px 32px">
+      <div class="quiet">Spotify closed.</div><div class="hint">This panel closes in 3 s. Last position 1:42 is kept for Resume.</div>
+      <div class="rail" style="margin-top:18px"><i style="width:40%"></i></div></div></div></div>
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">11</span><span class="label">Notification · action failed</span><span class="d">errors stay until read; no timer</span></div>
+    <div class="p panel grain ticks" style="padding:18px 20px 0">
+      <div class="nh" style="margin:0"><span class="label" style="color:var(--signal)">Screenshot · failed</span><span class="label mono" style="letter-spacing:0">×</span></div>
+      <h4 style="margin:12px 0 6px;font:500 15px/1.3 var(--f-ui)">Couldn’t save the screenshot</h4>
+      <p style="margin:0 0 16px;font:13.5px/1.5 var(--f-ui);color:var(--ink-2)">~/Pictures/Screenshots is not writable.</p>
+      <div class="acts" style="display:flex;border-top:1px solid var(--ink-4);margin:0 -20px"><span style="flex:1;padding:12px 20px;font:500 var(--t-label)/1 var(--f-ui);letter-spacing:var(--track-label);color:var(--ink)">SAVE TO ~/TMP</span><span style="flex:1;padding:12px 20px;border-left:1px solid var(--ink-4);font:500 var(--t-label)/1 var(--f-ui);letter-spacing:var(--track-label);color:var(--ink-2)">COPY ONLY</span></div></div></div>
+
+  <div class="cell"><div class="cap"><span class="label mono" style="letter-spacing:0">12</span><span class="label">Loading</span><span class="d">no spinners: a hairline that runs, after 300 ms only</span></div>
+    <div class="p panel grain ticks"><div class="sec" style="padding:28px 32px">
+      <div class="quiet" style="color:var(--ink-3)">Looking for lyrics…</div>
+      <div style="position:relative;height:1px;background:var(--ink-4);margin-top:18px;overflow:hidden"><i style="position:absolute;left:30%;width:22%;top:0;height:1px;background:var(--ink)"></i></div></div></div></div>
+</div>
+
+<script>
+  $ = id => document.getElementById(id);
+  $('rs').outerHTML = ascii('sm', 40); $('rsp').innerHTML = ico('play');
+  $('sp3').innerHTML = spectrumBlock({ w: 512, rows: 10 });
+  $('dv').outerHTML = ico('volume-2'); $('db').innerHTML = ico('bell-off');
+  $('dt').innerHTML = tile({ icon: 'bell-off', name: 'Do not disturb', state: 'Until 08:00', on: true }) + tile({ icon: 'sunset', name: 'Night light', state: 'On' });
+  $('ot').innerHTML = tile({ icon: 'wifi-off', name: 'Network', state: 'Offline · no cable' }).replace('class="tile"', 'class="tile sig"')
+                    + tile({ icon: 'bluetooth', name: 'Bluetooth', state: 'Off' });
+  $('lqi').outerHTML = ico('search', 'qi');
+  $('l1').innerHTML = `${ico('search')}<span>Search the web for “xyzq”</span><span class="key">↵</span>`;
+  $('l2').innerHTML = `${ico('external-link')}<span>Run “xyzq” in a terminal</span><span class="key">⇧↵</span>`;
+  $('l3').innerHTML = `${ico('settings')}<span>Search settings</span><span class="key">⇥</span>`;
+</script>
+</body></html>

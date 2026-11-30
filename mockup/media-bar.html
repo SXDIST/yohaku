@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="shot" content="2560x1000"><title>Yohaku — music in the bar</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="control.css"><link rel="stylesheet" href="media.css">
+<style>
+  body { width: 2560px; height: 1000px; padding: 40px 0; }
+  .st { position: relative; height: 34px; margin: 16px 0 40px; }
+  .st .bar { position: absolute; }
+  .cap { padding: 0 16px; display: flex; gap: 16px; align-items: baseline; }
+  .cap .d { color: var(--ink-2); font-size: 13px; }
+  .menuwrap { position: absolute; left: 1010px; top: 664px; }
+</style>
+<script src="icons.js"></script><script src="scene.js"></script><script src="cc.js"></script><script src="media.js"></script></head>
+<body>
+<div class="cap"><span class="label mono" style="letter-spacing:0">01</span><span class="label">Default</span><span class="d">Small visualizer and the track.</span></div><div class="st" id="s1"></div>
+<div class="cap"><span class="label mono" style="letter-spacing:0">02</span><span class="label">Wide visualizer</span><span class="d">40 bands in the bar height.</span></div><div class="st" id="s2"></div>
+<div class="cap"><span class="label mono" style="letter-spacing:0">03</span><span class="label">Lyrics</span><span class="d">The current line replaces the title; italic display face marks it as the song. Fixed width, lines cross-fade.</span></div><div class="st" id="s3"></div>
+<div class="cap"><span class="label mono" style="letter-spacing:0">04</span><span class="label">Lyrics + wide</span><span class="d">Both together.</span></div><div class="st" id="s4"></div>
+<div class="cap"><span class="label mono" style="letter-spacing:0">05</span><span class="label">Edge</span><span class="d">The bar's bottom hairline becomes the spectrum, edge to edge. Works with any of the above, or alone.</span></div><div class="st" id="s5"></div>
+<div class="cap"><span class="label mono" style="letter-spacing:0">06</span><span class="label">Right-click the track</span><span class="d">Choose what the bar shows. The same switches live in Settings → Bar.</span></div><div class="st" id="s6"></div>
+<div class="menuwrap"><div class="menu panel grain ticks">
+  <div class="mh label">Show in bar</div>
+  <div class="mr"><span>Text</span><div class="seg"><span>Title</span><span class="on">Lyrics</span><span>None</span></div></div>
+  <div class="mr"><span>Visualizer</span><div class="seg"><span>Small</span><span class="on">Wide</span><span>Off</span></div></div>
+  <div class="mr"><span>Bar edge</span><span class="sw"></span></div>
+  <div class="sep"></div>
+  <div class="mi">${'{'}ico}</div>
+</div></div>
+<script>
+  const put = (id, m) => document.getElementById(id).innerHTML = bar({ media: m, urgent: false });
+  put('s1', {});
+  put('s2', { viz: 'wide' });
+  put('s3', { text: 'lyrics' });
+  put('s4', { text: 'lyrics', viz: 'wide' });
+  put('s5', { edge: true });
+  put('s6', { text: 'lyrics', viz: 'wide', open: true });
+  document.querySelector('.mi').outerHTML = `<div class="mi">${ico('pause')}Pause</div><div class="mi">${ico('skip-forward')}Next</div><div class="mi">${ico('external-link')}Open Spotify</div>`;
+  drawMinis();
+</script>
+</body></html>

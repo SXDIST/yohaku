@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Yohaku — launcher</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css">
+<style>
+  .launch { position: absolute; z-index: 40; left: 50%; top: 250px; transform: translateX(-50%); width: 780px; }
+  .lh { display: flex; justify-content: space-between; align-items: center; padding: 18px 28px; border-bottom: 1px solid var(--ink-4); }
+  .tabs { display: flex; gap: 26px; }
+  .tabs span { position: relative; font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-3); }
+  .tabs span.on { color: var(--ink); }
+  .tabs span.on::after { content: ""; position: absolute; left: 0; right: .22em; bottom: -19px; height: 1px; background: var(--ink); }
+  .q { padding: 30px 28px 26px; display: flex; align-items: baseline; gap: 18px; border-bottom: 1px solid var(--ink-4); }
+  .q .qi { width: 20px; height: 20px; color: var(--ink-3); align-self: center; }
+  .q .in { font: 300 40px/1 var(--f-display); color: var(--ink); letter-spacing: -.005em; }
+  .q .in i { font-style: italic; color: var(--ink-3); }
+  .q .caret { display: inline-block; width: 1px; height: 36px; background: var(--ink); transform: translateY(6px); margin-left: 3px; }
+  .q .cnt { margin-left: auto; font: 11px/1 var(--f-mono); color: var(--ink-3); }
+  .res { padding: 8px 0; }
+  .it { position: relative; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 0 14px; padding: 13px 28px; }
+  .it .ix { font: 11px/1 var(--f-mono); color: var(--ink-3); }
+  .it .nm { font: 15px/1.2 var(--f-ui); color: var(--ink); }
+  .it .nm em { font-style: normal; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--ink-3); }
+  .it .ds { grid-column: 2; font: 12.5px/1.3 var(--f-ui); color: var(--ink-3); margin-top: 4px; }
+  .it .cat { grid-row: 1 / span 2; grid-column: 3; font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); color: var(--ink-3); }
+  .it.sel { background: var(--raised); }
+  .it.sel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--ink); }
+  .it.sel .ix, .it.sel .cat { color: var(--ink-2); }
+  .lf { display: flex; gap: 22px; align-items: center; padding: 14px 28px; border-top: 1px solid var(--ink-4); }
+  .lf .h { display: flex; gap: 8px; align-items: center; font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); color: var(--ink-3); }
+  .lf .sp { margin-left: auto; }
+</style>
+<script src="icons.js"></script><script src="scene.js"></script></head>
+<body>
+<div class="scrim"></div>
+<div class="launch panel grain ticks">
+  <div class="lh">
+    <div class="tabs"><span class="on">Apps</span><span>Files</span><span>Clipboard</span><span>Windows</span><span>Calc</span></div>
+    <span class="mark cjk" style="font-size:15px; color:var(--ink-3)">開</span>
+  </div>
+  <div class="q"><span class="n" id="srch"></span><span class="in">tel<span class="caret"></span></span><span class="cnt">4 / 212</span></div>
+  <div class="res">
+    <div class="it sel"><span class="ix">01</span><span class="nm"><em>Tel</em>egram</span><span class="cat">CHAT</span><span class="ds">Messenger · open on 02</span></div>
+    <div class="it"><span class="ix">02</span><span class="nm"><em>Tel</em>eport</span><span class="cat">WINDOW</span><span class="ds">Jump to a window by name</span></div>
+    <div class="it"><span class="ix">03</span><span class="nm">Hotkeys · <em>tel</em>egram</span><span class="cat">ACTION</span><span class="ds">Super + T · open Telegram</span></div>
+    <div class="it"><span class="ix">04</span><span class="nm">Sys<em>tem</em> Monitor</span><span class="cat">SYSTEM</span><span class="ds">Processes, memory, disks</span></div>
+  </div>
+  <div class="lf">
+    <span class="h"><span class="key">↵</span>OPEN</span>
+    <span class="h"><span class="key">⇥</span>ACTIONS</span>
+    <span class="h"><span class="key">↑↓</span>MOVE</span>
+    <span class="h sp"><span class="key">ESC</span>CLOSE</span>
+  </div>
+</div>
+<script>scene({ title: 'Telegram — Анна Соколова' }); document.getElementById('srch').outerHTML = ico('search', 'qi');</script>
+</body></html>

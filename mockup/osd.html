@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="shot" content="1960x520"><title>Yohaku — OSDs</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="control.css"><link rel="stylesheet" href="media.css"><link rel="stylesheet" href="screens.css">
+<script src="icons.js"></script><script src="screens-icons.js"></script><script src="art.js"></script><script src="screens-art.js"></script><script src="scene.js"></script><script src="cc.js"></script><script src="media.js"></script><script src="screens.js"></script></head>
+<style>body { width: 1960px; height: 520px; }</style></head>
+<body>
+<div class="osdgrid" id="g"></div>
+<script>
+const cell = (n, name, d, inner) => `<div class="capbox"><div class="cap"><span class="label mono" style="letter-spacing:0">${n}</span><span class="label">${name}</span></div>
+  <div class="os panel grain ticks">${inner}</div><div class="d">${d}</div></div>`;
+document.getElementById('g').innerHTML = [
+  cell('01', 'Keyboard layout', 'Both layouts, the new one underlined. Its full name only here; the bar keeps the short code.',
+    `<div class="r">${ico('keyboard')}<div class="lay"><span>en</span><span class="on">ru</span></div><span class="end">Русская</span></div>`),
+  cell('02', 'Microphone muted', 'Muting is a choice, not an alarm: no signal colour. The bar keeps a dimmed mic while muted.',
+    `<div class="r">${ico('mic-off')}<div><div class="t">Microphone muted</div><div class="s">Blue Yeti</div></div></div>`),
+  cell('03', 'Caps Lock', 'Shown on press; while on, the layout code in the bar turns uppercase: RU.',
+    `<div class="r">${ico('arrow-big-up')}<div class="t">Caps Lock on</div></div>`),
+  cell('04', 'Output changed', 'Appears when the sink changes, with that device\'s own volume, so a loud jump is caught at once.',
+    `<div class="r">${ico('headphones')}<div style="flex:1"><div class="t">WH-1000XM5</div><div class="s">Bluetooth · now playing here</div></div></div>
+     <div class="r" style="margin-top:14px">${rail(40)}<span class="v">40</span></div>`),
+  cell('05', 'Do not disturb', 'Says when it ends and that nothing is lost: notifications wait in the control centre.',
+    `<div class="r">${ico('bell-off')}<div><div class="t">Do not disturb</div><div class="s">Until 09:00 · notifications wait in the centre</div></div></div>`),
+].join('');
+</script>
+</body></html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Yohaku — launcher with preview</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css">
+<style>
+  .launch { position: absolute; z-index: 40; left: 50%; top: 220px; transform: translateX(-50%); width: 1240px; }
+  .lh { display: flex; justify-content: space-between; align-items: center; padding: 18px 28px; border-bottom: 1px solid var(--ink-4); }
+  .tabs { display: flex; gap: 26px; }
+  .tabs span { position: relative; font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-3); }
+  .tabs span.on { color: var(--ink); }
+  .tabs span.on::after { content: ""; position: absolute; left: 0; right: .22em; bottom: -19px; height: 1px; background: var(--ink); }
+  .q { padding: 30px 28px 26px; display: flex; align-items: baseline; gap: 18px; border-bottom: 1px solid var(--ink-4); }
+  .q .qi { width: 20px; height: 20px; color: var(--ink-3); align-self: center; }
+  .q .in { font: 300 40px/1 var(--f-display); color: var(--ink); letter-spacing: -.005em; }
+  .q .caret { display: inline-block; width: 1px; height: 36px; background: var(--ink); transform: translateY(6px); margin-left: 3px; }
+  .q .cnt { margin-left: auto; font: 11px/1 var(--f-mono); color: var(--ink-3); }
+
+  .body { display: grid; grid-template-columns: 700px 1fr; }
+  .res { padding: 8px 0; border-right: 1px solid var(--ink-4); }
+  .it { position: relative; display: grid; grid-template-columns: 30px 32px 1fr auto; align-items: center; gap: 0 18px; padding: 12px 28px; }
+  .it .ix { font: 11px/1 var(--f-mono); color: var(--ink-3); }
+  .it img { width: 32px; height: 32px; opacity: .55; }
+  .it .tx { min-width: 0; }
+  .it .nm { font: 15px/1.2 var(--f-ui); color: var(--ink); }
+  .it .nm em { font-style: normal; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--ink-3); }
+  .it .ds { font: 12.5px/1.3 var(--f-ui); color: var(--ink-3); margin-top: 4px; }
+  .it .cat { font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); color: var(--ink-3); }
+  .it.sel { background: var(--raised); }
+  .it.sel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--ink); }
+  .it.sel img { opacity: 1; }
+  .it.sel .ix, .it.sel .cat { color: var(--ink-2); }
+
+  .pv { padding: 34px 40px 30px; display: flex; flex-direction: column; }
+  .field { position: relative; width: 300px; height: 300px; align-self: center; display: grid; place-items: center; margin-bottom: 30px;
+           background-image: radial-gradient(rgba(205,196,186,.07) .8px, transparent 1px); background-size: 6px 6px; background-position: 3px 3px; }
+  .field::before, .field::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(var(--ink-3),var(--ink-3)) top left/14px 1px no-repeat, linear-gradient(var(--ink-3),var(--ink-3)) top left/1px 14px no-repeat,
+      linear-gradient(var(--ink-3),var(--ink-3)) top right/14px 1px no-repeat, linear-gradient(var(--ink-3),var(--ink-3)) top right/1px 14px no-repeat; }
+  .field::after { transform: scaleY(-1); }
+  .field img { width: 240px; height: 240px; }
+  .pv .name { font: 300 38px/1 var(--f-display); color: var(--ink); letter-spacing: -.01em; }
+  .pv .desc { font: italic 300 17px/1.4 var(--f-display); color: var(--ink-2); margin-top: 10px; }
+  .meta { margin-top: 24px; display: grid; grid-template-columns: 110px 1fr; row-gap: 9px; font: 12px/1.2 var(--f-mono); }
+  .meta .k { color: var(--ink-3); } .meta .v { color: var(--ink-2); }
+  .acts { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--ink-4); display: flex; flex-direction: column; gap: 12px; }
+  .acts div { display: flex; align-items: center; gap: 12px; font: 13.5px/1 var(--f-ui); color: var(--ink-2); }
+  .acts div .key { margin-left: auto; }
+
+  .lf { display: flex; gap: 22px; align-items: center; padding: 14px 28px; border-top: 1px solid var(--ink-4); }
+  .lf .h { display: flex; gap: 8px; align-items: center; font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); color: var(--ink-3); }
+  .lf .sp { margin-left: auto; }
+
+  .note { position: absolute; z-index: 41; left: 70px; bottom: 60px; width: 520px; font: 13px/1.55 var(--f-ui); color: var(--ink-3); }
+  .note b { color: var(--ink-2); font-weight: 500; }
+</style>
+<script src="icons.js"></script><script src="scene.js"></script></head>
+<body>
+<div class="scrim"></div>
+<div class="launch panel grain ticks">
+  <div class="lh">
+    <div class="tabs"><span class="on">Apps</span><span>Windows</span></div>
+    <span class="mark cjk" style="font-size:15px; color:var(--ink-3)">開</span>
+  </div>
+  <div class="q"><span class="n" id="srch"></span><span class="in">te<span class="caret"></span></span><span class="cnt">6 / 212</span></div>
+  <div class="body">
+    <div class="res" id="res"></div>
+    <div class="pv">
+      <div class="field"><img src="assets/launcher/telegram-lg.png"></div>
+      <div class="name">Telegram</div>
+      <div class="desc">Messenger, fast and secure</div>
+      <div class="meta">
+        <span class="k">category</span><span class="v">CHAT</span>
+        <span class="k">open on</span><span class="v">02 · 3 windows</span>
+        <span class="k">launched</span><span class="v">41 times · last 2 h ago</span>
+        <span class="k">runs</span><span class="v">Telegram -- %u</span>
+      </div>
+      <div class="acts">
+        <div>Go to its window<span class="key">↵</span></div>
+        <div>New window<span class="key">⇧↵</span></div>
+        <div>Quit Telegram<span class="key">⇥</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="lf">
+    <span class="h"><span class="key">↵</span>OPEN</span>
+    <span class="h"><span class="key">⇥</span>ACTIONS</span>
+    <span class="h"><span class="key">↑↓</span>MOVE</span>
+    <span class="h sp"><span class="key">ESC</span>CLOSE</span>
+  </div>
+</div>
+<div class="note">
+  <b>Icons.</b> Rows: the app's icon in bone (32 px is too small for dots). Preview: the same icon as a halftone of
+  square dots, like the wallpaper, on the faint grid of the spectrum.<br><br>
+  <b>Motion.</b> On open the rows' icons fade in with the rows (24 ms apart). When the selection moves, the preview
+  icon re-dithers: dots switch on in Bayer order over 300 ms, the way covers decode in the player.
+</div>
+<script>
+const rows = [
+  ['telegram', '<em>Te</em>legram', 'Messenger · open on 02', 'CHAT', true],
+  ['kitty', 'kitty', '<em>Te</em>rminal emulator · open on 01', 'TERMINAL'],
+  ['steam', 'S<em>te</em>am', 'Games', 'GAME'],
+  ['code', 'Visual Studio Code', '<em>Te</em>xt editor', 'DEV'],
+  ['obs', 'OBS Studio', 'Live streaming and recording · <em>te</em>', 'VIDEO'],
+  ['org.kde.dolphin', 'Dolphin', 'File manager · <em>te</em>', 'FILES'],
+];
+document.getElementById('res').innerHTML = rows.map(([ic, nm, ds, cat, sel], i) => `
+  <div class="it${sel ? ' sel' : ''}"><span class="ix">0${i + 1}</span><img src="assets/launcher/${ic}-sm.png">
+    <div class="tx"><div class="nm">${nm}</div><div class="ds">${ds}</div></div><span class="cat">${cat}</span></div>`).join('');
+scene({ title: 'Telegram — Анна Соколова' }); document.getElementById('srch').outerHTML = ico('search', 'qi');
+</script>
+</body></html>

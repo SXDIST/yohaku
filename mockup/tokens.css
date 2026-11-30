@@ -1,0 +1,65 @@
+/* Yohaku design tokens.
+   Single source of the look. Later this becomes shell/Theme.qml one to one:
+   every colour, size and timing in the shell comes from here and nowhere else. */
+
+@font-face { font-family: "Literata";   src: url("fonts/Literata[opsz,wght].ttf"); font-style: normal; }
+@font-face { font-family: "Literata";   src: url("fonts/Literata-Italic[opsz,wght].ttf"); font-style: italic; }
+@font-face { font-family: "Piazzolla";  src: url("fonts/Piazzolla[opsz,wght].ttf"); font-style: normal; }
+@font-face { font-family: "Piazzolla";  src: url("fonts/Piazzolla-Italic[opsz,wght].ttf"); font-style: italic; }
+@font-face { font-family: "Brygada 1918"; src: url("fonts/Brygada1918[wght].ttf"); font-style: normal; }
+@font-face { font-family: "Brygada 1918"; src: url("fonts/Brygada1918-Italic[wght].ttf"); font-style: italic; }
+@font-face { font-family: "Spectral";   src: url("fonts/Spectral-Light.ttf"); font-weight: 300; }
+@font-face { font-family: "Spectral";   src: url("fonts/Spectral-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Spectral";   src: url("fonts/Spectral-LightItalic.ttf"); font-weight: 300; font-style: italic; }
+@font-face { font-family: "Geologica";  src: url("fonts/Geologica[CRSV,SHRP,slnt,wght].ttf"); }
+@font-face { font-family: "Onest";      src: url("fonts/Onest[wght].ttf"); }
+@font-face { font-family: "Golos Text"; src: url("fonts/GolosText[wght].ttf"); }
+@font-face { font-family: "Manrope";    src: url("fonts/Manrope[wght].ttf"); }
+@font-face { font-family: "Martian Mono"; src: url("fonts/MartianMono[wdth,wght].ttf"); }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono[wght].ttf"); }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-Light.ttf"); font-weight: 300; }
+@font-face { font-family: "Space Mono"; src: url("fonts/SpaceMono-Regular.ttf"); }
+
+:root {
+  /* colour: warm monochrome. One ink, used at fixed strengths. */
+  --void:        #000000;   /* wallpaper / deepest */
+  --base:        #0b0a09;   /* panel surface */
+  --raised:      #131211;   /* hover, selected row */
+  --ink:         #cdc4ba;   /* bone: primary text, active marks */
+  --ink-2:       rgba(205,196,186,.72);  /* secondary text      6.2:1 on base */
+  --ink-3:       rgba(205,196,186,.58);  /* labels, hints       4.4:1 on base (was .46 = 3.2:1, too faint) */
+  --ink-4:       rgba(205,196,186,.16);  /* hairlines only, never text (1.3:1) */
+  --ink-5:       rgba(205,196,186,.07);  /* faint fills */
+  --signal:      #c8553d;   /* the only colour: recording, critical, urgent. Rare. */
+
+  /* type */
+  --f-display: "Literata", serif;        /* big moments only: lock clock, launcher title */
+  --f-ui:      "Geologica", sans-serif;  /* everything else */
+  --f-mono:    "Geist Mono", monospace;  /* numbers, keys, indices */
+
+  --t-label:  11px;  /* uppercase, tracked */
+  --t-small:  12px;
+  --t-body:   13.5px;
+  --t-title:  15px;
+  --t-h2:     34px;
+  --t-h1:     64px;
+  --track-label: .22em;
+
+  /* space: 4px grid */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
+
+  /* scale: one knob for the whole UI (QML multiplies every size by it) */
+  --scale: 1;
+
+  /* shape */
+  --hair: 1px;
+  --radius: 0px;       /* strict: square corners everywhere */
+  --bar-h: 34px;
+  --tick: 9px;         /* corner bracket length */
+
+  /* motion (for the QML side) */
+  --m-fast: 140ms;  --m-base: 240ms;  --m-slow: 420ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-emph: cubic-bezier(.05, .7, .1, 1);
+}

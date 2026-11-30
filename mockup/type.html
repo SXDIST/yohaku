@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="shot" content="1600x2900"><title>Yohaku — type</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="base.css">
+<style>
+  body { width: 1600px; padding: 64px 80px 80px; background: var(--void); }
+  h1 { font: 300 56px/1 var(--f-display); margin: 0 0 8px; }
+  .lede { color: var(--ink-2); font: 14px/1.6 var(--f-ui); max-width: 760px; margin-bottom: 40px; }
+  section { margin-top: 48px; }
+  .row { display: grid; grid-template-columns: 220px 1fr; gap: 32px; padding: 22px 0; border-top: 1px solid var(--ink-4); align-items: baseline; }
+  .row .name { font: 500 var(--t-label)/1.4 var(--f-ui); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-3); }
+  .row .name b { display:block; color: var(--ink); font-weight: 500; margin-bottom: 4px; }
+  .disp1 { font-size: 52px; line-height: 1.08; font-weight: 300; }
+  .disp2 { font-size: 26px; font-style: italic; font-weight: 300; color: var(--ink-2); margin-top: 6px; }
+  .clock { font-size: 120px; font-weight: 200; line-height: 1; margin-top: 10px; letter-spacing: -.01em; }
+  .ui1 { font-size: var(--t-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-3); }
+  .ui2 { font-size: 15px; margin-top: 8px; }
+  .ui3 { font-size: 13.5px; color: var(--ink-2); margin-top: 4px; }
+  .mono1 { font-size: 13px; letter-spacing: .02em; }
+  .ref { opacity: .9 }
+  .verdict { font: var(--t-small)/1.5 var(--f-ui); color: var(--ink-3); margin-top: 8px; }
+  .pick { color: var(--ink); }
+  .pick::before { content: "◆ "; color: var(--ink); }
+</style></head>
+<body>
+<div class="eyebrow">YOHAKU · 余白 · TYPE STUDY</div>
+<h1>Шрифты с кириллицей</h1>
+<p class="lede">У шрифтов Ryoku (Fraunces, Space Grotesk, Space Mono) нет кириллицы: русский текст уходит в запасной шрифт, это видно в первой строке каждого блока. Ниже кандидаты, у которых кириллица есть.</p>
+
+<section>
+<div class="sec-title"><span>01</span> Заголовки · только для крупных мест</div>
+
+<div class="row ref"><div class="name"><b>Fraunces</b>Ryoku · нет кириллицы</div>
+<div style="font-family: Fraunces"><div class="disp1">Пустое место — тоже форма.<br>A desktop with room to breathe.</div><div class="disp2">воскресенье, двадцать девятое ноября</div><div class="clock">17:42</div></div></div>
+
+<div class="row"><div class="name"><b>Literata</b><span class="pick">выбран для макета</span><br>оптические размеры</div>
+<div style="font-family: Literata"><div class="disp1">Пустое место — тоже форма.<br>A desktop with room to breathe.</div><div class="disp2">воскресенье, двадцать девятое ноября</div><div class="clock">17:42</div></div></div>
+
+<div class="row"><div class="name"><b>Piazzolla</b>острее, плотнее</div>
+<div style="font-family: Piazzolla"><div class="disp1">Пустое место — тоже форма.<br>A desktop with room to breathe.</div><div class="disp2">воскресенье, двадцать девятое ноября</div><div class="clock">17:42</div></div></div>
+
+<div class="row"><div class="name"><b>Brygada 1918</b>классика</div>
+<div style="font-family: 'Brygada 1918'"><div class="disp1" style="font-weight:400">Пустое место — тоже форма.<br>A desktop with room to breathe.</div><div class="disp2" style="font-weight:400">воскресенье, двадцать девятое ноября</div><div class="clock" style="font-weight:400">17:42</div></div></div>
+
+<div class="row"><div class="name"><b>Spectral</b>тонкий, книжный</div>
+<div style="font-family: Spectral"><div class="disp1">Пустое место — тоже форма.<br>A desktop with room to breathe.</div><div class="disp2">воскресенье, двадцать девятое ноября</div><div class="clock" style="font-weight:300">17:42</div></div></div>
+</section>
+
+<section>
+<div class="sec-title"><span>02</span> Интерфейс · панель, меню, уведомления</div>
+<div class="row ref"><div class="name"><b>Space Grotesk</b>Ryoku · нет кириллицы</div>
+<div style="font-family: 'Space Grotesk'"><div class="ui1">Громкость · Сеть · Volume · Network</div><div class="ui2">Анна Соколова — Telegram</div><div class="ui3">Завтра в 10 у метро? Захвати, пожалуйста, зарядку.</div></div></div>
+<div class="row"><div class="name"><b>Geologica</b><span class="pick">выбран для макета</span><br>геометрия, характер</div>
+<div style="font-family: Geologica"><div class="ui1">Громкость · Сеть · Volume · Network</div><div class="ui2">Анна Соколова — Telegram</div><div class="ui3">Завтра в 10 у метро? Захвати, пожалуйста, зарядку.</div></div></div>
+<div class="row"><div class="name"><b>Onest</b>нейтральный</div>
+<div style="font-family: Onest"><div class="ui1">Громкость · Сеть · Volume · Network</div><div class="ui2">Анна Соколова — Telegram</div><div class="ui3">Завтра в 10 у метро? Захвати, пожалуйста, зарядку.</div></div></div>
+<div class="row"><div class="name"><b>Golos Text</b>сделан под кириллицу</div>
+<div style="font-family: 'Golos Text'"><div class="ui1">Громкость · Сеть · Volume · Network</div><div class="ui2">Анна Соколова — Telegram</div><div class="ui3">Завтра в 10 у метро? Захвати, пожалуйста, зарядку.</div></div></div>
+<div class="row"><div class="name"><b>Manrope</b>округлый</div>
+<div style="font-family: Manrope"><div class="ui1">Громкость · Сеть · Volume · Network</div><div class="ui2">Анна Соколова — Telegram</div><div class="ui3">Завтра в 10 у метро? Захвати, пожалуйста, зарядку.</div></div></div>
+</section>
+
+<section>
+<div class="sec-title"><span>03</span> Моноширинный · цифры, клавиши, номера</div>
+<div class="row ref"><div class="name"><b>Space Mono</b>Ryoku · нет кириллицы</div>
+<div class="mono1" style="font-family: 'Space Mono'">01 02 03 04 · 17:42 · 29.11 · ГРОМК 64% · ↵ ОТКРЫТЬ · ESC</div></div>
+<div class="row"><div class="name"><b>Martian Mono</b>широкий, технический</div>
+<div class="mono1" style="font-family: 'Martian Mono'">01 02 03 04 · 17:42 · 29.11 · ГРОМК 64% · ↵ ОТКРЫТЬ · ESC</div></div>
+<div class="row"><div class="name"><b>Geist Mono</b><span class="pick">выбран для макета</span><br>спокойный</div>
+<div class="mono1" style="font-family: 'Geist Mono'">01 02 03 04 · 17:42 · 29.11 · ГРОМК 64% · ↵ ОТКРЫТЬ · ESC</div></div>
+<div class="row"><div class="name"><b>IBM Plex Mono</b>с характером</div>
+<div class="mono1" style="font-family: 'IBM Plex Mono'">01 02 03 04 · 17:42 · 29.11 · ГРОМК 64% · ↵ ОТКРЫТЬ · ESC</div></div>
+</section>
+</body></html>

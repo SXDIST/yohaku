@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Yohaku — capture</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="control.css"><link rel="stylesheet" href="media.css"><link rel="stylesheet" href="screens.css">
+<script src="icons.js"></script><script src="screens-icons.js"></script><script src="art.js"></script><script src="screens-art.js"></script><script src="scene.js"></script><script src="cc.js"></script><script src="media.js"></script><script src="screens.js"></script></head></head>
+<body>
+<!-- Region 980×540 at (880, 64). Guides run from the edges while dragging; corner handles resize. -->
+<div class="region" style="left:880px;top:64px;width:980px;height:540px">
+  <span class="h" style="left:-5px;top:-5px"></span><span class="h" style="right:-5px;top:-5px"></span>
+  <span class="h" style="left:-5px;bottom:-5px"></span><span class="h" style="right:-5px;bottom:-5px"></span>
+</div>
+<div class="guide" style="left:0;width:880px;top:64px"></div><div class="guide" style="left:1860px;right:0;top:604px"></div>
+<div class="guide v" style="left:880px;top:604px;bottom:0"></div><div class="guide v" style="left:1860px;top:34px;height:30px"></div>
+<div class="dim-l" style="left:1868px;top:612px">980 × 540</div>
+<div class="captb panel grain ticks"><div class="modes" id="tb"></div><div class="hints capth" id="hn"></div></div>
+<script>
+scene({ title: 'Telegram — Анна Соколова', media: {} });
+document.getElementById('tb').innerHTML = `
+  <span class="m on">${ico('square-dashed')}Region</span>
+  <span class="m">${ico('app-window')}Window</span>
+  <span class="m">${ico('monitor')}Screen</span>
+  <span class="div"></span>
+  <span class="m"><span class="rec"></span>Record</span>
+  <span class="div"></span>
+  <span class="m">${ico('timer')}<span class="val">off</span></span>
+  <span class="m">${ico('mouse-pointer-2')}<span class="val">hidden</span></span>`;
+document.getElementById('hn').innerHTML = hint('↵', 'Copy') + hint('Ctrl S', 'Save') + hint('Space', 'Move') + hint('Esc', 'Cancel');
+drawMinis();
+</script>
+</body></html>

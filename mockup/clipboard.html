@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Yohaku — clipboard</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="control.css"><link rel="stylesheet" href="media.css"><link rel="stylesheet" href="screens.css">
+<script src="icons.js"></script><script src="screens-icons.js"></script><script src="art.js"></script><script src="screens-art.js"></script><script src="scene.js"></script><script src="cc.js"></script><script src="media.js"></script><script src="screens.js"></script></head></head>
+<body>
+<div class="scrim"></div>
+<div class="clip panel grain ticks" id="clip"></div>
+<script>
+scene({ title: 'Telegram — Анна Соколова', media: {} });
+const th = (i) => `<span class="th">${ico(i)}</span>`;
+const item = ({ thumb, c, m, t, mono, sel, pin }) => `
+  <div class="ci${sel ? ' sel' : ''}">${thumb}<span class="c${mono ? ' mono' : ''}">${c}</span>
+    <span class="t">${pin ? ico('pin') : ''}${t}</span><span class="m">${m}</span></div>`;
+document.getElementById('clip').innerHTML = `
+  <div class="lh">
+    <div class="tabs"><span>Apps</span><span>Files</span><span class="on">Clipboard</span><span>Windows</span><span>Calc</span></div>
+    <span class="mark cjk" style="font-size:15px;color:var(--ink-3)">写</span>
+  </div>
+  <div class="q">${ico('search')}<span class="caret"></span><span class="qph">Search clipboard</span><span class="cnt">24 items · kept 7 days</span></div>
+  <div class="body">
+    <div class="list">
+      <span class="label">Pinned</span>
+      ${item({ thumb: th('file-text'), c: 'ssh me@nas.local -p 2222', m: 'Command', t: '', mono: true, pin: true })}
+      ${item({ thumb: th('file-text'), c: 'Москва, ул. Лесная, 7, кв. 12', m: 'Address · 1 line', t: '', pin: true })}
+      <span class="label">Today</span>
+      ${item({ thumb: th('link'), c: 'github.com/YaLTeR/niri/wiki/Configuration:-Layer-Rules', m: 'Link · from Firefox', t: '2m' })}
+      ${item({ thumb: abox(SART['shot-16x5'], 64, 40, 'lit'), c: 'Screenshot', m: 'Image · 900 × 520', t: '5m', sel: true })}
+      ${item({ thumb: th('file-text'), c: 'Завтра в 10 у метро? Захвати, пожалуйста, зарядку.', m: 'Text · from Telegram', t: '12m' })}
+      ${item({ thumb: '<span class="th"><span class="swatch"></span></span>', c: '#cdc4ba', m: 'Colour', t: '1h', mono: true })}
+    </div>
+    <div class="pv">
+      ${abox(SART['shot-104x30'], 556, 318, 'lit')}
+      <div class="pt">Screenshot · copied from Capture</div>
+      <div class="pm">PNG · 900 × 520 · 148 KB<br>~/Pictures/Screenshots/2026-11-29_17-37.png</div>
+    </div>
+  </div>
+  <div class="ft hints">${hint('↵', 'Paste')}${hint('⇧ ↵', 'Paste as file')}${hint('P', 'Pin')}${hint('Del', 'Forget')}<span class="push">${hint('Esc', 'Close')}</span></div>`;
+drawMinis();
+</script>
+</body></html>

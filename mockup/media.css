@@ -1,0 +1,102 @@
+/* Player. Drops from the bar's now-playing indicator, centred under the bar.
+   One frequency axis is shared by the spectrum and the equalizer, so the EQ curve sits on the music itself. */
+.player { position: absolute; z-index: 40; top: calc(var(--bar-h) + 8px); left: 50%; transform: translateX(-50%); width: 1240px; }
+
+.player .ph { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 24px; height: 52px; border-bottom: 1px solid var(--ink-4); }
+.player .ph .src { display: flex; gap: 10px; align-items: baseline; }
+.player .ph .tabs { display: flex; gap: 30px; height: 100%; }
+.player .ph .tabs span { position: relative; display: flex; align-items: center; font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-3); }
+.player .ph .tabs span.on { color: var(--ink); }
+.player .ph .tabs span.on::after { content: ""; position: absolute; left: 0; right: .22em; bottom: -1px; height: 1px; background: var(--ink); }
+.player .ph .chain { justify-self: end; display: flex; align-items: center; gap: 10px; font: 12px/1 var(--f-ui); color: var(--ink-3); }
+.player .ph .chain .i { width: 12px; height: 12px; }
+.player .ph .chain b { font-weight: 400; color: var(--ink-2); }
+
+.pb { display: grid; grid-template-columns: 400px 1fr; }
+.pb.tall { min-height: 470px; }
+/* EQ mode: the cover steps back (animated 336 → 120), the graph takes the room */
+.pl.compact { display: grid; grid-template-columns: 120px 1fr; gap: 0 20px; align-content: start; }
+.pl.compact img { width: 120px; height: 120px; }
+.pl.compact .tt { font-size: 26px; margin-top: 4px; }
+.pl.compact .prog, .pl.compact .ctl { grid-column: 1 / span 2; }
+.pl { padding: 28px 32px 26px; border-right: 1px solid var(--ink-4); }
+.pl img { width: 336px; height: 336px; display: block; image-rendering: pixelated; outline: 1px solid var(--ink-4); }
+.pl .tt { font: 300 34px/1.1 var(--f-display); color: var(--ink); margin-top: 24px; }
+.pl .ar { font: 15px/1.3 var(--f-ui); color: var(--ink-2); margin-top: 6px; }
+.pl .al { font: 12.5px/1.3 var(--f-ui); color: var(--ink-3); margin-top: 3px; }
+.pl .prog { display: flex; align-items: center; gap: 12px; margin-top: 22px; font: 11.5px/1 var(--f-mono); color: var(--ink-3); }
+.pl .prog .rail { flex: 1; }
+.pl .ctl { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; color: var(--ink-2); }
+.pl .ctl .i { width: 18px; height: 18px; }
+.pl .ctl .dim { color: var(--ink-3); }
+.pl .ctl .pp { display: grid; place-items: center; width: 48px; height: 40px; border: 1px solid var(--ink-3); color: var(--ink); }
+
+/* lyrics: time-synced, current line set in the display face, the rest falls away */
+.ly { position: relative; padding: 44px 56px 30px; overflow: hidden; }
+.lyw { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 30%, #000 72%, transparent 100%); }
+.ln { display: grid; grid-template-columns: 52px 1fr; align-items: baseline; margin: 0 0 18px; }
+.ln .ts { font: 11px/1 var(--f-mono); color: var(--ink-4); }
+.ln .tx { font: 300 24px/1.3 var(--f-display); color: var(--ink-3); }
+.ln.past .tx { color: var(--ink-4); }
+.ln.cur { margin: 30px 0 34px; }
+.ln.cur .ts { color: var(--ink-2); }
+.ln.cur .tx { font-size: 40px; color: var(--ink); }
+.ln.cur .tx .done { color: var(--ink); } .ln.cur .tx .todo { color: var(--ink-2); }
+.lyfoot { position: absolute; right: 24px; bottom: 18px; display: flex; gap: 14px; }
+
+/* spectrum: dot matrix, log frequency, same axis as the EQ */
+.sp { position: relative; padding: 22px 24px 14px; border-top: 1px solid var(--ink-4); }
+.sp canvas { display: block; }
+.sp .eqsvg { position: absolute; left: 24px; top: 22px; overflow: visible; }
+.axis { position: relative; height: 14px; margin-top: 10px; }
+.axis span { position: absolute; transform: translateX(-50%); font: 10.5px/1 var(--f-mono); color: var(--ink-3); }
+.axis span.on { color: var(--ink); }
+
+/* equalizer side */
+.eq { padding: 28px 40px 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; align-content: start; }
+.eq .col > .label { display: block; margin-bottom: 14px; }
+.chips { display: flex; flex-direction: column; }
+.chip { display: grid; grid-template-columns: 14px 1fr auto; gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--ink-5); font: 13.5px/1 var(--f-ui); color: var(--ink-2); }
+.chip:first-child { border-top: 0; }
+.chip .m { font: 11px/1 var(--f-mono); color: var(--ink-3); }
+.chip.on { color: var(--ink); }
+.chip .act { font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: var(--track-label); color: var(--ink); border: 1px solid var(--ink-3); padding: 6px 9px; }
+.fx { display: grid; grid-template-columns: 1fr auto; gap: 3px 16px; align-items: center; padding: 11px 0; border-top: 1px solid var(--ink-5); }
+.fx:first-of-type { border-top: 0; }
+.fx .n { font: 13.5px/1.2 var(--f-ui); color: var(--ink); }
+.fx .s { font: 12px/1.2 var(--f-ui); color: var(--ink-3); }
+.fx .sw { grid-row: 1 / span 2; grid-column: 2; }
+.gainrow { display: grid; grid-template-columns: 70px 1fr 56px; align-items: center; gap: 14px; margin-top: 22px; }
+.gainrow .k { font: 13px/1 var(--f-ui); color: var(--ink-2); }
+.gainrow .v { font: 12px/1 var(--f-mono); color: var(--ink); text-align: right; }
+
+/* bar: now playing, shown only while something plays */
+.np-bar { display: flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 12.5px; white-space: nowrap; }
+.np-bar .by { color: var(--ink-3); }
+.np-bar.open { color: var(--ink); position: relative; }
+.np-bar.open::after { content: ""; position: absolute; left: -10px; right: -10px; bottom: -10px; height: 1px; background: var(--ink); }
+.np-bar canvas { display: block; }
+
+/* lyrics line in the bar: display italic marks it as the song, not UI; fixed width, fades at the end */
+.np-bar .lyr { display: inline-block; max-width: 520px; overflow: hidden; white-space: nowrap; font: 300 italic 15px/1 var(--f-display);
+  -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.np-bar .lyr .done { color: var(--ink); } .np-bar .lyr .todo { color: var(--ink-3); }
+/* edge: replaces the bar's bottom hairline while music plays */
+.bar.edged { border-bottom-color: transparent; }
+.bar canvas.edge { position: absolute; left: 0; bottom: -5px; display: block; }
+
+/* "Show in bar" menu */
+.menu { width: 360px; padding: 6px 0; }
+.menu .mh { padding: 12px 18px 10px; }
+.menu .mr { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 10px 18px; font: 13px/1 var(--f-ui); color: var(--ink-2); }
+.menu .sep { height: 1px; background: var(--ink-4); margin: 6px 0; }
+.seg { display: flex; border: 1px solid var(--ink-4); }
+.seg span { padding: 6px 10px; font: 500 var(--t-label)/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.seg span + span { border-left: 1px solid var(--ink-4); }
+.seg span.on { background: var(--ink); color: var(--void); }
+.menu .mi { display: flex; align-items: center; gap: 12px; padding: 10px 18px; font: 13px/1 var(--f-ui); color: var(--ink-2); }
+.menu .mi .i { width: 15px; height: 15px; color: var(--ink-3); }
+
+/* ASCII cover */
+.ascii { position: relative; overflow: hidden; background: var(--base); outline: 1px solid var(--ink-4); flex: none; }
+.ascii pre { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; font: 400 10px/1.0 var(--f-mono); color: var(--ink); white-space: pre; }

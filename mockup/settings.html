@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Yohaku — settings</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="control.css"><link rel="stylesheet" href="media.css"><link rel="stylesheet" href="screens.css">
+<script src="icons.js"></script><script src="screens-icons.js"></script><script src="art.js"></script><script src="screens-art.js"></script><script src="scene.js"></script><script src="cc.js"></script><script src="media.js"></script><script src="screens.js"></script></head>
+<body>
+<div class="setwin panel grain" id="win"></div>
+<script>
+scene({ title: 'Settings — Bar', media: {} });
+const navs = [
+  ['System', [['palette','Appearance'],['panel-top','Bar',1],['image','Wallpaper'],['bell','Notifications']]],
+  ['Devices', [['volume-2','Sound'],['ethernet-port','Network'],['bluetooth','Bluetooth'],['monitor','Displays'],['keyboard','Keyboard']]],
+  ['Session', [['power','Power'],['info','About']]],
+];
+document.getElementById('win').innerHTML = `
+  <div class="side">
+    <div class="top"><span class="label">Settings</span><span class="mark cjk" style="font-size:15px;color:var(--ink-3)">余</span></div>
+    <div class="search">${ico('search')}<span>Search settings</span>${key('/')}</div>
+    ${navs.map(([g, items]) => `<div class="grp"><span class="label">${g}</span>${items.map(([i, n, on]) => `<div class="nav${on ? ' on' : ''}">${ico(i)}${n}</div>`).join('')}</div>`).join('')}
+    <div class="ver">yohaku 0.1 · niri 26.04</div>
+  </div>
+  <div class="page">
+    <h1>Bar</h1>
+    <div class="sub">What the bar shows, and when. Quiet by default: things appear only while they matter.</div>
+    <div class="prev" id="prev"></div>
+    <div class="prevcap"><span class="label">Preview · live</span><span class="label">Changes apply instantly · Ctrl Z to undo</span></div>
+    <div class="cols2">
+      <div>
+        <div class="group"><div class="sec-title"><span>01</span> Layout</div>
+          ${srow('Position', '', seg(['Top','Bottom'], 'Top'))}
+          ${srow('Height', '', seg(['Compact','Default','Roomy'], 'Default'))}
+          ${srow('Window title', 'Title of the focused window, after the workspaces', sw(true))}
+          ${srow('Workspaces', 'Empty workspaces fade; urgent ones turn the signal colour', seg(['Numbers','Dots'], 'Numbers'))}
+        </div>
+        <div class="group"><div class="sec-title"><span>02</span> Music</div>
+          ${srow('Text', 'Lyrics fall back to the title when a track has none', seg(['Title','Lyrics','None'], 'Title'))}
+          ${srow('Visualizer', '', seg(['Small','Wide','Off'], 'Small'))}
+          ${srow('Bar edge', 'The bottom hairline becomes the spectrum', sw(false))}
+          ${srow('Shown only while something plays. Right-click the track in the bar for the same switches.', '', '', 'note')}
+        </div>
+      </div>
+      <div>
+        <div class="group"><div class="sec-title"><span>03</span> When it matters</div>
+          ${srow('Network lost', 'Appears offline, in the signal colour', sw(true))}
+          ${srow('Recording', 'Screen or microphone capture, with elapsed time', sw(true))}
+          ${srow('Microphone in use', 'Which app is listening', sw(true))}
+          ${srow('Low disk space', 'Under 10% free on any mounted disk', sw(true))}
+          ${srow('Updates', 'pacman and Flatpak, once a day', sw(false))}
+          ${srow('Battery', 'No battery on this machine', sw(false), 'off')}
+        </div>
+        <div class="group"><div class="sec-title"><span>04</span> Always</div>
+          ${srow('Tray', 'Icons are drawn in one ink', sw(true))}
+          ${srow('Keyboard layout', '', seg(['Always','If several','Never'], 'If several'))}
+          ${srow('Volume', '', sw(true))}
+        </div>
+      </div>
+    </div>
+    <div class="fade"></div><div class="scroll"></div>
+  </div>`;
+document.getElementById('prev').innerHTML = bar({ media: {}, urgent: true, title: 'Settings — Bar' });
+drawMinis();
+</script>
+</body></html>

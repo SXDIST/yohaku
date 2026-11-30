@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="shot" content="2560x2780"><title>Yohaku — logo concepts</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css">
+<script src="logo/ff.js"></script>
+<style>
+  body { width: 2560px; padding: 72px 96px; background: #000; }
+  h1 { font: 300 italic 44px/1 var(--f-display); color: var(--ink); margin: 0 0 10px; }
+  .sub { color: var(--ink-2); font-size: 15px; margin-bottom: 56px; max-width: 1100px; line-height: 1.5; }
+  .row { display: grid; grid-template-columns: 300px 300px 260px 1fr; gap: 0 56px; align-items: start;
+         padding: 40px 0; border-top: 1px solid var(--ink-4); }
+  .cap .n { font: 12px/1 var(--f-mono); color: var(--ink-3); }
+  .cap .t { font: 300 30px/1.15 var(--f-display); color: var(--ink); margin: 14px 0 12px; }
+  .cap .d { font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+  .mark { width: 300px; height: 300px; background: var(--base); outline: 1px solid var(--ink-4); display: grid; place-items: center; }
+  .mark img { width: 300px; height: 300px; image-rendering: pixelated; display: block; }
+  .sizes { display: grid; grid-template-columns: auto auto; gap: 18px 22px; align-items: end; justify-content: start; }
+  .sz { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .sz .lbl { font: 11px/1 var(--f-mono); color: var(--ink-3); }
+  .tile { background: var(--base); outline: 1px solid var(--ink-4); display: grid; place-items: center; }
+  .tile.inv { background: var(--ink); }
+  .bar { width: 260px; height: 34px; background: var(--base); outline: 1px solid var(--ink-4); display: flex; align-items: center; gap: 14px; padding: 0 12px; }
+  .bar .ws { font: 11px/1 var(--f-mono); color: var(--ink-3); }
+  .term { background: #0b0a09; outline: 1px solid var(--ink-4); padding: 18px 20px 20px; position: relative; }
+  .term .tb { position: absolute; top: 0; left: 0; right: 0; height: 26px; border-bottom: 1px solid var(--ink-5); display: flex; align-items: center; padding: 0 12px; font: 11px/1 var(--f-mono); color: var(--ink-3); }
+  .term .br { display: inline-block; width: 1ch; height: 1.2em; vertical-align: top; }
+  .term pre { margin: 26px 0 0; font: 400 15px/1.2 "Geist Mono", var(--f-mono); color: var(--ink); white-space: pre; }
+  .cjk { font-family: "Noto Serif CJK JP"; }
+</style></head>
+<body>
+<h1>Yohaku · logo</h1>
+<div class="sub">余白 is the empty part of a picture that is left on purpose. Five ways to draw that. Each one has a mark,
+small sizes (the bar’s 17 px, a 32 px icon), and the real fastfetch output. In the terminal everything is
+drawn in dots: fine square dots (braille, which kitty draws itself as an even grid, 2×4 per character) like the
+wallpaper, or large round dots like the spectrum.</div>
+<div id="rows"></div>
+<script>
+const INK = '#cdc4ba', DIM = 'rgba(205,196,186,.72)', SIG = '#c8553d', BASE = '#0b0a09';
+const ticks = (s, len, c = DIM, w = 1.5, m = 0) => {
+  const a = m, b = s - m, L = len;
+  return `<path d="M${a},${a + L}V${a}H${a + L} M${b - L},${a}H${b}V${a + L} M${b},${b - L}V${b}H${b - L} M${a + L},${b}H${a}V${b - L}" fill="none" stroke="${c}" stroke-width="${w}" stroke-dasharray="${w} ${w * 2}"/>`;
+};
+const seal = (x, y, w, h, fs) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${SIG}"/>
+  <text x="${x + w / 2}" y="${y + h * 0.52}" class="cjk" font-size="${fs}" font-weight="700" fill="${BASE}" text-anchor="middle" dominant-baseline="central">余</text>`;
+
+const FONT = { Y: ['#...#','#...#','.#.#.','..#..','..#..','..#..','..#..'], O: ['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+  H: ['#...#','#...#','#...#','#####','#...#','#...#','#...#'], A: ['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
+  K: ['#...#','#..#.','#.#..','##...','#.#..','#..#.','#...#'], U: ['#...#','#...#','#...#','#...#','#...#','#...#','.###.'] };
+function dotword(word, p, r, off = 0.12) {
+  let s = '', w = 0;
+  [...word].forEach((ch, i) => {
+    FONT[ch].forEach((row, y) => [...row].forEach((c, x) => {
+      const cx = (i * 6 + x) * p + p / 2, cy = y * p + p / 2;
+      const a = c === '#' ? 0.45 + 0.55 * (1 - y / 6) : off;   // lit dots brightest at the top, like the spectrum
+      s += `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" fill="${INK}" fill-opacity="${a}"/>`;
+    }));
+    w = (i * 6 + 5) * p;
+  });
+  return { svg: s, w, h: 7 * p };
+}
+
+const marks = {
+  '1-field': (s, small) => small && s < 60
+    ? `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">${seal(s * 0.08, s * 0.12, s * 0.84, s * 0.76, s * 0.62)}</svg>`
+    : `<svg width="${s}" height="${s}" viewBox="0 0 300 300">${ticks(300, 26, DIM, 2, 40)}${seal(180, 162, 54, 60, 40)}</svg>`,
+  '2-seal': (s) => `<svg width="${s}" height="${s}" viewBox="0 0 300 300">${s >= 40 ? ticks(300, 26, DIM, 2, 40) : ''}
+      <text x="${s >= 40 ? 112 : 150}" y="${s >= 40 ? 120 : 160}" class="cjk" font-size="${s >= 40 ? 76 : 230}" font-weight="${s >= 40 ? 300 : 500}" fill="${INK}" text-anchor="middle" dominant-baseline="central">余</text></svg>`,
+  '3-enso': (s) => `<img src="logo/enso.png" style="width:${s}px;height:${s}px;image-rendering:${s >= 100 ? 'pixelated' : 'auto'}">`,
+  '4-yo': (s) => `<img src="logo/yo-dots.png" style="width:${s}px;height:${s}px;image-rendering:${s >= 100 ? 'pixelated' : 'auto'}">`,
+  '5-dots': (s) => {
+    if (s < 100) { const d = dotword('Y', s / 8, s / 8 * 0.36, 0.1); return `<svg width="${s}" height="${s}" viewBox="${-(s - d.w) / 2} ${-(s - d.h) / 2} ${s} ${s}">${d.svg}</svg>`; }
+    const d = dotword('YOHAKU', 7, 2.4); return `<svg width="${s}" height="${s}" viewBox="${-(300 - d.w) / 2} ${-(300 - d.h) / 2} 300 300">${d.svg}</svg>`;
+  },
+};
+const rows = [
+  ['1-field', 'Поле с печатью', 'In a painting the empty field is the 余白, and the artist’s red seal sits in it. The four corner ticks are the panel’s own, around nothing. In the terminal the ticks are dotted hairlines and 余 is knocked out of a block of red dots. Small sizes keep only the seal, the shell’s one colour.'],
+  ['2-seal', '余 в поле', 'The bar already starts with 余. Here it sits small in a wide margin, the same corner ticks around it. Quiet and typographic. In the terminal both are fine dots. Small sizes drop the frame and keep the character.'],
+  ['3-enso', 'Энсо', 'A brush circle left open at the upper right: the gap is the margin. Drawn in the dot halftone of the wallpaper and the spectrum. In the terminal it is the same halftone in fine dots.'],
+  ['4-yo', '余 растром', 'The character as a halftone of square dots, the way the moon wallpaper is made, the same in the terminal. Most graphic of the five, strongest on its own; the most “poster”.'],
+  ['5-dots', 'Точечная надпись', 'The name in the spectrum’s dot matrix: lit dots brightest at the top, unlit dots kept faint, like the player’s grid. In the terminal it is the large dots ● ·. Reads as a word, not a symbol; Y alone for small sizes.'],
+];
+document.getElementById('rows').innerHTML = rows.map(([k, t, d], i) => `
+  <div class="row">
+    <div class="cap"><div class="n">0${i + 1}</div><div class="t">${t}</div><div class="d">${d}</div></div>
+    <div class="mark">${marks[k](300)}</div>
+    <div class="sizes">
+      <div class="sz"><div class="tile" style="width:64px;height:64px">${marks[k](48, true)}</div><span class="lbl">48</span></div>
+      <div class="sz"><div class="tile" style="width:64px;height:64px">${marks[k](32, true)}</div><span class="lbl">32</span></div>
+      <div class="sz" style="grid-column: span 2"><div class="bar">${marks[k](17, true)}<span class="ws">01</span><span class="ws">02</span><span class="ws" style="color:var(--ink)">03</span></div><span class="lbl">bar · 17</span></div>
+    </div>
+    <div class="term"><div class="tb">kitty · fastfetch</div><pre>${FF[k]}</pre></div>
+  </div>`).join('');
+</script>
+</body></html>
