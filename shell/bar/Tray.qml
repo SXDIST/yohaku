@@ -10,7 +10,7 @@ import qs.services
 // not per frame; nothing here animates.
 Row {
     id: root
-    property var barWindow
+    signal menuFor(var handle, real rightX)     // right-click: a menu to show (Bar.qml holds TrayMenu)
     readonly property bool any: rep.count > 0
     spacing: Theme.px(16)
 
@@ -53,11 +53,8 @@ Row {
                     const m = item.modelData;
                     if (ev.button === Qt.MiddleButton) m.secondaryActivate();
                     else if (ev.button === Qt.RightButton || m.onlyMenu) {
-                        if (m.hasMenu) {
-                            // under the icon, or over it when the bar is at the bottom (the menu flips itself)
-                            const p = item.mapToItem(null, 0, Theme.barBottom ? 0 : item.height);
-                            m.display(root.barWindow, p.x, Theme.barBottom ? p.y - Theme.px(10) : p.y + Theme.px(10));
-                        }
+                        // the shell draws the menu (TrayMenu), right edge under the icon's
+                        if (m.hasMenu) root.menuFor(m.menu, item.mapToItem(null, item.width, 0).x);
                     } else m.activate();
                 }
             }

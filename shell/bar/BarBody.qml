@@ -12,6 +12,7 @@ Item {
     property bool preview: false
     readonly property Item musicItem: music
     signal menu()                           // right-click on the track
+    signal trayMenu(var handle, real rightX) // right-click on a tray icon
     clip: root.preview          // the window clips itself; the preview needs its own edge
 
     Rectangle {
@@ -135,7 +136,7 @@ Item {
         anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
         spacing: Theme.px(18)
         AlertRow { id: alerts; preview: root.preview; anchors.verticalCenter: parent.verticalCenter; visible: any }
-        Tray { id: tray; visible: Prefs.barTray; barWindow: root.win; anchors.verticalCenter: parent.verticalCenter }
+        Tray { id: tray; visible: Prefs.barTray; anchors.verticalCenter: parent.verticalCenter; onMenuFor: (h, x) => root.trayMenu(h, x) }
         Rectangle { width: 1; height: Theme.px(14); color: Theme.ink4; anchors.verticalCenter: parent.verticalCenter; visible: tray.any && tray.visible }
         Item {
             id: sys

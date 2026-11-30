@@ -18,10 +18,11 @@ PanelWindow {
     WlrLayershell.namespace: "yohaku-bar"
     WlrLayershell.layer: WlrLayer.Top
 
-    BarBody { id: body; anchors.fill: parent; win: bar; onMenu: menu.open = !menu.open }
+    BarBody { id: body; anchors.fill: parent; win: bar; onMenu: menu.open = !menu.open; onTrayMenu: (h, x) => trayMenu.show(h, x) }
 
     Control { bar: bar }
     Player { bar: bar }
     Calendar { bar: bar }
     MusicMenu { id: menu; bar: bar; from: body.musicItem }
+    TrayMenu { id: trayMenu; bar: bar }
 }
