@@ -15,7 +15,7 @@ Column {
     Rectangle { visible: !root.first; width: parent.width; height: 1; color: Theme.ink4 }
     Item {
         width: parent.width; height: Theme.px(40)
-        Label { x: Theme.px(22); y: Theme.px(18); text: root.title }
+        TypeOn { label: true; x: Theme.px(22); y: Theme.px(18); to: root.title; delay: root.first ? 160 : 300; step: 26 }
         Text { anchors { right: parent.right; rightMargin: Theme.px(22) } y: Theme.px(16); text: root.note; color: Theme.ink3; font.family: Theme.fMono; font.pixelSize: Theme.px(11.5) }
     }
     Column { id: body; width: parent.width }

@@ -67,8 +67,9 @@ Lazy {
                 Row {
                     x: Theme.px(24); anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.px(10)
-                    Label { text: Media.has ? "Now playing" : "Nothing playing" }
-                    Label { text: Media.source; color: Theme.ink2 }
+                    // the words type themselves as the panel drops (components/TypeOn, the OSD's way)
+                    TypeOn { label: true; to: Media.has ? "Now playing" : "Nothing playing"; delay: 60; step: 30 }
+                    TypeOn { label: true; to: Media.source; color: Theme.ink2; delay: 260; step: 30 }
                 }
                 Row {
                     id: tabs
@@ -80,8 +81,10 @@ Lazy {
                         Item {
                             id: tb
                             required property var modelData
+                            required property int index
                             width: tl.implicitWidth; height: parent.height
-                            Label { id: tl; anchors.centerIn: parent; text: tb.modelData.t; color: win.tab === tb.modelData.k ? Theme.ink : th.containsMouse ? Theme.ink2 : Theme.ink3 }
+                            TypeOn { id: tl; label: true; anchors.centerIn: parent; to: tb.modelData.t; delay: 140 + tb.index * 120; step: 30
+                                     color: win.tab === tb.modelData.k ? Theme.ink : th.containsMouse ? Theme.ink2 : Theme.ink3 }
                             MouseArea { id: th; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.tab = tb.modelData.k }
                         }
                     }
@@ -97,7 +100,7 @@ Lazy {
                     anchors { right: parent.right; rightMargin: Theme.px(24); verticalCenter: parent.verticalCenter }
                     spacing: Theme.px(10)
                     Icon { anchors.verticalCenter: parent.verticalCenter; name: Audio.headphones ? "headphones" : "speaker"; size: 12; color: Theme.ink3 }
-                    Text { text: Audio.device; color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.tSmall }
+                    TypeOn { to: Audio.device; color: Theme.ink2; font: Qt.font({ family: Theme.fUi, pixelSize: Theme.tSmall }); delay: 200; step: 24 }
                     Text { visible: Eq.running && Eq.base !== ""; text: "·"; color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.tSmall }
                     Text { visible: Eq.running && Eq.base !== ""; text: Eq.base + (Eq.edited ? " · edited" : "") + (Eq.bypassed ? " · bypassed" : ""); color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.tSmall }
                 }

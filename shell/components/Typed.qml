@@ -13,8 +13,11 @@ Item {
     property int renderType: Text.QtRendering     // NativeRendering for small labels, as Label draws them
     readonly property real advance: whole.advanceWidth
 
-    implicitWidth: whole.advanceWidth
+    // never 0 wide, even backspaced to nothing: a Column or Row leaves out an item of width 0, and everything
+    // under a title that was typed away jumped up for a frame or two before the next one typed on
+    implicitWidth: Math.max(1, whole.advanceWidth)
     implicitHeight: lines.height
+    baselineOffset: lines.ascent      // so it lines up on a baseline as a Text does
 
     TextMetrics { id: whole; text: root.text; font: root.font }
     FontMetrics { id: lines; font: root.font }

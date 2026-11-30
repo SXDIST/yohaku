@@ -17,10 +17,10 @@ Item {
         visible: !Weather.has
         anchors.centerIn: parent
         spacing: Theme.px(12)
-        Text {
+        TypeOn {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Weather.status === "error" ? Weather.error : Weather.status === "loading" ? "Asking Open-Meteo" : "No weather yet"
-            color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+            to: Weather.status === "error" ? Weather.error : Weather.status === "loading" ? "Asking Open-Meteo" : "No weather yet"
+            color: Theme.ink2; delay: 120; step: 30
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -56,18 +56,21 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.px(18)
                 Icon { anchors.verticalCenter: parent.verticalCenter; name: w.now ? Weather.icon(w.now.code, w.now.day) : ""; size: Theme.px(38); stroke: 1.2; color: Theme.ink }
-                Text {
+                // the temperature types itself (and types again when it changes), then what it is like
+                TypeOn {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: w.now ? Weather.deg(w.now.temp) : ""
-                    color: Theme.ink; font.family: Theme.fDisplay; font.pixelSize: Theme.px(52); font.weight: Font.Light
+                    to: w.now ? Weather.deg(w.now.temp) : ""
+                    font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(52), weight: Font.Light })
+                    caret: true; delay: 80; step: 70
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.px(4)
-                    Text { text: w.now ? Weather.text(w.now.code) : ""; color: Theme.ink; font.family: Theme.fUi; font.pixelSize: Theme.tTitle }
-                    Text {
-                        text: w.now ? "Feels " + Weather.deg(w.now.feels) + (w.today ? "  ·  " + Weather.deg(w.today.lo) + " to " + Weather.deg(w.today.hi) : "") : ""
-                        color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.tSmall
+                    TypeOn { to: w.now ? Weather.text(w.now.code) : ""; font: Qt.font({ family: Theme.fUi, pixelSize: Theme.tTitle }); delay: 260; step: 30 }
+                    TypeOn {
+                        to: w.now ? "Feels " + Weather.deg(w.now.feels) + (w.today ? "  ·  " + Weather.deg(w.today.lo) + " to " + Weather.deg(w.today.hi) : "") : ""
+                        color: Theme.ink3; font: Qt.font({ family: Theme.fUi, pixelSize: Theme.tSmall })
+                        delay: 420; step: 18
                     }
                 }
             }
@@ -83,10 +86,12 @@ Item {
                         ["sunset", w.today ? Qt.formatTime(new Date(w.today.set), Prefs.clock24 ? "HH:mm" : "h:mm AP") : "–"]
                     ] : []
                     Row {
+                        id: fact
                         required property var modelData
+                        required property int index
                         spacing: Theme.px(7)
-                        Icon { anchors.verticalCenter: parent.verticalCenter; name: parent.modelData[0]; size: 13; color: Theme.ink3 }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData[1]; color: Theme.ink2; font.family: Theme.fMono; font.pixelSize: Theme.px(12) }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: fact.modelData[0]; size: 13; color: Theme.ink3 }
+                        TypeOn { anchors.verticalCenter: parent.verticalCenter; to: fact.modelData[1]; color: Theme.ink2; font: Qt.font({ family: Theme.fMono, pixelSize: Theme.px(12) }); delay: 300 + fact.index * 70; step: 30 }
                     }
                 }
             }
@@ -118,7 +123,7 @@ Item {
                 return out;
             }
             height: Theme.px(16) + sp.height + Theme.px(8) + Theme.px(32)
-            Label { text: "Next 24 hours" }
+            TypeOn { label: true; to: "Next 24 hours"; delay: 300; step: 26 }
             Spectrum {
                 id: sp
                 y: Theme.px(22)
@@ -166,6 +171,7 @@ Item {
                     required property var modelData
                     required property int index
                     width: week.width; height: Theme.px(30)
+                    Arrive { delay: 380 + day.index * 40 }
                     Text {
                         width: Theme.px(92); anchors.verticalCenter: parent.verticalCenter
                         text: day.index === 0 ? "Today" : w.host.loc.toString(new Date(day.modelData.t), "ddd d")

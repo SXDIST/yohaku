@@ -16,16 +16,20 @@ Column {
     readonly property var btConnected: bt ? bt.devices.values.filter(d => d.connected) : []
 
     Component.onCompleted: { Sys.watch(); Media.watch(); }
+    // the opening is over: a list refilled later (a notification closed) is there at once
+    property bool settled: false
+    Timer { running: true; interval: 1000; onTriggered: root.settled = true }
     Component.onDestruction: { Sys.unwatch(); Media.unwatch(); }
 
     // ── header
     Item {
         width: parent.width; height: Theme.px(60)
-        Text {
+        // the date types itself as the panel drops (components/TypeOn, the OSD's way)
+        TypeOn {
             x: Theme.px(22); anchors.verticalCenter: parent.verticalCenter
-            text: Qt.locale("en_GB").toString(Time.now, "dddd, d MMMM")
-            color: Theme.ink; font.family: Theme.fDisplay; font.pixelSize: Theme.px(22); font.italic: true; font.weight: Font.Light
-            font.variableAxes: { "wght": 300, "opsz": 24 }
+            to: Qt.locale("en_GB").toString(Time.now, "dddd, d MMMM")
+            font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(22), italic: true, weight: Font.Light, variableAxes: { "wght": 300, "opsz": 24 } })
+            caret: true; delay: 40; step: 36
         }
         IconButton {
             anchors { right: parent.right; rightMargin: Theme.px(22); verticalCenter: parent.verticalCenter }
@@ -200,19 +204,25 @@ Column {
         Rectangle { width: parent.width; height: 1; color: Theme.ink4 }
         Item {
             width: parent.width; height: Theme.px(44)
-            Label { x: Theme.px(22); y: Theme.px(20); text: "Notifications" }
-            Label {
+            TypeOn { label: true; x: Theme.px(22); y: Theme.px(20); to: "Notifications"; delay: 260; step: 26 }
+            TypeOn {
+                label: true
                 visible: Notifs.history.length > 0
                 anchors { right: parent.right; rightMargin: Theme.px(22) } y: Theme.px(20)
-                text: "Clear"; color: clearHit.containsMouse ? Theme.ink : Theme.ink2
+                to: "Clear"; delay: 420; step: 30
+                color: clearHit.containsMouse ? Theme.ink : Theme.ink2
                 MouseArea { id: clearHit; anchors.fill: parent; anchors.margins: -8; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Notifs.clear() }
             }
         }
-        Text {
+        Item {
             visible: Notifs.history.length === 0
-            x: Theme.px(22); topPadding: Theme.px(2); bottomPadding: Theme.px(12)
-            text: "Nothing new."
-            color: Theme.ink3; font.family: Theme.fDisplay; font.italic: true; font.pixelSize: Theme.px(15)
+            width: parent.width; height: nothing.height + Theme.px(2 + 12)
+            TypeOn {
+                id: nothing
+                x: Theme.px(22); y: Theme.px(2)
+                to: "Nothing new."; delay: 380; step: 34
+                color: Theme.ink3; font: Qt.font({ family: Theme.fDisplay, italic: true, pixelSize: Theme.px(15) })
+            }
         }
         Repeater {
             // newest first, at most five
@@ -223,6 +233,7 @@ Column {
                 required property int index
                 readonly property var defaultAction: Array.from(modelData.actions).find(a => a.identifier === "default")
                 width: root.width; height: Theme.px(62)
+                Arrive { on: !root.settled; delay: 360 + nt.index * 50 }
                 Rectangle { anchors.fill: parent; color: Theme.hover; opacity: ntHit.containsMouse ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Theme.mFast } } }
                 Rectangle { visible: nt.index > 0; x: Theme.px(22); width: parent.width - Theme.px(44); height: 1; color: Theme.ink5 }
                 MouseArea {

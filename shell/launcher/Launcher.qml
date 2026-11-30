@@ -185,11 +185,11 @@ Lazy {
                         spacing: Theme.px(26)
                         Repeater {
                             model: ["Apps", "Windows"]
-                            Label {
+                            TypeOn {
                                 required property string modelData
                                 required property int index
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: modelData
+                                label: true; to: modelData; delay: 40 + index * 110; step: 30
                                 color: index === win.tab ? Theme.ink : Theme.ink3
                                 Behavior on color { ColorAnimation { duration: Theme.mBase } }
                                 MouseArea { anchors.fill: parent; anchors.margins: -10; onClicked: { win.tab = parent.index; win.refresh(); } }
@@ -241,11 +241,14 @@ Lazy {
                             }
                         }
                         onTextChanged: win.refresh()
-                        Text {
+                        // the hint types itself as the launcher opens (components/TypeOn, the OSD's way); Ctrl Tab
+                        // backspaces it and types the other tab's
+                        TypeOn {
                             visible: !input.text
-                            text: win.tab === 0 ? "Open…" : "Go to…"
+                            to: win.tab === 0 ? "Open…" : "Go to…"
                             color: Theme.ink3
-                            font.family: Theme.fDisplay; font.pixelSize: Theme.px(40); font.weight: Font.Light; font.italic: true
+                            font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(40), weight: Font.Light, italic: true })
+                            delay: 60; step: 50
                         }
                         Keys.onPressed: ev => {
                             const n = win.rows.length;
@@ -283,10 +286,17 @@ Lazy {
                             visible: !win.rows.length && input.text.trim() !== ""
                             width: parent.width
                             topPadding: Theme.px(22); bottomPadding: Theme.px(10)
-                            Text {
-                                x: Theme.px(28); bottomPadding: Theme.px(14)
-                                text: "Nothing called “" + input.text.trim() + "”."
-                                color: Theme.ink2; font.family: Theme.fDisplay; font.pixelSize: Theme.px(18); font.italic: true
+                            // typed too: another query backspaces to what the two share and types the rest
+                            Item {
+                                width: parent.width; height: nothingCalled.height + Theme.px(14)
+                                TypeOn {
+                                    id: nothingCalled
+                                    x: Theme.px(28)
+                                    to: "Nothing called “" + input.text.trim() + "”."
+                                    color: Theme.ink2
+                                    font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(18), italic: true })
+                                    step: 22
+                                }
                             }
                             Repeater {
                                 model: (Prefs.webSearch === "off" ? [] : [{ icon: "search", text: "Search the web for “" + input.text.trim() + "”", key: "↵" }])

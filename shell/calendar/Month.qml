@@ -44,15 +44,18 @@ Item {
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.px(8)
-                Text {
+                // the month types itself; another month backspaces it to what the two share and types the rest
+                TypeOn {
                     anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.px(8)
-                    text: m.host.loc.standaloneMonthName(m.host.month.getMonth(), Locale.LongFormat)
-                    color: Theme.ink; font.family: Theme.fDisplay; font.pixelSize: Theme.px(24); font.weight: Font.Light
+                    to: m.host.loc.standaloneMonthName(m.host.month.getMonth(), Locale.LongFormat)
+                    font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(24), weight: Font.Light })
+                    caret: true; step: 46
                 }
-                Text {
+                TypeOn {
                     anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.px(8)
-                    text: m.host.month.getFullYear()
-                    color: Theme.ink3; font.family: Theme.fMono; font.pixelSize: Theme.px(13)
+                    to: String(m.host.month.getFullYear())
+                    color: Theme.ink3; font: Qt.font({ family: Theme.fMono, pixelSize: Theme.px(13) })
+                    delay: 300; step: 36
                 }
             }
             Row {
@@ -83,7 +86,10 @@ Item {
                 Item {
                     id: cell
                     required property var modelData
+                    required property int index
                     width: grid.cw; height: Theme.px(36)
+                    // week by week, as the panel opens and as the month turns
+                    Arrive { delay: 120 + Math.floor(cell.index / 7) * 40 + cell.index % 7 * 8 }
                     Rectangle {
                         anchors.centerIn: parent
                         width: Theme.px(32); height: Theme.px(28)
@@ -105,7 +111,7 @@ Item {
     Item {
         x: Theme.px(24); width: parent.width - Theme.px(48); height: Theme.px(20)
         anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.px(22)
-        Label { text: "Week " + m.week }
-        Label { anchors.right: parent.right; text: m.zone }
+        TypeOn { label: true; to: "Week " + m.week; delay: 420; step: 30 }
+        TypeOn { label: true; anchors.right: parent.right; to: m.zone; delay: 480; step: 30 }
     }
 }

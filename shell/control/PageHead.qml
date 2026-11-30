@@ -20,9 +20,11 @@ Item {
         Icon { anchors.centerIn: parent; name: "chevron-left"; color: hit.containsMouse ? Theme.ink : Theme.ink3 }
         MouseArea { id: hit; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.back() }
     }
-    Text {
+    // the title types itself as the page slides in (components/TypeOn, the OSD's way)
+    TypeOn {
         x: Theme.px(root.noBack ? 22 : 22 + 16 + 12); anchors.verticalCenter: parent.verticalCenter
-        text: root.title; color: Theme.ink; font.family: Theme.fUi; font.pixelSize: Theme.px(14); font.weight: Font.Medium
+        to: root.title; font: Qt.font({ family: Theme.fUi, pixelSize: Theme.px(14), weight: Font.Medium })
+        caret: true; delay: 40; step: 36
     }
     Switch {
         visible: root.hasSwitch

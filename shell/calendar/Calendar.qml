@@ -68,8 +68,9 @@ Lazy {
                 Row {
                     x: Theme.px(24); anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.px(10)
-                    Label { text: win.loc.toString(Time.now, "dddd") }
-                    Label { text: win.loc.toString(Time.now, "d MMMM yyyy"); color: Theme.ink2 }
+                    // the words type themselves as the panel drops (components/TypeOn, the OSD's way)
+                    TypeOn { label: true; to: win.loc.toString(Time.now, "dddd"); delay: 60; step: 34 }
+                    TypeOn { label: true; to: win.loc.toString(Time.now, "d MMMM yyyy"); color: Theme.ink2; delay: 240; step: 28 }
                 }
                 Row {
                     anchors { right: parent.right; rightMargin: Theme.px(24); verticalCenter: parent.verticalCenter }
@@ -84,17 +85,18 @@ Lazy {
                         MouseArea { id: errHit; anchors.fill: parent; anchors.margins: -Theme.s1; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Ui.showSettings("/city") }
                     }
                     Icon { anchors.verticalCenter: parent.verticalCenter; visible: !!Weather.place; name: "map-pin"; size: 12; color: Theme.ink3 }
-                    Text {
+                    TypeOn {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Weather.place ? Weather.place.name : ""
-                        color: placeHit.containsMouse ? Theme.ink : Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.tSmall
+                        to: Weather.place ? Weather.place.name : ""; delay: 200; step: 30
+                        color: placeHit.containsMouse ? Theme.ink : Theme.ink2; font: Qt.font({ family: Theme.fUi, pixelSize: Theme.tSmall })
                         MouseArea { id: placeHit; anchors.fill: parent; anchors.margins: -Theme.s1; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Ui.showSettings("/city") }
                     }
-                    Text {
+                    TypeOn {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: Weather.at > 0
-                        text: "· " + (Weather.status === "loading" ? "updating" : Qt.formatTime(new Date(Weather.at), Prefs.clock24 ? "HH:mm" : "h:mm AP"))
-                        color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.tSmall
+                        to: "· " + (Weather.status === "loading" ? "updating" : Qt.formatTime(new Date(Weather.at), Prefs.clock24 ? "HH:mm" : "h:mm AP"))
+                        delay: 380; step: 30
+                        color: Theme.ink3; font: Qt.font({ family: Theme.fUi, pixelSize: Theme.tSmall })
                     }
                 }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.ink4 }

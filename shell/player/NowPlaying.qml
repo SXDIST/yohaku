@@ -36,9 +36,31 @@ Item {
         width: root.width - x - root.pad
         Behavior on x { Ease {} }
         Behavior on y { Ease {} }
+        // the track types itself as the OSD's words do: the title, then the artist, then the album; the next
+        // track backspaces each to what the two share and types the rest. A title that fits on its line types
+        // in Typed (each character fades in, a caret after it); a longer one types into a Text that can elide.
+        Typer { id: titleTyper; target: Media.has ? Media.title : "Nothing playing"; step: 40 }
+        Typer { id: artistTyper; target: Media.artist; step: 26; on: titleTyper.typed === titleTyper.target }
+        Typer { id: albumTyper; target: Media.album; step: 22; on: artistTyper.typed === artistTyper.target }
+        TextMetrics { id: titleAll; font: title.font; text: titleTyper.target }
+        Typed {
+            id: titleTyped
+            visible: !title.visible
+            text: titleTyper.typed
+            color: title.color
+            font: title.font
+            Rectangle {
+                x: parent.advance + Theme.px(5); anchors.verticalCenter: parent.verticalCenter
+                width: 1; height: Math.round(title.font.pixelSize * 0.8); color: parent.color
+                opacity: titleTyper.running ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
+            }
+        }
         Text {
+            id: title
+            visible: root.compact || titleAll.advanceWidth > meta.width
             width: parent.width
-            text: Media.has ? Media.title : "Nothing playing"
+            text: titleTyper.typed
             elide: Text.ElideRight; maximumLineCount: root.compact ? 2 : 1; wrapMode: root.compact ? Text.Wrap : Text.NoWrap
             color: Media.has ? Theme.ink : Theme.ink3
             font.family: Theme.fDisplay; font.weight: Font.Light; font.italic: !Media.has
@@ -46,8 +68,8 @@ Item {
             Behavior on font.pixelSize { Ease {} }
             lineHeight: 1.05
         }
-        Text { topPadding: Theme.px(6); width: parent.width; elide: Text.ElideRight; visible: text !== ""; text: Media.artist; color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(15) }
-        Text { topPadding: Theme.px(3); width: parent.width; elide: Text.ElideRight; visible: text !== ""; text: Media.album; color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(12.5) }
+        Text { topPadding: Theme.px(6); width: parent.width; elide: Text.ElideRight; visible: Media.artist !== ""; text: artistTyper.typed; color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(15) }
+        Text { topPadding: Theme.px(3); width: parent.width; elide: Text.ElideRight; visible: Media.album !== ""; text: albumTyper.typed; color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(12.5) }
     }
 
     // what the column needs: the player sizes its body from this
