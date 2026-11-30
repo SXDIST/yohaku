@@ -47,6 +47,7 @@ const SCREENSHOTS = ["Screenshots", [
     ["shot-print", "Screenshot", "Print", 'spawn "yohaku" "shot";', true, false, "A second key"],
     ["shot-screen", "Whole screen", "Shift+Print", 'spawn "yohaku" "shot" "screen";', true],
     ["shot-window", "Focused window", "Alt+Print", 'spawn "yohaku" "shot" "window";', true],
+    ["record", "Record the screen", "Mod+Shift+R", 'spawn "yohaku" "record";', true],
 ]];
 const SESSION = ["Session", [
     ["quit", "Log out", "Ctrl+Alt+Delete", "quit;"],

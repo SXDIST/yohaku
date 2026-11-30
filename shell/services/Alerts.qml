@@ -17,15 +17,16 @@ Singleton {
     readonly property bool offline: Prefs.barNetLost && _armed && !Net.online
 
     // ── the screen recorded or shared: niri reports every cast ────────────
-    readonly property bool recording: Prefs.barRec && Niri.casts.length > 0
+    // and our own recording (Super Shift R, services/Shot): its time counts only what was recorded, and a click stops it
+    readonly property bool ownRec: Shot.recording
+    readonly property bool recording: ownRec || Prefs.barRec && Niri.casts.length > 0
     property real _recSince: 0
-    property int recSecs: 0
-    onRecordingChanged: { _recSince = Date.now(); recSecs = 0; }
-    Timer { running: root.recording; interval: 1000; repeat: true; onTriggered: root.recSecs = Math.round((Date.now() - root._recSince) / 1000) }
-    readonly property string recText: {
-        const s = recSecs, h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, "0");
-        return "REC " + (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + ss;
-    }
+    property real _now: Date.now()
+    onRecordingChanged: { _recSince = Date.now(); _now = _recSince; }
+    Timer { running: root.recording; interval: 1000; repeat: true; onTriggered: root._now = Date.now() }
+    readonly property string recText: ownRec ? (Shot.recPaused ? "PAUSED " : "REC ") + Shot.clock(Shot.recElapsed(_now))
+                                             : "REC " + Shot.clock(_now - _recSince)
+    function recClick() { if (ownRec) Shot.recStop(); }
 
     // ── the microphone: capture streams that are not a monitor of an output (cava, our own aligner) ──
     readonly property var _inStreams: Prefs.barMic && Pipewire.ready ? Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio) : []

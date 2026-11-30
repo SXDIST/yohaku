@@ -73,6 +73,8 @@ optional=(
   "grim                grim                  grim                  grim                  grim                  screenshots (Super Shift S, Print)"
   "tesseract           tesseract-data-eng    tesseract             tesseract             tesseract-ocr         the text on screenshots (Text mode, hide private)"
   "trans               translate-shell       translate-shell       translate-shell       translate-shell       translating text from screenshots"
+  "wf-recorder         wf-recorder           wf-recorder           wf-recorder           wf-recorder           screen recording (gpu-screen-recorder, if installed, is used first)"
+  "ffmpeg              ffmpeg                ffmpeg                ffmpeg                ffmpeg                recordings: pausing, the thumbnail's picture"
   "py:PIL              python-pillow python3-pillow python3-Pillow python3-pil better text reading on screenshots"
 )
 # Looks: GTK 3 theme the session recolours, and the cursor Yohaku is drawn with. Checked as files.

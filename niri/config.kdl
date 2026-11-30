@@ -101,6 +101,8 @@ binds {
     Print repeat=false { spawn "yohaku" "shot"; }
     Shift+Print repeat=false { spawn "yohaku" "shot" "screen"; }
     Alt+Print repeat=false { spawn "yohaku" "shot" "window"; }
+    // recording: the same frozen screen in Video mode; the same keys again stop it
+    Mod+Shift+R repeat=false { spawn "yohaku" "record"; }
 
     // the keys printed on the keyboard; they work on the lock screen too. The shell shows the OSD by
     // watching PipeWire; brightness goes through `yohaku brightness`, which shows it

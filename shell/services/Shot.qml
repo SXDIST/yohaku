@@ -11,6 +11,11 @@ import qs
 // Screenshots says, and waits a few seconds as a thumbnail in the corner (click: the editor, drag: the file).
 // The words on the frozen screen are read in the background (scripts/yohaku-shot ocr, tesseract) so Text
 // mode is ready when it is chosen. Nothing here runs between shots.
+//
+// Recording (Super Shift R): the same frozen screen in Video mode picks what to record; scripts/yohaku-record
+// runs the recorder on its own (gpu-screen-recorder or wf-recorder), so a restart of the shell does not cut
+// the file, and the shell asks it what runs when it starts. The bar shows REC and the time; a frame round the
+// region (capture/RecFrame) has pause and stop; Super Shift R again stops. The video then waits in the corner.
 Singleton {
     id: root
 
@@ -36,6 +41,8 @@ Singleton {
     // ── what was taken ──────────────────────────────────────────────────────
     property string last: ""                  // the newest shot's file (the thumbnail's)
     property bool lastKept: false             // in the folder (else a file of ours that goes away)
+    property bool lastVideo: false            // a recording: the thumbnail shows its poster
+    property string lastPoster: ""
     property int lastStamp: 0
     property bool card: false                 // the thumbnail is up
     property var made: []                     // files this session kept in the folder: the editor saves over them
@@ -45,11 +52,22 @@ Singleton {
     property var sessions: ({})
     signal said(string text)                  // a word on screen a moment (the overlay's or the editor's)
 
-    Component.onCompleted: Quickshell.execDetached(["sh", "-c", 'rm -rf -- "$1"; mkdir -p -- "$1"', "sh", run])
+    Component.onCompleted: {
+        Quickshell.execDetached(["sh", "-c", 'rm -rf -- "$1"; mkdir -p -- "$1"', "sh", run]);
+        recState();                           // a recording that went on while the shell restarted
+    }
 
-    // yohaku shot [screen|window|edit FILE]
+    // the overlay's mode as it opens: "area", or "video" (Super Shift R)
+    property string startMode: "area"
+    // yohaku shot [screen|window|edit FILE]; yohaku record → take("record")
     function take(kind, arg) {
         if (Ui.locked) return;
+        if (kind === "record") {
+            if (recording) { recStop(); return; }
+            if (open) { close(); return; }
+            startMode = "video";
+            kind = "";
+        } else if (kind === "") startMode = "area";
         if (kind === "edit") { if (arg) edit(String(arg).replace(/^file:\/\//, "")); return; }
         if (kind === "screen" || kind === "window") { whole(kind); return; }
         if (open) { close(); return; }        // the key again: away
@@ -212,7 +230,7 @@ Singleton {
     }
     // the thumbnail in the corner (Settings → Screenshots → Thumbnail)
     function show(path, kept) {
-        last = path; lastKept = kept; lastStamp++;
+        last = path; lastKept = kept; lastVideo = false; lastPoster = ""; lastStamp++;
         card = !!Prefs.data.shotCard && !editing;
     }
 
@@ -241,6 +259,104 @@ Singleton {
             }
         }
     }
+
+    // ── recording ───────────────────────────────────────────────────────
+    readonly property string recScript: Quickshell.shellDir + "/../scripts/yohaku-record"
+    readonly property string videos: String(Prefs.data.recordDir || "~/Videos").replace(/^~(?=\/|$)/, home).replace(/\/+$/, "")
+    property bool recording: false            // running or paused
+    property bool recPaused: false
+    property real recSince: 0                 // ms: the running piece's start
+    property real recAcc: 0                   // ms recorded before it
+    property string recFile: ""
+    property var recScreen: null
+    property var recRect: null                // the region on recScreen (logical px); null: the whole screen
+    property bool recBusy: false
+    function recElapsed(now) { return recAcc + (recPaused || !recSince ? 0 : Math.max(0, now - recSince)); }
+    function clock(ms) {
+        const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, "0");
+        return (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + ss;
+    }
+    // from the overlay: rect null = the whole screen. It starts once the overlay has gone, so it is not in the video
+    function record(s, rect) {
+        if (recording || recBusy) return;
+        recScreen = s; recRect = rect;
+        recBusy = true;
+        recLater.restart();
+    }
+    Timer {
+        id: recLater
+        interval: Theme.mFast + 200
+        onTriggered: {
+            const s = root.recScreen, r = root.recRect;
+            const out = root.videos + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH-mm-ss") + ".mp4";
+            // the test stand records its own nested screen: only wf-recorder sees it (gpu-screen-recorder takes the GPU's)
+            const rec = Quickshell.env("YOHAKU_RECORDER") || (Ui.dev ? "wf" : "auto");
+            const args = [root.recScript, "start", out, String(Prefs.data.recFps || 60), Prefs.data.recAudio || "none",
+                          Prefs.data.recCodec || "auto", rec, s.name];
+            if (r) args.push(Math.round(s.x + r.x) + "," + Math.round(s.y + r.y) + " " + Math.round(r.w) + "x" + Math.round(r.h));
+            recStart.command = args;
+            recStart.running = true;
+        }
+    }
+    Process {
+        id: recStart
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.recBusy = false;
+                let r = {};
+                try { r = JSON.parse(text.trim()); } catch (e) { r = { error: "no answer" }; }
+                if (r.error === "no recorder") root.notify("Recording needs a recorder", "Install gpu-screen-recorder or wf-recorder, then try again.");
+                else if (r.error) root.notify("The recording did not start", r.error);
+                root.recState();
+            }
+        }
+    }
+    function recPause() { if (recording) { recCmd.command = [recScript, "pause"]; recCmd.running = true; } }
+    Process { id: recCmd; onExited: root.recState() }
+    function recStop() {
+        if (!recording || recStopper.running) return;
+        recStopper.command = [recScript, "stop"];
+        recStopper.running = true;
+    }
+    Process {
+        id: recStopper
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let r = {};
+                try { r = JSON.parse(text.trim()); } catch (e) { r = { error: "no answer" }; }
+                root.recording = false; root.recPaused = false; root.recRect = null;
+                if (r.error) { root.notify("The recording was not saved", r.error); return; }
+                root.last = r.path; root.lastKept = true; root.lastVideo = true; root.lastPoster = r.poster || ""; root.lastStamp++;
+                root.card = !!Prefs.data.shotCard;
+                if (!root.card) root.notify("Recording saved", r.path);
+            }
+        }
+    }
+    function recState() { if (!recLook.running) recLook.running = true; }
+    Process {
+        id: recLook
+        command: [root.recScript, "state"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let r = {};
+                try { r = JSON.parse(text.trim()); } catch (e) { return; }
+                const on = r.on === "1";
+                root.recording = on;
+                root.recPaused = on && r.paused === "1";
+                root.recSince = on ? Number(r.since) || 0 : 0;
+                root.recAcc = on ? Number(r.acc) || 0 : 0;
+                root.recFile = on ? r.path : "";
+                if (!on) { root.recRect = null; return; }
+                // after a restart of the shell: the screen and the region from what the recorder was given
+                const all = Quickshell.screens;
+                for (let i = 0; i < all.length; i++) if (all[i].name === r.output) root.recScreen = all[i];
+                const m = /^(-?\d+),(-?\d+) (\d+)x(\d+)$/.exec(r.geom || "");
+                if (m && root.recScreen) root.recRect = { x: +m[1] - root.recScreen.x, y: +m[2] - root.recScreen.y, w: +m[3], h: +m[4] };
+            }
+        }
+    }
+    // a recorder that dies by itself is noticed (a slow look while one runs)
+    Timer { interval: 4000; repeat: true; running: root.recording && !root.recPaused; onTriggered: root.recState() }
 
     // ── the editor ──────────────────────────────────────────────────────────
     function edit(path) {
@@ -301,6 +417,11 @@ Singleton {
     function folderOpen() {
         Quickshell.execDetached(["sh", "-c", 'mkdir -p -- "$1" && exec xdg-open "$1"', "sh", folder]);
     }
+    // a file onto the clipboard as a file (a video pastes into chats and file managers)
+    function copyFile(path) {
+        Quickshell.execDetached(["wl-copy", "--type", "text/uri-list", "--", "file://" + path]);
+    }
+    function openFile(path) { Quickshell.execDetached(["xdg-open", path]); }
     function remove(path) {
         if (!path) return;
         Quickshell.execDetached(["rm", "-f", "--", path]);

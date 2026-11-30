@@ -47,7 +47,7 @@ Row {
             cursorShape: a.clicked.length ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: a.clicked() }
     }
 
-    Alert { id: rec; on: Alerts.recording; square: true; mono: true; text: Alerts.recText }
+    Alert { id: rec; on: Alerts.recording; square: true; mono: true; text: Alerts.recText; onClicked: Alerts.recClick() }
     Alert { id: off; on: Alerts.offline; icon: "wifi-off"; text: "Offline" }
     Alert { id: mic; on: Alerts.mic; icon: "mic"; text: Alerts.micApps.join(", ") }
     Alert { id: disk; on: Alerts.disk; icon: "hard-drive"; text: Alerts.diskText }

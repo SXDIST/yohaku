@@ -154,6 +154,11 @@ JsonAdapter {
     property bool shotCard: true             // the shot's thumbnail in the corner a few seconds
     property bool shotRead: true             // the words on the frozen screen are read at once (Text mode)
     property string shotTranslate: ""        // translate into: "" = the system's language
+    // screen recording (Super Shift R)
+    property string recordDir: "~/Videos"
+    property string recAudio: "none"         // "none" · "system" (what you hear) · "mic" · "both"
+    property int recFps: 60
+    property string recCodec: "auto"         // "auto" (the GPU's encoder) · "cpu" (x264)
     // power
     property string powerKey: "sleep"        // what the power button does: "sleep" (niri) · "system" (logind)
     property bool lidLock: true

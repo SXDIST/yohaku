@@ -69,6 +69,11 @@ pen, marker, lines and arrows, boxes, ovals, numbers, text, pixelate, crop, turn
 finds mail addresses, phone and card numbers, keys and IP addresses in the picture and hides them.
 Shift+Print keeps the whole screen at once, Alt+Print the focused window.
 
+Super+Shift+R records: the same frozen screen in **Video** mode picks a region, a window or the whole screen,
+with or without sound (what you hear, the microphone, both). A frame round the region has the time, pause
+and stop; the bar shows REC, and Super+Shift+R again stops. The video then waits in the corner like a shot:
+click to play it, drag it into a chat. gpu-screen-recorder is used when it is installed, else wf-recorder.
+
 ### Control centre, notifications, lock
 
 <table>
@@ -112,7 +117,7 @@ Packages, by distribution (the installer prints the exact line for yours):
 
 | | needed | for parts of Settings |
 |---|---|---|
-| Arch | `niri quickshell wireplumber pipewire playerctl wl-clipboard libnotify networkmanager xdg-utils fontconfig qt6ct` | `kitty cava bluez-utils brightnessctl ddcutil power-profiles-daemon zenity imagemagick wlsunset fprintd grim tesseract-data-eng translate-shell python-pillow adw-gtk3`, AUR `phinger-cursors wl-mirror` |
+| Arch | `niri quickshell wireplumber pipewire playerctl wl-clipboard libnotify networkmanager xdg-utils fontconfig qt6ct` | `kitty cava bluez-utils brightnessctl ddcutil power-profiles-daemon zenity imagemagick wlsunset fprintd grim tesseract-data-eng translate-shell python-pillow wf-recorder ffmpeg adw-gtk3`, AUR `phinger-cursors wl-mirror` |
 | Fedora | the same names; Quickshell from the `errornointernet/quickshell` COPR | |
 | openSUSE, Debian/Ubuntu | see `./install.sh --check` | Quickshell may need building: [quickshell.org](https://quickshell.org/docs/guide/install-setup/) |
 
@@ -145,6 +150,7 @@ The keys follow three rules, so most of them can be guessed:
 | Super+wheel · Super+Shift+wheel | through the workspaces · through the windows |
 | Super+F · Super+Shift+F · Super+R · Super+V | maximize · fullscreen · next width · float |
 | Super+Shift+S or Print · Shift+Print · Alt+Print | screenshot: a region, a window or its text · the screen · the window |
+| Super+Shift+R | record the screen (again: stop) |
 | Ctrl+Alt+Delete | log out (asks first) |
 
 Volume, microphone, media and brightness keys work as printed, on the lock screen too.

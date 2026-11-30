@@ -34,7 +34,9 @@ Lazy {
         readonly property real fw: frame.implicitWidth || width
         readonly property real fh: frame.implicitHeight || height
 
-        property string mode: "area"              // area · text
+        property string mode: Shot.startMode      // area · text · video (what to record)
+        readonly property bool picking: mode !== "text"
+        readonly property bool video: mode === "video"
         property var sel: null                    // the pick, frame px {x, y, w, h}; null: nothing
         property var hoverWin: null               // the window under the pointer (logical px)
         property real mx: -1
@@ -101,6 +103,14 @@ Lazy {
         // the pick (or the whole frame) as a file of its own, then kept: how = done · copy · save · edit · lens
         function finish(how) {
             if (busy) return;
+            if (video) {
+                // a recording: of the pick (logical px of this screen) or the whole screen
+                if (how !== "done") return;
+                const s = sel && (sel.w < fw - 1 || sel.h < fh - 1) ? { x: sel.x / k, y: sel.y / k, w: sel.w / k, h: sel.h / k } : null;
+                Shot.record(win.screen, s);
+                Shot.close();
+                return;
+            }
             const r = sel || { x: 0, y: 0, w: fw, h: fh };
             if (r.w < 2 || r.h < 2) return;
             busy = true;
@@ -112,6 +122,10 @@ Lazy {
                 Shot.close();
                 Shot.keep(f, how);
             }, Qt.size(Math.round(r.w), Math.round(r.h)));
+        }
+        function cycleAudio() {
+            const l = ["none", "system", "mic", "both"];
+            Prefs.data.recAudio = l[(l.indexOf(Prefs.data.recAudio || "none") + 1) % l.length];
         }
         function copyText() {
             const t = mode === "text" && picked.length ? (card.edited || pickedText) : textOf(wordsIn(sel));
@@ -169,14 +183,14 @@ Lazy {
         // the crosshair while nothing is picked
         Item {
             anchors.fill: parent
-            visible: win.mode === "area" && !win.sel && !press.making && win.mx >= 0
+            visible: win.picking && !win.sel && !press.making && win.mx >= 0
             Rectangle { x: 0; y: Math.round(win.my); width: parent.width; height: 1; color: Theme.ink; opacity: 0.22 }
             Rectangle { x: Math.round(win.mx); y: 0; width: 1; height: parent.height; color: Theme.ink; opacity: 0.22 }
         }
 
         // the window under the pointer: its frame and its name
         Rectangle {
-            visible: win.mode === "area" && !win.sel && !!win.hoverWin && !press.making
+            visible: win.picking && !win.sel && !!win.hoverWin && !press.making
             x: win.hoverWin ? win.hoverWin.x : 0; y: win.hoverWin ? win.hoverWin.y : 0
             width: win.hoverWin ? win.hoverWin.w : 0; height: win.hoverWin ? win.hoverWin.h : 0
             color: "transparent"; border.width: 1; border.color: Theme.ink2
@@ -245,12 +259,12 @@ Lazy {
             onPositionChanged: ev => {
                 win.mx = ev.x; win.my = ev.y;
                 if (!pressed) {
-                    if (win.mode === "area" && !win.sel) {
+                    if (win.picking && !win.sel) {
                         const w = Shot.windows.find(r => ev.x >= r.x && ev.x < r.x + r.w && ev.y >= r.y && ev.y < r.y + r.h);
                         win.hoverWin = w || null;
                     }
-                    grip = win.mode === "area" ? gripAt(ev.x, ev.y) : -1;
-                    inside = grip === -1 && win.mode === "area" && !!win.sel && ev.x * win.k > win.sel.x && ev.x * win.k < win.sel.x + win.sel.w
+                    grip = win.picking ? gripAt(ev.x, ev.y) : -1;
+                    inside = grip === -1 && win.picking && !!win.sel && ev.x * win.k > win.sel.x && ev.x * win.k < win.sel.x + win.sel.w
                              && ev.y * win.k > win.sel.y && ev.y * win.k < win.sel.y + win.sel.h;
                     return;
                 }
@@ -331,7 +345,7 @@ Lazy {
 
         // the pick's frame, grips and size
         Item {
-            visible: win.mode === "area" && !!win.sel
+            visible: win.picking && !!win.sel
             x: win.sel ? win.sel.x / win.k : 0; y: win.sel ? win.sel.y / win.k : 0
             width: win.sel ? win.sel.w / win.k : 0; height: win.sel ? win.sel.h / win.k : 0
             Rectangle { anchors.fill: parent; anchors.margins: -1; color: "transparent"; border.width: 1; border.color: Theme.ink }
@@ -434,23 +448,39 @@ Lazy {
                     Seg {
                         id: modes
                         anchors.verticalCenter: parent.verticalCenter
-                        options: [{ value: "area", text: "Area" }, { value: "text", text: "Text" }]
+                        options: [{ value: "area", text: "Area" }, { value: "text", text: "Text" }, { value: "video", text: "Video" }]
                         value: win.mode
                         onPicked: v => win.setMode(v)
                     }
                 }
-                ToolButton { icon: "monitor"; tip: "The whole screen · Space"; onClicked: { win.sel = null; win.finish("done"); } }
-                ToolButton { icon: "mouse-pointer-2"; tip: "The pointer in the shot · P"; on: Shot.pointer; onClicked: Shot.pointer = !Shot.pointer }
-                Rectangle { width: 1; height: Theme.px(22); anchors.verticalCenter: parent.verticalCenter; color: Theme.ink4 }
-                ToolButton { icon: "scan-text"; tip: "Copy the text in it · Ctrl Shift C"; onClicked: win.copyText() }
-                ToolButton { icon: "scan-search"; tip: "Search the picture with Google Lens (sends it to Google)"; onClicked: win.finish("lens") }
-                ToolButton { icon: "pencil"; tip: "Edit · E"; onClicked: win.finish("edit") }
-                Rectangle { width: 1; height: Theme.px(22); anchors.verticalCenter: parent.verticalCenter; color: Theme.ink4 }
-                ToolButton { icon: "copy"; tip: "Copy only · Ctrl C"; onClicked: win.finish("copy") }
-                ToolButton { icon: "save"; tip: "Save only · Ctrl S"; onClicked: win.finish("save") }
+                ToolButton { icon: "monitor"; tip: (win.video ? "Record the whole screen" : "The whole screen") + " · Space"; onClicked: { win.sel = null; win.finish("done"); } }
+                ToolButton { icon: "mouse-pointer-2"; tip: "The pointer in the shot · P"; visible: !win.video; on: Shot.pointer; onClicked: Shot.pointer = !Shot.pointer }
+                // the recording's sound, as Settings keeps it: none → what you hear → the microphone → both
                 ToolButton {
+                    visible: win.video
+                    readonly property string a: Prefs.data.recAudio || "none"
+                    icon: a === "none" ? "volume-x" : a === "mic" ? "mic" : "volume-2"
+                    on: a === "both"
+                    tip: "Sound: " + ({ none: "none", system: "what you hear", mic: "the microphone", both: "what you hear and the microphone" })[a] + " · S"
+                    onClicked: win.cycleAudio()
+                }
+                Rectangle { visible: !win.video; width: 1; height: Theme.px(22); anchors.verticalCenter: parent.verticalCenter; color: Theme.ink4 }
+                ToolButton { visible: !win.video; icon: "scan-text"; tip: "Copy the text in it · Ctrl Shift C"; onClicked: win.copyText() }
+                ToolButton { visible: !win.video; icon: "scan-search"; tip: "Search the picture with Google Lens (sends it to Google)"; onClicked: win.finish("lens") }
+                ToolButton { visible: !win.video; icon: "pencil"; tip: "Edit · E"; onClicked: win.finish("edit") }
+                Rectangle { visible: !win.video; width: 1; height: Theme.px(22); anchors.verticalCenter: parent.verticalCenter; color: Theme.ink4 }
+                ToolButton { visible: !win.video; icon: "copy"; tip: "Copy only · Ctrl C"; onClicked: win.finish("copy") }
+                ToolButton { visible: !win.video; icon: "save"; tip: "Save only · Ctrl S"; onClicked: win.finish("save") }
+                ToolButton {
+                    visible: !win.video
                     icon: "check"; on: true
                     tip: (Prefs.data.shotCopy && Prefs.data.shotDisk ? "Copy and save" : Prefs.data.shotDisk ? "Save" : "Copy") + " · Enter"
+                    onClicked: win.finish("done")
+                }
+                ToolButton {
+                    visible: win.video
+                    icon: "circle-dot"; on: true; danger: true
+                    tip: "Start recording " + (win.sel ? "the region" : "the whole screen") + " · Enter"
                     onClicked: win.finish("done")
                 }
                 ToolButton { icon: "x"; tip: "Close · Esc"; onClicked: Shot.close() }
@@ -472,6 +502,8 @@ Lazy {
                     return win.picked.length ? win.picked.length + (win.picked.length === 1 ? " word" : " words") + " · Ctrl C copies"
                                              : "Drag across words · double-click a line · drag over empty space for a band";
                 }
+                if (win.video) return win.sel ? "Enter starts recording it · drag the grips · Super Shift R again stops"
+                                              : "Drag what to record or click a window · Space records the whole screen";
                 return win.sel ? "Enter keeps it · drag the grips · arrows nudge, Shift resizes"
                                : "Drag a region or click a window · Space for the whole screen";
             }
@@ -506,9 +538,10 @@ Lazy {
                 const ctrl = ev.modifiers & Qt.ControlModifier, shift = ev.modifiers & Qt.ShiftModifier;
                 const k = ev.key;
                 if (k === Qt.Key_Escape) win.stepBack();
+                else if (win.video && (k === Qt.Key_C || k === Qt.Key_S && !ctrl || k === Qt.Key_E || k === Qt.Key_P)) { if (k === Qt.Key_S) win.cycleAudio(); }
                 else if (ctrl && shift && k === Qt.Key_C) win.copyText();
                 else if (ctrl && k === Qt.Key_C) { if (win.mode === "text" && win.picked.length) win.copyText(); else win.finish("copy"); }
-                else if (ctrl && k === Qt.Key_S) win.finish("save");
+                else if (ctrl && k === Qt.Key_S) { if (!win.video) win.finish("save"); }
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (win.mode === "text" && win.picked.length) win.copyText(); else win.finish("done"); }
                 else if (k === Qt.Key_Space) { win.sel = null; win.finish("done"); }
                 else if (k === Qt.Key_E) win.finish("edit");
@@ -516,6 +549,7 @@ Lazy {
                 else if (ctrl && k === Qt.Key_A) { if (win.mode === "text" && Shot.words.length) { win.clearText(); win.ta = 0; win.tb = Shot.words.length - 1; } }
                 else if (k === Qt.Key_T) win.setMode("text");
                 else if (k === Qt.Key_A) win.setMode("area");
+                else if (k === Qt.Key_V) win.setMode("video");
                 else if (win.sel && (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Up || k === Qt.Key_Down)) {
                     const d = (ctrl ? 10 : 1) * Math.max(1, Math.round(win.k));
                     const dx = k === Qt.Key_Left ? -d : k === Qt.Key_Right ? d : 0, dy = k === Qt.Key_Up ? -d : k === Qt.Key_Down ? d : 0;

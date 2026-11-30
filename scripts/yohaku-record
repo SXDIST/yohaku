@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Screen recording for the shell (shell/services/Shot.qml). The recorder runs on its own, not as the shell's
+# child, so a restart of the shell does not cut the file; its state lives in $XDG_RUNTIME_DIR/yohaku/rec.
+#
+#   yohaku-record start OUT FPS AUDIO CODEC RECORDER OUTPUT [X,Y WxH]
+#       AUDIO none|system|mic|both · CODEC auto|cpu · RECORDER auto|gsr|wf · OUTPUT the screen's name;
+#       with a region (global logical px) only that part, else the whole screen
+#   yohaku-record pause     pause, or go on (the recorders cannot pause: each run is a piece, glued at the end)
+#   yohaku-record stop      {"path", "poster"} or {"error"}
+#   yohaku-record state     {"on", "paused", "path", "since" (ms, the running piece's start), "acc" (ms before it)}
+#
+# gpu-screen-recorder when it is there (from the GPU straight into the encoder, next to no CPU), else
+# wf-recorder (H.264 on NVENC or VA-API when the GPU has them, x264 else). ffmpeg glues the pieces and takes
+# the poster the thumbnail shows.
+set -u
+D="${XDG_RUNTIME_DIR:-/tmp}/yohaku/rec"
+mkdir -p "$D"
+LOG="$D/log"
+
+json() { python3 -c 'import json,sys; a=sys.argv[1:]; print(json.dumps(dict(zip(a[::2], a[1::2]))))' "$@"; }
+alive() { [ -f "$D/pid" ] && kill -0 "$(cat "$D/pid")" 2>/dev/null; }
+now_ms() { date +%s%3N; }
+
+# one piece into FILE, as the saved settings say
+piece() {
+  local file=$1 rec fps audio codec output geom
+  rec=$(cat "$D/recorder"); fps=$(cat "$D/fps"); audio=$(cat "$D/audio"); codec=$(cat "$D/codec")
+  output=$(cat "$D/output"); geom=$(cat "$D/geom" 2>/dev/null || true)
+  if [ "$rec" = gsr ]; then
+    local where=$output
+    if [ -n "$geom" ]; then
+      local x y w h; read -r x y w h < <(echo "$geom" | tr ',x' '  ')
+      where="${w}x${h}+${x}+${y}"
+    fi
+    local enc=(-k h264); [ "$codec" = cpu ] && enc+=(-encoder cpu)
+    local aud=()
+    case $audio in system) aud=(-a default_output) ;; mic) aud=(-a default_input) ;; both) aud=(-a "default_output|default_input") ;; esac
+    setsid gpu-screen-recorder -w "$where" -f "$fps" -c mp4 "${enc[@]}" -ac aac -q high -v no "${aud[@]}" -o "$file" >>"$LOG" 2>&1 &
+  else
+    local enc
+    if [ "$codec" = cpu ]; then enc=(-c libx264 -p crf=23 -p preset=veryfast)
+    elif [ -e /proc/driver/nvidia/version ]; then enc=(-c h264_nvenc -p cq=23 -p preset=p4 -p g="$fps" -b 0)   # a keyframe a second: seeking works
+    elif compgen -G "/dev/dri/renderD*" >/dev/null; then enc=(-c h264_vaapi -d "$(compgen -G '/dev/dri/renderD*' | head -n1)")
+    else enc=(-c libx264 -p crf=23 -p preset=veryfast); fi
+    local aud=()
+    case $audio in
+      system|both) aud=(--audio="$(pactl get-default-sink 2>/dev/null).monitor") ;;   # one device: what you hear
+      mic) aud=(--audio="$(pactl get-default-source 2>/dev/null)") ;;
+    esac
+    local where=(-o "$output"); [ -n "$geom" ] && where=(-g "$geom")
+    setsid wf-recorder "${where[@]}" -f "$file" -r "$fps" -D "${enc[@]}" "${aud[@]}" -y >>"$LOG" 2>&1 &
+  fi
+  echo $! >"$D/pid"
+  now_ms >"$D/since"
+  echo "$file" >>"$D/parts"
+}
+
+# end the running piece: the recorders finish the file on SIGINT
+end_piece() {
+  local pid; pid=$(cat "$D/pid")
+  kill -INT "$pid" 2>/dev/null
+  for _ in $(seq 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+  kill -KILL "$pid" 2>/dev/null
+  echo $(( $(cat "$D/acc" 2>/dev/null || echo 0) + $(now_ms) - $(cat "$D/since") )) >"$D/acc"
+  rm -f "$D/pid" "$D/since"
+}
+
+case ${1:-} in
+start)
+  [ $# -ge 7 ] || { echo "yohaku-record start OUT FPS AUDIO CODEC RECORDER OUTPUT [GEOM]" >&2; exit 2; }
+  if alive || [ -f "$D/paused" ]; then json error "already recording"; exit 1; fi
+  out=$2 rec=$6
+  if [ "$rec" = auto ]; then command -v gpu-screen-recorder >/dev/null && rec=gsr || rec=wf; fi
+  [ "$rec" = gsr ] && ! command -v gpu-screen-recorder >/dev/null && rec=wf
+  if [ "$rec" = wf ] && ! command -v wf-recorder >/dev/null; then json error "no recorder"; exit 1; fi
+  mkdir -p "$(dirname "$out")" || { json error "the folder cannot be made"; exit 1; }
+  rm -f "$D"/{parts,acc,paused,geom,since,pid}
+  : >"$LOG"
+  echo "$out" >"$D/out"; echo "$rec" >"$D/recorder"; echo "$3" >"$D/fps"; echo "$4" >"$D/audio"; echo "$5" >"$D/codec"
+  echo "$7" >"$D/output"; [ -n "${8:-}" ] && echo "$8" >"$D/geom"
+  piece "$out"
+  sleep 0.8
+  if ! alive; then
+    err=$(grep -v '^\s*$' "$LOG" | tail -n 2 | tr '\n' ' ')
+    rm -f "$D"/{parts,pid,since,out}
+    json error "${err:-the recorder stopped at once}"; exit 1
+  fi
+  json path "$out" recorder "$rec" ;;
+pause)
+  if [ -f "$D/paused" ]; then
+    rm -f "$D/paused"
+    out=$(cat "$D/out"); n=$(( $(wc -l <"$D/parts") + 1 ))
+    piece "$(dirname "$out")/.$(basename "${out%.*}")-$n.mp4"
+  elif alive; then end_piece; touch "$D/paused"; fi ;;
+stop)
+  if ! alive && [ ! -f "$D/paused" ]; then json error "not recording"; exit 1; fi
+  alive && end_piece
+  out=$(cat "$D/out")
+  if [ "$(wc -l <"$D/parts")" -gt 1 ]; then
+    list="$D/concat.txt" glued="$(dirname "$out")/.$(basename "${out%.*}")-all.mp4"
+    while IFS= read -r f; do [ -s "$f" ] && printf "file '%s'\n" "${f//\'/\'\\\'\'}"; done <"$D/parts" >"$list"
+    if ffmpeg -nostdin -loglevel error -y -f concat -safe 0 -i "$list" -c copy "$glued" >>"$LOG" 2>&1; then
+      mv -f "$glued" "$out"; tail -n +2 "$D/parts" | while IFS= read -r f; do rm -f "$f"; done
+    else rm -f "$glued"; fi
+    rm -f "$list"
+  fi
+  rm -f "$D"/{parts,acc,paused,geom,since,pid,out,recorder,fps,audio,codec,output}
+  rm -f "$D"/poster-*.jpg                     # the last one's poster is enough
+  [ -s "$out" ] || { json error "nothing was recorded: $(tail -n 1 "$LOG")"; exit 1; }
+  poster="$D/poster-$(date +%s%N).jpg"
+  ffmpeg -nostdin -loglevel error -y -ss 0.4 -i "$out" -frames:v 1 -vf "scale='min(720,iw)':-2" "$poster" >>"$LOG" 2>&1 \
+    || ffmpeg -nostdin -loglevel error -y -i "$out" -frames:v 1 -vf "scale='min(720,iw)':-2" "$poster" >>"$LOG" 2>&1 || poster=""
+  json path "$out" poster "$poster" ;;
+state)
+  if alive || [ -f "$D/paused" ]; then
+    json on 1 paused "$([ -f "$D/paused" ] && echo 1 || echo 0)" path "$(cat "$D/out")" since "$(cat "$D/since" 2>/dev/null || echo 0)" \
+         acc "$(cat "$D/acc" 2>/dev/null || echo 0)" geom "$(cat "$D/geom" 2>/dev/null)" output "$(cat "$D/output")"
+  else
+    # a recorder that died by itself leaves its file: kept as it is
+    rm -f "$D/pid"
+    json on 0
+  fi ;;
+*) sed -n '2,14s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac

@@ -314,7 +314,7 @@ const PAGES = [
 { id: "shortcuts", group: "Windows", icon: "command", title: "Shortcuts", sub: "A letter opens what starts with it; with Shift the window goes along. Click a shortcut and press new keys: Esc cancels, Backspace clears it, a key another action had moves here.",
   groups: B.ALL.map(g => ({ title: g.group, rows: g.items.map(it => ({ t: "bind", id: it.id, title: it.title, sub: it.fixed ? "The key on the keyboard" : it.sub,
                                                                        kw: "shortcut keybind hotkey " + B.pretty(it.def).join(" ") })) })) },
-{ id: "screenshots", group: "Windows", icon: "camera", title: "Screenshots", sub: "Super Shift S or Print freezes the screen: drag a region, click a window, or pick its text. Shift Print keeps the whole screen, Alt Print the window.",
+{ id: "screenshots", group: "Windows", icon: "camera", title: "Screenshots and recording", sub: "Super Shift S or Print freezes the screen: drag a region, click a window, or pick its text. Shift Print keeps the whole screen, Alt Print the window. Super Shift R records; again stops.",
   groups: [
     { title: "Keeping", rows: [
         { t: "switch", key: "shotCopy", title: "Copy to the clipboard", sub: "Ready to paste", kw: "clipboard paste" },
@@ -331,6 +331,14 @@ const PAGES = [
           opts: [["", "The system's language"], ["en", "English"], ["ru", "Russian"], ["uk", "Ukrainian"], ["de", "German"], ["fr", "French"], ["es", "Spanish"],
                  ["it", "Italian"], ["pt", "Portuguese"], ["pl", "Polish"], ["tr", "Turkish"], ["ja", "Japanese"], ["ko", "Korean"], ["zh-CN", "Chinese"]] },
         { t: "note", title: "In the editor (E on the frozen screen, or a click on the thumbnail): pen, marker, arrows, boxes, numbers, text, pixelate, crop, turn. Its eye hides mail addresses, phone and card numbers and keys by itself." },
+    ] },
+    { title: "Recording", rows: [
+        { t: "text", key: "recordDir", title: "Folder", placeholder: "~/Videos", kw: "video recording folder path" },
+        { t: "seg", key: "recAudio", title: "Sound", sub: "What you hear, the microphone, or both. S switches it on the frozen screen", opts: [["none", "None"], ["system", "System"], ["mic", "Mic"], ["both", "Both"]], kw: "audio microphone sound" },
+        { t: "seg", key: "recFps", title: "Frames per second", opts: [[30, "30"], [60, "60"]], kw: "fps framerate" },
+        { t: "seg", key: "recCodec", title: "Encoder", sub: "The graphics card's H.264 costs next to no CPU; the processor's works everywhere", opts: [["auto", "Graphics card"], ["cpu", "Processor"]], kw: "codec nvenc vaapi x264 h264" },
+        { t: "button", title: "The folder", btns: (P) => [["Open", R => R.detached(["sh", "-c", 'f=$1; case $f in "~"*) f=$HOME${f#"~"};; esac; mkdir -p -- "$f" && exec xdg-open "$f"', "sh", P.recordDir || "~/Videos"])]] },
+        { t: "note", title: "gpu-screen-recorder is used when it is installed (straight from the graphics card), else wf-recorder. While a region records, a frame round it has pause and stop; the bar shows REC, a click on it stops." },
     ] },
   ] },
 

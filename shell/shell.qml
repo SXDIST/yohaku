@@ -65,6 +65,7 @@ ShellRoot {
     Capture {}
     ShotCard {}
     Editor {}
+    RecFrame {}
 
     // qs -p <shell> ipc call yohaku <function> [arg]   (niri binds call these)
     IpcHandler {
@@ -80,6 +81,8 @@ ShellRoot {
         function player(): void { Ui.toggle("player"); }
         // yohaku shot [screen|window|edit FILE]: the overlay, or the whole screen / the focused window at once
         function shot(kind: string, arg: string): void { Shot.take(kind, arg); }
+        // yohaku record [pause|stop]: Video on the frozen screen, or stop the running recording; pause / go on
+        function record(what: string): void { if (what === "pause") Shot.recPause(); else if (what === "stop") Shot.recStop(); else Shot.take("record", ""); }
         // Settings, at a page ("" = the last one; "bar", "keyboard"…); a second call closes it.
         // "/words" opens it searching for them
         function settings(page: string): void { Ui.settingsAt(page); }
