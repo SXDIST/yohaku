@@ -53,6 +53,11 @@ binds {
     Mod+L repeat=false { spawn "yohaku" "lock"; }
     Mod+Slash repeat=false { spawn "yohaku" "keys"; }
     Mod+Shift+Slash repeat=false { spawn "yohaku" "keys"; }      // Super+? finds it too
+    // niri reads a key in the current layout, and in Russian (Ukrainian, Belarusian, Hebrew) the "/" key is
+    // "period": without these Super+/ does nothing there. On a Latin layout Super+. opens the sheet too.
+    // binds.js (ALIAS) clears these when Settings moves the sheet to another key.
+    Mod+Period repeat=false { spawn "yohaku" "keys"; }
+    Mod+Shift+Period repeat=false { spawn "yohaku" "keys"; }
 
     // apps
     Mod+T { spawn "kitty"; }

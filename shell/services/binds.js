@@ -80,6 +80,10 @@ const ALL = GROUPS.map(([group, items]) => ({ group, items: items.map(([id, titl
 const BY_ID = {};
 for (const g of ALL) for (const it of g.items) BY_ID[it.id] = it;
 
+// more keys niri/config.kdl binds to an item, not shown in Settings: they go with its default key, so
+// moving the item clears them too. Super+?, and the "/" key as niri reads it in a Cyrillic layout ("period")
+const ALIAS = { hotkeys: ["Mod+Shift+Slash", "Mod+Period", "Mod+Shift+Period"] };
+
 function keyOf(id, binds) { return binds && Object.prototype.hasOwnProperty.call(binds, id) ? binds[id] : BY_ID[id].def; }
 
 // "spawn $terminal" → spawn "kitty" "--single-instance" (a command line split on spaces, quotes kept)
@@ -114,7 +118,9 @@ function kdl(binds, env) {
         const key = keyOf(it.id, binds), act = action(it, env);
         const defAct = action(it, env.defaults);
         const moved = key !== it.def;
-        if (moved && it.def && !taken[it.def]) rows.push(`    ${it.def} { spawn "true"; }`);
+        if (moved && it.def)
+            for (const old of [it.def].concat(ALIAS[it.id] || []))
+                if (!taken[old]) rows.push(`    ${old} { spawn "true"; }`);
         if (key && act && (moved || act !== defAct)) rows.push(`    ${key}${it.once ? " repeat=false" : ""}${it.fixed ? " allow-when-locked=true" : ""} { ${act} }`);
     }
     return rows.length ? "binds {\n" + rows.join("\n") + "\n}\n" : "";

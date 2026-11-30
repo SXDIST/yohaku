@@ -114,12 +114,22 @@ Lazy {
             // centred on the whole sheet; while filtering the top stays put and the panel shrinks upward
             property real top0: 0
             onHeightChanged: if (!win.query) top0 = Math.round((win.height - height) / 2)
-            y: (win.query ? top0 : Math.round((parent.height - height) / 2)) + (lazy.shown ? 0 : Theme.px(10))
+            y: win.query ? top0 : Math.round((parent.height - height) / 2)
             opacity: lazy.shown ? 1 : 0
             clip: true
-            Behavior on y { NumberAnimation { duration: lazy.shown ? Theme.mSlow : Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: lazy.shown ? Theme.easeEmph : Theme.easeOut } }
             Behavior on opacity { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.OutCubic } }
-            Behavior on height { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            // the sheet lays itself out after the window is made: animating that grew the panel from the head
+            // down and moved it up while it opened. Height animates only once the entry is over (filtering).
+            property bool settled: false
+            Timer { running: lazy.shown; interval: Theme.mSlow; onTriggered: panel.settled = true }
+            Behavior on height { enabled: panel.settled; NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            // the entry: the panel rises into place as the launcher does (a transform, so it never touches the
+            // layout), then the words type themselves as the OSD's do: the title, the filter's hint, each
+            // group's name in reading order with its rows coming in line by line under it
+            transform: Translate {
+                y: lazy.shown ? 0 : Theme.px(10)
+                Behavior on y { NumberAnimation { duration: lazy.shown ? Theme.mSlow : Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: lazy.shown ? Theme.easeEmph : Theme.easeOut } }
+            }
             MouseArea { anchors.fill: parent }   // clicks on the panel don't reach the scrim
 
             Column {
@@ -128,11 +138,19 @@ Lazy {
                 // head: the title, and a filter line that takes whatever is typed
                 Item {
                     width: parent.width; height: Theme.px(92)
-                    Text {
+                    Typed {
                         id: title
                         x: Theme.px(36); anchors.verticalCenter: parent.verticalCenter
-                        text: "Shortcuts"
-                        color: Theme.ink; font.family: Theme.fDisplay; font.pixelSize: Theme.px(34); font.weight: Font.Light
+                        text: titleTyper.typed
+                        font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(34), weight: Font.Light })
+                        Typer { id: titleTyper; target: "Shortcuts"; on: lazy.shown; step: 46 }
+                        // a hairline caret while it types, fading once the word is whole (the OSD's)
+                        Rectangle {
+                            x: parent.advance + Theme.px(5); anchors.verticalCenter: parent.verticalCenter
+                            width: 1; height: Theme.px(28); color: Theme.ink
+                            opacity: titleTyper.running ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
+                        }
                     }
                     Icon {
                         id: glass
@@ -151,11 +169,14 @@ Lazy {
                             color: Theme.ink; selectionColor: Theme.ink4; selectedTextColor: Theme.ink
                             font.family: Theme.fUi; font.pixelSize: Theme.px(14)
                             clip: true
-                            Text {
+                            // the hint types once the title is whole
+                            Typed {
                                 visible: !input.text
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Type to filter"
-                                color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(14); font.italic: true
+                                text: hintTyper.typed
+                                font: Qt.font({ family: Theme.fUi, pixelSize: Theme.px(14), italic: true })
+                                color: Theme.ink3
+                                Typer { id: hintTyper; target: "Type to filter"; on: titleTyper.typed === titleTyper.target; step: 30 }
                             }
                             Keys.onPressed: ev => {
                                 if (ev.key === Qt.Key_Escape) { if (input.text) input.text = ""; else Ui.close(); }
@@ -182,11 +203,14 @@ Lazy {
                         id: sheet
                         width: body.width
                         implicitHeight: Math.max(Theme.px(80), cols.implicitHeight + Theme.px(56))
-                        Text {
+                        // typed too: a changed filter backspaces to what the two share and types the rest
+                        Typed {
                             visible: !win.shown.length
                             x: Theme.px(36); y: Theme.px(28)
-                            text: "No shortcut for “" + input.text.trim() + "”."
-                            color: Theme.ink2; font.family: Theme.fDisplay; font.pixelSize: Theme.px(18); font.italic: true
+                            text: emptyTyper.typed
+                            font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(18), italic: true })
+                            color: Theme.ink2
+                            Typer { id: emptyTyper; target: win.shown.length ? "" : "No shortcut for “" + input.text.trim() + "”."; step: 24 }
                         }
                         Row {
                             id: cols
@@ -198,6 +222,7 @@ Lazy {
                                 Column {
                                     id: column
                                     required property var modelData
+                                    required property int index
                                     width: cols.colW
                                     spacing: Theme.px(26)
                                     Repeater {
@@ -205,19 +230,56 @@ Lazy {
                                         Column {
                                             id: group
                                             required property var modelData
+                                            required property int index
                                             width: column.width
+                                            // on open the groups start one after another in reading order (across, then
+                                            // down): the name types, the rows come in under it. A filtered sheet is at once
+                                            property bool started: false
+                                            Component.onCompleted: { if (panel.settled) { started = true; nameTyper.finish(); } else arrive.start(); }
+                                            SequentialAnimation {
+                                                id: arrive
+                                                PauseAnimation { duration: Math.round((140 + (group.index * win.columns + column.index) * 36) * Theme._m) }
+                                                ScriptAction { script: group.started = true }
+                                            }
                                             Item {
                                                 width: parent.width; height: Theme.px(26)
-                                                Label { id: gl; anchors.verticalCenter: parent.verticalCenter; text: group.modelData.group }
-                                                Rectangle { x: gl.width + Theme.px(12); anchors.verticalCenter: parent.verticalCenter
-                                                            width: parent.width - x; height: 1; color: Theme.ink5 }
+                                                Typed {
+                                                    id: groupName
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: nameTyper.typed
+                                                    // Label's face
+                                                    font: Qt.font({ family: Theme.fUi, pixelSize: Theme.tLabel, weight: Font.Medium,
+                                                                    capitalization: Font.AllUppercase, letterSpacing: Theme.tLabel * Theme.trackLabel })
+                                                    color: Theme.ink3
+                                                    renderType: Text.NativeRendering
+                                                    Typer { id: nameTyper; target: group.started ? group.modelData.group : ""; step: 26 }
+                                                    TextMetrics { id: nameWhole; font: groupName.font; text: group.modelData.group }
+                                                }
+                                                // the rule waits where the whole name ends
+                                                Rectangle { x: nameWhole.advanceWidth + Theme.px(12); anchors.verticalCenter: parent.verticalCenter
+                                                            width: parent.width - x; height: 1; color: Theme.ink5
+                                                            opacity: group.started ? 1 : 0
+                                                            Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } } }
                                             }
                                             Repeater {
                                                 model: group.modelData.rows
                                                 Item {
                                                     id: line
                                                     required property var modelData
+                                                    required property int index
                                                     width: group.width; height: Theme.px(32)
+                                                    // line by line once the group starts: a soft rise, as Typed's characters
+                                                    transform: Translate { id: rise }
+                                                    Component.onCompleted: if (!panel.settled) { opacity = 0; rise.y = Theme.px(3); }
+                                                    Connections { target: group; function onStartedChanged() { if (group.started && line.opacity < 1) come.start(); } }
+                                                    SequentialAnimation {
+                                                        id: come
+                                                        PauseAnimation { duration: Math.round((90 + line.index * 34) * Theme._m) }
+                                                        ParallelAnimation {
+                                                            NumberAnimation { target: line; property: "opacity"; to: 1; duration: Theme.mBase; easing.type: Easing.OutCubic }
+                                                            NumberAnimation { target: rise; property: "y"; to: 0; duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
+                                                        }
+                                                    }
                                                     Text {
                                                         anchors.verticalCenter: parent.verticalCenter
                                                         width: parent.width - keys.width - Theme.px(12)

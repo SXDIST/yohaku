@@ -10,6 +10,7 @@ Item {
     property string text: ""
     property font font
     property color color: Theme.ink
+    property int renderType: Text.QtRendering     // NativeRendering for small labels, as Label draws them
     readonly property real advance: whole.advanceWidth
 
     implicitWidth: whole.advanceWidth
@@ -46,6 +47,7 @@ Item {
                 property bool on: false
                 font: root.font
                 color: root.color
+                renderType: root.renderType
                 opacity: on ? 1 : 0
                 y: on ? 0 : Theme.px(3)
                 Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }

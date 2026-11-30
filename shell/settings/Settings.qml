@@ -72,7 +72,7 @@ Lazy {
             Keys.onPressed: ev => {
                 const ctrl = ev.modifiers & Qt.ControlModifier;
                 if (ctrl && ev.key === Qt.Key_Z) win.undo();
-                else if ((ctrl && ev.key === Qt.Key_F) || ev.key === Qt.Key_Slash) query.forceActiveFocus();
+                else if ((ctrl && ev.key === Qt.Key_F) || ev.key === Qt.Key_Slash || ev.nativeScanCode === 61 && !ctrl) query.forceActiveFocus();      // 61: the "/" key in any layout
                 else if (ctrl && ev.key === Qt.Key_PageDown || !ctrl && ev.key === Qt.Key_Down && !query.text) win.step(1);
                 else if (ctrl && ev.key === Qt.Key_PageUp || !ctrl && ev.key === Qt.Key_Up && !query.text) win.step(-1);
                 else if (ev.key === Qt.Key_PageDown) flick.scrollBy(flick.height * 0.85);
