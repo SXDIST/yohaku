@@ -19,20 +19,43 @@ Scope {
     readonly property bool on: Prefs.data.dictCard
     readonly property bool top: Prefs.data.dictPlace === "top"
     readonly property bool want: on && !Ui.locked && (Dictation.active || !!Dictation.result)
+    // the card goes as it came, in reverse: the word backspaces away (near the pace it typed), then the card fades
+    property bool erasing: false
     // the OSD steps up while this sits at the bottom (osd/Osd.qml)
     readonly property bool atBottom: lazy.active && !top
     readonly property real cardH: Theme.px(48)
 
     // what the card says, typed like the OSD's words: the old text backspaces to the shared start, the new types on
     readonly property bool liveOn: Dictation.liveLang !== ""
-    readonly property bool wordsShown: Dictation.active ? Dictation.liveLine !== "" : !!Dictation.result && Dictation.result.kind === "ok" && Dictation.typedText !== ""
-    readonly property string target: Dictation.active && Dictation.liveLine ? Dictation.liveLine
-        : Dictation.listening ? "Listening" : Dictation.busy ? "Writing"
-        : root.wordsShown ? Dictation.typedText : Dictation.resultText
+    // functions, not bindings: read in onTargetChanged, a binding changed in the same step can still be stale
+    function wordsNow() { return Dictation.active ? Dictation.liveLine !== "" : !!Dictation.result && Dictation.result.kind === "ok" && Dictation.typedText !== ""; }
+    function targetNow() {
+        return Dictation.active && Dictation.liveLine ? Dictation.liveLine
+            : Dictation.listening ? "Listening" : Dictation.busy ? "Writing"
+            : wordsNow() ? Dictation.typedText : Dictation.resultText;
+    }
+    // while it erases, the card keeps the room of what it last said (it does not shrink under the backspacing)
+    // (and its mark: the × and the signal colour of a bad end stay while it goes)
+    property string kept: ""
+    property bool keptWords: false
+    property string keptBad: ""             // "", "x" or "mic-off"
+    function badNow() { const r = Dictation.result; return !r || r.kind === "ok" ? "" : r.kind === "off" ? "mic-off" : "x"; }
+    readonly property string bad: erasing ? keptBad : badNow()
+    readonly property bool wordsShown: erasing ? keptWords : wordsNow()
+    readonly property string target: erasing ? "" : targetNow()
+    readonly property string room: erasing ? kept : target
     property string typed: ""
-    onTargetChanged: kick()
-    onWantChanged: if (want) { typed = ""; kick(); }
+    onTargetChanged: {
+        const t = targetNow();
+        if (!erasing && t !== "") { kept = t; keptWords = wordsNow(); keptBad = badNow(); }
+        kick();
+    }
+    onWantChanged: {
+        if (want) { if (!erasing) typed = ""; erasing = false; kick(); }
+        else if (typed !== "" && Theme._m > 0) { erasing = true; kick(); }
+    }
     function kick() {
+        if (!want && !erasing) return;
         if (Theme._m === 0) { typed = target; return; }
         if (!typer.running) typer.start();
     }
@@ -44,7 +67,11 @@ Scope {
         // words never lag more than half a second
         onTriggered: {
             const t = root.target, d = root.typed;
-            if (!t.startsWith(d)) {
+            if (root.erasing) {
+                root.typed = d.slice(0, d.length - Math.max(1, Math.ceil(d.length / 12)));
+                interval = Math.round(35 * Theme._m);
+                if (root.typed === "") { stop(); root.erasing = false; }
+            } else if (!t.startsWith(d)) {
                 let k = 0;
                 while (k < d.length && d[k] === t[k]) k++;
                 root.typed = d.slice(0, d.length - Math.max(1, Math.ceil((d.length - k) / 8)));
@@ -58,7 +85,7 @@ Scope {
 
     Lazy {
         id: lazy
-        want: root.want
+        want: root.want || root.erasing
         PanelWindow {
             id: win
             screen: Ui.screen
@@ -89,8 +116,8 @@ Scope {
                 y: lazy.shown ? (root.top ? 0 : Theme.px(12)) : (root.top ? -Theme.px(8) : Theme.px(20))
                 opacity: lazy.shown ? 1 : 0
                 Behavior on width { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph } }
-                Behavior on y { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.BezierSpline; easing.bezierCurve: lazy.shown ? Theme.easeEmph : Theme.easeOut } }
-                Behavior on opacity { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.OutCubic } }
+                Behavior on y { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: lazy.shown ? Theme.easeEmph : Theme.easeOut } }
+                Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
                 clip: true
 
                 // the pointer over it: the card lifts; a click stops and writes what was said
@@ -153,8 +180,8 @@ Scope {
                             visible: !box.live
                             anchors.centerIn: parent
                             size: Theme.px(15)
-                            name: Dictation.resultBad ? (Dictation.result && Dictation.result.kind === "off" ? "mic-off" : "x") : "check"
-                            color: Dictation.resultBad ? Theme.signal : Theme.ink
+                            name: root.bad || "check"
+                            color: root.bad ? Theme.signal : Theme.ink
                         }
                     }
 
@@ -180,9 +207,9 @@ Scope {
                             Behavior on x { NumberAnimation { duration: Theme.mFast; easing.type: Easing.OutCubic } }
                             text: root.typed
                             font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(15), weight: Font.Light, italic: true })
-                            color: Dictation.resultBad && !box.live ? Theme.signal : root.wordsShown && !box.live ? Theme.ink2 : Theme.ink
+                            color: root.bad && !box.live ? Theme.signal : root.wordsShown && !box.live ? Theme.ink2 : Theme.ink
                             Behavior on color { ColorAnimation { duration: Theme.mBase } }
-                            TextMetrics { id: metrics; font: word.font; text: root.wordsShown ? "" : root.target }
+                            TextMetrics { id: metrics; font: word.font; text: root.wordsShown ? "" : root.room }
                             Rectangle {
                                 x: parent.advance + Theme.px(3)
                                 anchors.verticalCenter: parent.verticalCenter

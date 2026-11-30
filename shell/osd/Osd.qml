@@ -17,14 +17,17 @@ Scope {
 
     property bool armed: false      // nothing at startup: values settle first
     Timer { running: true; interval: 2000; onTriggered: osd.armed = true }
-    Timer { id: hide; interval: Prefs.osdMs; onTriggered: osd.want = false }
+    // time's up: the words backspace away first, then the panel goes (`closing`), as it came in reverse
+    Timer { id: hide; interval: Prefs.osdMs; onTriggered: { osd.closing = true; osd.kick(); } }
+    property bool closing: false
 
-    function show(k) { if (!(want && kind === k)) typed = ""; kind = k; want = true; hide.restart(); kick(); }
+    function show(k) { closing = false; if (!(want && kind === k)) typed = ""; kind = k; want = true; hide.restart(); kick(); }
     function brightness(percent) { level = Math.max(0, Math.min(1, percent / 100)); pop("brightness"); }
     function pop(k) {
         if (!armed || Ui.locked || !Prefs.osd) return;
         // a device change also changes the volume: the output view already shows it, keep it
-        if (k === "volume" && kind === "output" && want) { hide.restart(); return; }
+        if (k === "volume" && kind === "output" && want && !closing) { hide.restart(); return; }
+        closing = false;
         // a fresh panel types from empty; a panel already showing this value types on from what it shows
         const same = kind === k || (kind === "output" && k === "volume") || (kind === "volume" && k === "output");
         if (!(want && same)) typed = "";
@@ -35,13 +38,13 @@ Scope {
     // the layout name and the level number type themselves: the old text backspaces to the shared start,
     // the new one types on. A run of changes (a scrolled volume) is chased by one running typer.
     readonly property string layoutName: Niri.layouts[Niri.layoutIdx] || ""
-    readonly property string target: kind === "layout" ? layoutName
+    readonly property string target: closing ? "" : kind === "layout" ? layoutName
         : kind === "brightness" ? String(Math.round(level * 100))
         : kind === "volume" || kind === "output" ? String(Math.round(Audio.volume * 100)) : ""
     property string typed: ""
     onTargetChanged: kick()
     function kick() {
-        if (Theme._m === 0) { typed = target; return; }
+        if (Theme._m === 0) { typed = target; if (closing) want = false; return; }
         if (!typer.running) typer.start();
     }
     Timer {
@@ -50,9 +53,10 @@ Scope {
         interval: Math.round(48 * Theme._m)
         onTriggered: {
             const t = osd.target;
-            if (!t.startsWith(osd.typed)) { osd.typed = osd.typed.slice(0, -1); interval = Math.round(28 * Theme._m); }
+            // closing, it backspaces near the pace it typed
+            if (!t.startsWith(osd.typed)) { osd.typed = osd.typed.slice(0, -1); interval = Math.round((osd.closing ? 38 : 28) * Theme._m); }
             else if (osd.typed.length < t.length) { osd.typed = t.slice(0, osd.typed.length + 1); interval = Math.round(48 * Theme._m); }
-            else stop();
+            else { stop(); if (osd.closing) osd.want = false; }
         }
     }
 
@@ -110,8 +114,8 @@ Scope {
                 height: Math.max(Theme.px(48), body.implicitHeight + Theme.s4 * 2)
                 y: lazy.shown ? 0 : Theme.px(8)
                 opacity: lazy.shown ? 1 : 0
-                Behavior on y { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.BezierSpline; easing.bezierCurve: lazy.shown ? Theme.easeEmph : Theme.easeOut } }
-                Behavior on opacity { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.OutCubic } }
+                Behavior on y { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: lazy.shown ? Theme.easeEmph : Theme.easeOut } }
+                Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
                 Behavior on height { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                 Column {

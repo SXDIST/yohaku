@@ -9,6 +9,9 @@ import "pages.js" as P
 
 // Settings: everything in one window. A window of its own (niri floats it, see niri/config.kdl), so it
 // sits with the other windows, Alt Tabs and closes with Mod Q; it exists only while open.
+// Closed from the shell (its key again), its opening plays backwards before the window
+// goes: the words backspace, the pages leave line by line, the page fades (components/Reverse). Mod Q
+// closes the window at once.
 // Left: search and the pages; right: the page. Changes apply at once; Ctrl Z takes them back.
 //
 //   / or Ctrl F search · Esc leaves the search · ↑↓ or Ctrl PgUp/PgDn previous / next page ·
@@ -16,7 +19,7 @@ import "pages.js" as P
 Lazy {
     id: lazy
     want: Ui.settings
-    exitMs: 0
+    exitMs: Math.round(1800 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
 
     FloatingWindow {
         id: win
@@ -25,8 +28,12 @@ Lazy {
         implicitWidth: Theme.px(1360); implicitHeight: Theme.px(900)
         minimumSize: Qt.size(Theme.px(860), Theme.px(560))
         color: Theme.base
-        visible: true
-        onClosed: Ui.settings = false
+        // the window goes once its opening has played backwards (or at once, closed by niri)
+        property bool done: false
+        visible: !done
+        onClosed: { done = true; Ui.settings = false; }
+        Timer { running: body.reverse.out; interval: Theme.mBase; onTriggered: win.done = true }
+        Connections { target: body.reverse; function onOutChanged() { if (!body.reverse.out) win.done = false; } }
         Component.onDestruction: Edits.forget()
 
         property string niriV: ""
@@ -72,6 +79,8 @@ Lazy {
             id: body
             anchors.fill: parent
             focus: true
+            // what the typed words and arriving lines play backwards with (components/Typer, Arrive)
+            readonly property Reverse reverse: Reverse { leaving: !lazy.shown }
             Keys.onPressed: ev => {
                 const ctrl = ev.modifiers & Qt.ControlModifier;
                 if (ctrl && ev.key === Qt.Key_Z) win.undo();
@@ -200,16 +209,7 @@ Lazy {
                                         readonly property bool on: !query.text && win.page.id === modelData.id
                                         width: nav.width - 1; height: Theme.px(36)
                                         // as the window opens the pages come in line by line under the typed title
-                                        transform: Translate { id: rise }
-                                        Component.onCompleted: if (!win.settled) { opacity = 0; rise.y = Theme.px(3); come.start(); }
-                                        SequentialAnimation {
-                                            id: come
-                                            PauseAnimation { duration: Math.round((120 + (grp.index * 5 + item.index) * 26) * Theme._m) }
-                                            ParallelAnimation {
-                                                NumberAnimation { target: item; property: "opacity"; to: 1; duration: Theme.mBase; easing.type: Easing.OutCubic }
-                                                NumberAnimation { target: rise; property: "y"; to: 0; duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
-                                            }
-                                        }
+                                        Arrive { on: !win.settled; delay: 120 + (grp.index * 5 + item.index) * 26 }
                                         Rectangle {
                                             anchors.fill: parent
                                             color: item.on || hit.pressed ? Theme.press : hit.containsMouse ? Theme.hover : "transparent"
@@ -255,6 +255,9 @@ Lazy {
             Scroll {
                 id: flick
                 anchors { left: side.right; right: parent.right; top: parent.top; bottom: parent.bottom }
+                // the page came in first, so it goes last
+                opacity: body.reverse.out ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.InCubic } }
                 contentHeight: content.implicitHeight + Theme.px(44) + Theme.px(60)
                 clip: true
                 flickDeceleration: 4000; maximumFlickVelocity: 5000

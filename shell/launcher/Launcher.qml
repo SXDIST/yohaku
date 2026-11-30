@@ -16,6 +16,7 @@ import "search.js" as Search
 //   ⇧↵ with no match runs the query in a terminal
 Lazy {
     id: lazy
+    exitMs: Math.round(1800 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
     want: Ui.open === "launcher"
 
     PanelWindow {
@@ -26,7 +27,10 @@ Lazy {
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "yohaku-launcher"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        // closing takes about as long as opening: the keyboard and the pointer go back at once
+        WlrLayershell.keyboardFocus: panel.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+        mask: panel.leaving ? passThrough : null
+        property Region passThrough: Region {}
 
         readonly property int limit: 50
         readonly property int visibleRows: 7
@@ -156,20 +160,21 @@ Lazy {
         Rectangle {
             anchors.fill: parent
             color: Theme.scrim
-            opacity: lazy.shown ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.OutCubic } }
+            opacity: panel.gone ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
             MouseArea { anchors.fill: parent; onClicked: Ui.close() }
         }
 
         Panel {
             id: panel
+            leaving: !lazy.shown
             width: Theme.px(1240)
             height: col.implicitHeight
             x: Math.round((parent.width - width) / 2)
-            y: Theme.px(220) + (lazy.shown ? 0 : Theme.px(10))
-            opacity: lazy.shown ? 1 : 0
-            Behavior on y { NumberAnimation { duration: lazy.shown ? Theme.mSlow : Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: lazy.shown ? Theme.easeEmph : Theme.easeOut } }
-            Behavior on opacity { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.OutCubic } }
+            y: Theme.px(220) + (panel.gone ? Theme.px(10) : 0)
+            opacity: panel.gone ? 0 : 1
+            Behavior on y { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: panel.out ? Theme.easeOut : Theme.easeEmph } }
+            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
             MouseArea { anchors.fill: parent }   // clicks on the panel don't reach the scrim
 
             Column {
@@ -346,13 +351,8 @@ Lazy {
                                 required property int index
                                 readonly property bool current: ListView.isCurrentItem
                                 width: list.width; height: list.rowH
-                                // on open the rows arrive one after another, 24 ms apart
-                                Component.onCompleted: if (!win.settled) { opacity = 0; arrive.start(); }
-                                SequentialAnimation {
-                                    id: arrive
-                                    PauseAnimation { duration: 60 + row.index * 24 }
-                                    NumberAnimation { target: row; property: "opacity"; to: 1; duration: Theme.mBase; easing.type: Easing.OutCubic }
-                                }
+                                // on open the rows arrive one after another, 24 ms apart (and go back the same way on close)
+                                Arrive { on: !win.settled; delay: 60 + row.index * 24 }
                                 MouseArea {
                                     anchors.fill: parent
                                     hoverEnabled: true

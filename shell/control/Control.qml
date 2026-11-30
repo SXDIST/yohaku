@@ -17,6 +17,7 @@ import qs.services
 //   Esc back / close · Mod+C toggles
 Lazy {
     id: lazy
+    exitMs: Math.round(1800 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
     required property var bar          // the PanelWindow of this output's bar
     want: Ui.open === "control" && Ui.screen === bar.screen
 
@@ -28,7 +29,10 @@ Lazy {
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "yohaku-control"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        // closing takes about as long as opening: the keyboard and the pointer go back at once
+        WlrLayershell.keyboardFocus: panel.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+        mask: panel.leaving ? passThrough : null
+        property Region passThrough: Region {}
 
         MouseArea { anchors.fill: parent; onClicked: Ui.close() }
 
@@ -37,6 +41,7 @@ Lazy {
 
         Panel {
             id: panel
+            leaving: !lazy.shown
             anchors { right: parent.right; rightMargin: Theme.s4 } y: Theme.barBottom ? parent.height - height - Theme.s2 : Theme.s2
             width: Theme.px(440)
             height: (win.page === "" ? overview.implicitHeight : (pageLoader.item ? pageLoader.item.implicitHeight : 0))
@@ -51,9 +56,9 @@ Lazy {
             MouseArea { anchors.fill: parent }       // clicks on the panel stay on the panel
 
             // arrive: a short drop with a fade; leave: fade
-            opacity: lazy.shown ? 1 : 0
-            transform: Translate { y: lazy.shown ? 0 : (Theme.barBottom ? Theme.s2 : -Theme.s2); Behavior on y { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph } } }
-            Behavior on opacity { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.OutCubic } }
+            opacity: panel.gone ? 0 : 1
+            transform: Translate { y: panel.gone ? (Theme.barBottom ? Theme.s2 : -Theme.s2) : 0; Behavior on y { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph } } }
+            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
 
             Keys.onEscapePressed: { if (win.page !== "") win.back(); else Ui.close(); }
 

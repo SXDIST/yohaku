@@ -12,6 +12,7 @@ import "../services/binds.js" as B
 // the same keys again close it. Exists only while open.
 Lazy {
     id: lazy
+    exitMs: Math.round(1800 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
     want: Ui.open === "keys"
 
     PanelWindow {
@@ -22,7 +23,10 @@ Lazy {
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "yohaku-keys"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        // closing takes about as long as opening: the keyboard and the pointer go back at once
+        WlrLayershell.keyboardFocus: panel.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+        mask: panel.leaving ? passThrough : null
+        property Region passThrough: Region {}
 
         // ── what is shown ───────────────────────────────────────────────
         // keys inside the shell's panels: not niri binds, so not changeable
@@ -102,12 +106,13 @@ Lazy {
         Rectangle {
             anchors.fill: parent
             color: Theme.scrim
-            opacity: lazy.shown ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.OutCubic } }
+            opacity: panel.gone ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
             MouseArea { anchors.fill: parent; onClicked: Ui.close() }
         }
         Panel {
             id: panel
+            leaving: !lazy.shown
             width: Math.min(Theme.px(1240), win.width - Theme.px(80))
             height: Math.min(col.implicitHeight, win.height - Theme.px(120))
             x: Math.round((parent.width - width) / 2)
@@ -115,9 +120,9 @@ Lazy {
             property real top0: 0
             onHeightChanged: if (!win.query) top0 = Math.round((win.height - height) / 2)
             y: win.query ? top0 : Math.round((parent.height - height) / 2)
-            opacity: lazy.shown ? 1 : 0
+            opacity: panel.gone ? 0 : 1
             clip: true
-            Behavior on opacity { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
             // the sheet lays itself out after the window is made: animating that grew the panel from the head
             // down and moved it up while it opened. Height animates only once the entry is over (filtering).
             property bool settled: false
@@ -127,8 +132,8 @@ Lazy {
             // layout), then the words type themselves as the OSD's do: the title, the filter's hint, each
             // group's name in reading order with its rows coming in line by line under it
             transform: Translate {
-                y: lazy.shown ? 0 : Theme.px(10)
-                Behavior on y { NumberAnimation { duration: lazy.shown ? Theme.mSlow : Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: lazy.shown ? Theme.easeEmph : Theme.easeOut } }
+                y: panel.gone ? Theme.px(10) : 0
+                Behavior on y { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: panel.out ? Theme.easeOut : Theme.easeEmph } }
             }
             MouseArea { anchors.fill: parent }   // clicks on the panel don't reach the scrim
 
@@ -267,18 +272,9 @@ Lazy {
                                                     required property var modelData
                                                     required property int index
                                                     width: group.width; height: Theme.px(32)
-                                                    // line by line once the group starts: a soft rise, as Typed's characters
-                                                    transform: Translate { id: rise }
-                                                    Component.onCompleted: if (!panel.settled) { opacity = 0; rise.y = Theme.px(3); }
-                                                    Connections { target: group; function onStartedChanged() { if (group.started && line.opacity < 1) come.start(); } }
-                                                    SequentialAnimation {
-                                                        id: come
-                                                        PauseAnimation { duration: Math.round((90 + line.index * 34) * Theme._m) }
-                                                        ParallelAnimation {
-                                                            NumberAnimation { target: line; property: "opacity"; to: 1; duration: Theme.mBase; easing.type: Easing.OutCubic }
-                                                            NumberAnimation { target: rise; property: "y"; to: 0; duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
-                                                        }
-                                                    }
+                                                    // line by line once the group starts (and back the same way on close)
+                                                    Arrive { id: arrive; on: !panel.settled; auto: false; delay: 90 + line.index * 34 }
+                                                    Connections { target: group; function onStartedChanged() { if (group.started) arrive.go(); } }
                                                     Text {
                                                         anchors.verticalCenter: parent.verticalCenter
                                                         width: parent.width - keys.width - Theme.px(12)
