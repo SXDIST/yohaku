@@ -422,8 +422,6 @@ ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(8) { animation-
 ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(9) { animation-delay: 144ms; }
 ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(10) { animation-delay: 162ms; }
 ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(n+11):nth-child(-n+18) { animation-delay: 180ms; }
-/* a new message settles in (only the last one, so switching channels does not set the whole list moving) */
-[data-list-id="chat-messages"] > li:last-of-type { animation: yk-rise var(--yk-mid) var(--yk-out) backwards; }
 [class*="unreadPill_"], [class*="divider_"][class*="isUnread_"] { animation: yk-fade var(--yk-mid) var(--yk-out) backwards; }
 
 /* ── typed, as the shell's titles type (shell/components/Typed.qml, components/Typer.qml) ──────────── */
@@ -478,6 +476,75 @@ ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(n+11):nth-child
 /* a category's hairline waits until its name is typed */
 li[class*="containerDefault_"] [class*="mainContent_"]::after { animation: yk-fade var(--yk-slow) var(--yk-out) .45s backwards; }
 [class*="peopleColumn_"]::after { animation: yk-type-down .5s steps(2, end) .2s backwards !important; }
+
+/* ── a new message prints itself ───────────────────────────────────────────────────────────────────── */
+/* The newest message (the last in the list: one that just came, or the last one when a channel opens; never
+   the history that loads above) prints like a teleprinter: line by line, each line typed left to right, the
+   caret after the last character typed. A theme cannot see where a line of Discord's text ends, so the
+   carriage keeps an even time per line: the text is masked by two layers, the lines already printed and the
+   part of the current line typed so far, which grows in steps (a character or so) to the right and then drops
+   a line; the caret, a hairline, takes the same steps. A short message types at about the shell's pace, a long
+   line rattles off quicker; after a short last line the carriage runs on unseen to the end. The box is as wide
+   as its longest line while it prints. At most 8 lines print; the rest of a longer post comes with the last.
+   (keyframes generated: one pair per line) */
+@keyframes yk-print {
+    0% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(0 * 1lh); -webkit-mask-size: 100% calc(0 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    12.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(0 * 1lh); -webkit-mask-size: 100% calc(0 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    12.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(1 * 1lh); -webkit-mask-size: 100% calc(1 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    24.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(1 * 1lh); -webkit-mask-size: 100% calc(1 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    25% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(2 * 1lh); -webkit-mask-size: 100% calc(2 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    37.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(2 * 1lh); -webkit-mask-size: 100% calc(2 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    37.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(3 * 1lh); -webkit-mask-size: 100% calc(3 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    49.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(3 * 1lh); -webkit-mask-size: 100% calc(3 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    50% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(4 * 1lh); -webkit-mask-size: 100% calc(4 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    62.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(4 * 1lh); -webkit-mask-size: 100% calc(4 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    62.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(5 * 1lh); -webkit-mask-size: 100% calc(5 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    74.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(5 * 1lh); -webkit-mask-size: 100% calc(5 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    75% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(6 * 1lh); -webkit-mask-size: 100% calc(6 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    87.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(6 * 1lh); -webkit-mask-size: 100% calc(6 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    87.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(7 * 1lh); -webkit-mask-size: 100% calc(7 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    99.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(7 * 1lh); -webkit-mask-size: 100% calc(7 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    100% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 0; -webkit-mask-size: 100% calc(8 * 1lh), 100% 1lh; }
+}
+@keyframes yk-print-caret {
+    0% { opacity: 1; translate: 0 calc(0 * 1lh); animation-timing-function: steps(28, end); }
+    12.49% { opacity: 1; translate: calc(100% - 1px) calc(0 * 1lh); animation-timing-function: linear; }
+    12.5% { opacity: 1; translate: 0 calc(1 * 1lh); animation-timing-function: steps(28, end); }
+    24.99% { opacity: 1; translate: calc(100% - 1px) calc(1 * 1lh); animation-timing-function: linear; }
+    25% { opacity: 1; translate: 0 calc(2 * 1lh); animation-timing-function: steps(28, end); }
+    37.49% { opacity: 1; translate: calc(100% - 1px) calc(2 * 1lh); animation-timing-function: linear; }
+    37.5% { opacity: 1; translate: 0 calc(3 * 1lh); animation-timing-function: steps(28, end); }
+    49.99% { opacity: 1; translate: calc(100% - 1px) calc(3 * 1lh); animation-timing-function: linear; }
+    50% { opacity: 1; translate: 0 calc(4 * 1lh); animation-timing-function: steps(28, end); }
+    62.49% { opacity: 1; translate: calc(100% - 1px) calc(4 * 1lh); animation-timing-function: linear; }
+    62.5% { opacity: 1; translate: 0 calc(5 * 1lh); animation-timing-function: steps(28, end); }
+    74.99% { opacity: 1; translate: calc(100% - 1px) calc(5 * 1lh); animation-timing-function: linear; }
+    75% { opacity: 1; translate: 0 calc(6 * 1lh); animation-timing-function: steps(28, end); }
+    87.49% { opacity: 1; translate: calc(100% - 1px) calc(6 * 1lh); animation-timing-function: linear; }
+    87.5% { opacity: 1; translate: 0 calc(7 * 1lh); animation-timing-function: steps(28, end); }
+    99.99% { opacity: 1; translate: calc(100% - 1px) calc(7 * 1lh); animation-timing-function: linear; }
+    100% { opacity: 0; translate: 0 calc(8 * 1lh); }
+}
+@keyframes yk-fit { from { width: fit-content; } to { width: fit-content; } }
+[data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"] {
+    --yk-line: .34s;
+    position: relative; -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
+    animation: yk-print calc(8 * var(--yk-line)) linear .12s backwards, yk-fit calc(8 * var(--yk-line)) linear .12s backwards;
+}
+/* Discord pulls the text box 80 px left under the avatar and pads it back: the caret starts where the text does */
+[data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"]::after {
+    content: ""; position: absolute; left: 80px; top: 0; width: calc(100% - 80px); height: 1lh; pointer-events: none; opacity: 0;
+    background: linear-gradient(var(--yk-ink), var(--yk-ink)) left center / 1px 1.15em no-repeat;
+    animation: yk-print-caret calc(8 * var(--yk-line)) linear .12s backwards;
+}
+
+/* Your own message comes twice: Discord shows it at once while it is sending, then draws it anew (a new
+   element, its real id) when the server has it. So while it is sending its text waits unseen, and the copy
+   the server confirms is the one that prints: once. If the server is slow (past 1.5 s), the waiting text
+   shows as Discord's dim "sending" line, so it is never lost. */
+@keyframes yk-hold { from { opacity: 0; } to { opacity: 0; } }
+[data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"][class*="isSending_"] { animation: yk-hold 1.5s steps(1, end) backwards; }
+[data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"][class*="isSending_"]::after { animation: none; }
 
 /* ── film grain, as the shell's (shell/components/Grain.qml) ───────────────────────────────────────── */
 /* the same static 256 px tile at the same 4.5 %, over the whole window, as one fixed layer of its own
