@@ -18,34 +18,53 @@ Scope {
     Timer { running: true; interval: 2000; onTriggered: osd.armed = true }
     Timer { id: hide; interval: Prefs.osdMs; onTriggered: osd.want = false }
 
-    function show(k) { kind = k; want = true; hide.restart(); }
+    function show(k) { if (!(want && kind === k)) typed = ""; kind = k; want = true; hide.restart(); kick(); }
     function brightness(percent) { level = Math.max(0, Math.min(1, percent / 100)); pop("brightness"); }
     function pop(k) {
         if (!armed || Ui.locked || !Prefs.osd) return;
-        if (k === "layout") type();
         // a device change also changes the volume: the output view already shows it, keep it
         if (k === "volume" && kind === "output" && want) { hide.restart(); return; }
+        // a fresh panel types from empty; a panel already showing this value types on from what it shows
+        const same = kind === k || (kind === "output" && k === "volume") || (kind === "volume" && k === "output");
+        if (!(want && same)) typed = "";
         kind = k; want = true; hide.restart();
+        kick();
     }
 
-    // the layout name types itself: the old name backspaces to the shared start, the new one types on
+    // the layout name and the level number type themselves: the old text backspaces to the shared start,
+    // the new one types on. A run of changes (a scrolled volume) is chased by one running typer.
     readonly property string layoutName: Niri.layouts[Niri.layoutIdx] || ""
+    readonly property string target: kind === "layout" ? layoutName
+        : kind === "brightness" ? String(Math.round(level * 100))
+        : kind === "volume" || kind === "output" ? String(Math.round(Audio.volume * 100)) : ""
     property string typed: ""
-    function type() {
-        if (!(want && kind === "layout")) typed = "";       // a fresh panel types from empty
-        if (Theme._m === 0) { typed = layoutName; return; }
-        typer.restart();
+    onTargetChanged: kick()
+    function kick() {
+        if (Theme._m === 0) { typed = target; return; }
+        if (!typer.running) typer.start();
     }
     Timer {
         id: typer
         repeat: true
-        interval: Math.round(30 * Theme._m)
+        interval: Math.round(48 * Theme._m)
         onTriggered: {
-            const t = osd.layoutName;
-            if (!t.startsWith(osd.typed)) { osd.typed = osd.typed.slice(0, -1); interval = Math.round(16 * Theme._m); }
-            else if (osd.typed.length < t.length) { osd.typed = t.slice(0, osd.typed.length + 1); interval = Math.round(30 * Theme._m); }
+            const t = osd.target;
+            if (!t.startsWith(osd.typed)) { osd.typed = osd.typed.slice(0, -1); interval = Math.round(28 * Theme._m); }
+            else if (osd.typed.length < t.length) { osd.typed = t.slice(0, osd.typed.length + 1); interval = Math.round(48 * Theme._m); }
             else stop();
         }
+    }
+
+    // what types: the display face, light italic (Settings → Fonts → Titles and clock)
+    readonly property font typeFont: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(15), weight: Font.Light, italic: true })
+    // a hairline caret after the typed text while it types, fading once the text is whole
+    component Caret: Rectangle {
+        x: parent.advance + Theme.px(3)
+        anchors.verticalCenter: parent.verticalCenter
+        width: 1; height: Theme.px(13)
+        color: parent.color
+        opacity: typer.running ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
     }
 
     Connections {
@@ -75,11 +94,14 @@ Scope {
 
             Panel {
                 id: box
-                // a rail needs room; a headline alone (layout, mic, dnd) hugs its text. The window keeps
-                // its width and the panel narrows inside it, so a change animates without resizing a surface.
-                readonly property bool rail: osd.kind === "volume" || osd.kind === "output" || osd.kind === "brightness"
+                // an output change needs room for the device name; everything else hugs its content: a level
+                // is a short rail, a headline (layout, mic, dnd) its text. The window keeps its width and the
+                // panel narrows inside it, so a change animates without resizing a surface.
+                readonly property bool rail: osd.kind === "output"
                 readonly property real hug: (osd.kind === "layout"
                     ? Theme.px(18) + Theme.s4 + nameMetrics.advanceWidth + Theme.px(6)
+                    : osd.kind === "volume" || osd.kind === "brightness"
+                    ? Theme.px(18) + Theme.s4 + Theme.px(120) + Theme.s4 + value.width
                     : headRow.implicitWidth) + Theme.px(48)
                 width: rail ? parent.width : Math.min(parent.width, hug)
                 x: (parent.width - width) / 2
@@ -114,28 +136,19 @@ Scope {
                                     dnd: Notifs.dnd ? "bell-off" : "bell" })[osd.kind] || "info"
                             }
                             // the layout name in the display face (Settings → Fonts → Titles and clock)
-                            Text {
+                            Typed {
                                 id: name
                                 visible: osd.kind === "layout"
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: osd.typed
-                                color: Theme.ink
-                                font.family: Theme.fDisplay; font.pixelSize: Theme.px(15)
-                                font.weight: Font.Light; font.italic: true
+                                text: visible ? osd.typed : ""
+                                font: osd.typeFont
                                 // a hairline caret while it types, fading once the name is whole
-                                Rectangle {
-                                    x: parent.contentWidth + Theme.px(3)
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 1; height: Theme.px(13)
-                                    color: Theme.ink
-                                    opacity: typer.running ? 1 : 0
-                                    Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
-                                }
+                                Caret {}
                             }
                             TextMetrics {
                                 id: nameMetrics
                                 text: osd.layoutName
-                                font: name.font
+                                font: osd.typeFont
                             }
                             Column {
                                 visible: osd.kind !== "layout"
@@ -176,15 +189,16 @@ Scope {
                             value: parent.lit ? osd.level : Audio.volume
                             dim: !parent.lit && Audio.muted
                         }
-                        Text {
+                        // the number types like the layout name: same face, same caret
+                        Typed {
                             id: value
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.px(26)
-                            horizontalAlignment: Text.AlignRight
-                            text: Math.round((parent.lit ? osd.level : Audio.volume) * 100)
+                            width: Theme.px(34)
+                            text: parent.visible ? osd.typed : ""
+                            font: osd.typeFont
                             color: !parent.lit && Audio.muted ? Theme.ink3 : Theme.ink
-                            font.family: Theme.fMono; font.pixelSize: Theme.px(13)
-                            renderType: Text.NativeRendering
+                            Behavior on color { ColorAnimation { duration: Theme.mBase } }
+                            Caret {}
                         }
                     }
                 }
