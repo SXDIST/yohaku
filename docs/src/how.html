@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- How the session fits together, for README.md: docs/render.sh how → docs/media/how.png (2560×1440).
+     Boxes are laid out with CSS; the arrows are drawn after layout from the boxes' edges (data-to). -->
+<meta charset="utf-8">
+<meta name="shot" content="1280x590">
+<title>How Yohaku fits together</title>
+<style>
+  @font-face { font-family: Geologica; src: url("../../themes/fonts/Geologica[CRSV,SHRP,slnt,wght].ttf"); font-weight: 100 900; }
+  @font-face { font-family: Literata; src: url("../../themes/fonts/Literata[opsz,wght].ttf"); font-weight: 200 900; }
+  @font-face { font-family: Literata; src: url("../../themes/fonts/Literata-Italic[opsz,wght].ttf"); font-weight: 200 900; font-style: italic; }
+  @font-face { font-family: "Geist Mono"; src: url("../../themes/fonts/GeistMono[wght].ttf"); font-weight: 100 900; }
+  :root { --ink: #cdc4ba; --ink2: rgba(205,196,186,.72); --ink3: rgba(205,196,186,.58); --ink4: rgba(205,196,186,.16);
+          --ink5: rgba(205,196,186,.07); --bg: #0b0a09; --raised: #131211; }
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 590px; overflow: hidden; background: var(--bg); color: var(--ink); }
+  body { position: relative; font-family: Geologica; -webkit-font-smoothing: antialiased; padding: 44px 56px; }
+  .grain { position: absolute; inset: 0; background: url("../../shell/assets/grain.png"); opacity: .35; mix-blend-mode: overlay; pointer-events: none; }
+  header { display: flex; align-items: baseline; gap: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--ink4); }
+  h1 { font: 300 30px Literata; }
+  header span { font: italic 400 15px Literata; color: var(--ink3); }
+
+  .lab { font: 500 9.5px "Geist Mono"; letter-spacing: .2em; text-transform: uppercase; color: var(--ink3); }
+  .box { position: relative; border: 1px solid var(--ink4); background: var(--raised); padding: 10px 13px; }
+  .box h3 { font: 400 14px Geologica; color: var(--ink); }
+  .box p { font: 300 11.5px/1.45 Geologica; color: var(--ink2); margin-top: 3px; }
+  .box code, .mono { font: 400 10.5px "Geist Mono"; color: var(--ink2); }
+  .box.hot { border-color: var(--ink3); }
+
+  /* the start, a row across the top */
+  .start { display: flex; gap: 34px; margin-top: 26px; align-items: stretch; }
+  .start .box { flex: 1; }
+
+  .main { display: grid; grid-template-columns: 1.55fr 1fr; gap: 34px; margin-top: 34px; }
+  .qs { border: 1px solid var(--ink3); padding: 16px 18px 18px; background: rgba(205,196,186,.025); }
+  .qs .head { display: flex; justify-content: space-between; align-items: baseline; }
+  .qs .head h2 { font: 400 17px Literata; }
+  .wins { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+  .win { border: 1px solid var(--ink4); padding: 8px 9px 9px; font: 400 12px Geologica; color: var(--ink); }
+  .win small { display: block; font: 400 9.5px "Geist Mono"; color: var(--ink3); margin-top: 3px; letter-spacing: .04em; }
+  .win.always { background: rgba(205,196,186,.06); }
+  .svc { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .svc span { font: 400 10.5px "Geist Mono"; color: var(--ink2); border: 1px solid var(--ink4); padding: 3px 7px; }
+  .note { margin-top: 12px; font: italic 400 12px Literata; color: var(--ink3); }
+
+  .side { display: flex; flex-direction: column; gap: 14px; }
+  .files .row { display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid var(--ink5); }
+  .files .row:first-of-type { border-top: 0; }
+  .files .row code { flex: 0 0 172px; color: var(--ink); }
+  .files .row span { font: 300 11.5px/1.4 Geologica; color: var(--ink2); }
+
+  svg.arrows { position: absolute; inset: 0; width: 1280px; height: 590px; pointer-events: none; overflow: visible; }
+  svg.arrows path { fill: none; stroke: var(--ink3); stroke-width: 1; }
+  svg.arrows text { font: 400 9.5px "Geist Mono"; fill: var(--ink3); letter-spacing: .04em; }
+</style>
+<div class="grain"></div>
+<header><h1>How it fits together</h1><span>one niri, one Quickshell process, and plain files for everything you set</span></header>
+
+<div class="start">
+  <div class="box" id="login"><div class="lab">login screen</div><h3>Yohaku</h3><p><code>yohaku.desktop</code> runs <code>yohaku-session</code></p></div>
+  <div class="box" id="unit"><div class="lab">systemd --user</div><h3>yohaku.service</h3><p>its own environment, kept to the unit: another desktop never sees it</p></div>
+  <div class="box hot" id="niri"><div class="lab">compositor</div><h3>niri --session</h3><p><code>niri/config.kdl</code>, which includes what Settings writes</p></div>
+  <div class="box" id="home"><div class="lab">apps</div><h3>a config home of its own</h3><p><code>~/.config</code> linked in, never changed; GTK, Qt, kitty from <code>themes/</code></p></div>
+</div>
+
+<div class="main">
+  <div class="qs" id="qs">
+    <div class="head"><h2>qs · the shell</h2></div>
+    <div class="wins">
+      <div class="win always">Wallpaper<small>always</small></div>
+      <div class="win always">Bar<small>each screen</small></div>
+      <div class="win">Launcher<small>while open</small></div>
+      <div class="win">Control centre<small>while open</small></div>
+      <div class="win">Player<small>while open</small></div>
+      <div class="win">Shortcuts<small>while open</small></div>
+      <div class="win">Notifications<small>while shown</small></div>
+      <div class="win">OSD<small>1.5 s</small></div>
+      <div class="win">Lock<small>while locked</small></div>
+      <div class="win" id="settings">Settings<small>a real window</small></div>
+    </div>
+    <div class="svc">
+      <span>niri IPC</span><span>PipeWire</span><span>MPRIS</span><span>notifications</span><span>NetworkManager</span>
+      <span>BlueZ</span><span>UPower</span><span>PAM</span><span>cava</span><span>Easy Effects</span><span>wlsunset</span><span>DDC/CI</span><span>LRCLIB</span>
+    </div>
+    <p class="note">Windows exist only while they are open; services poll only while something on screen is watching.</p>
+  </div>
+
+  <div class="side">
+    <div class="box files" id="files">
+      <div class="lab" style="margin-bottom:6px">what Settings writes</div>
+      <div class="row" id="prefs"><code>prefs.json</code><span>every setting of the shell; Ctrl+Z takes a change back</span></div>
+      <div class="row" id="kdl"><code>yohaku/niri.kdl</code><span>keyboard, pointer, outputs, layout, rules, shortcuts: niri reloads it</span></div>
+      <div class="row"><code>look.env</code><span>fonts, icons and cursor for apps</span></div>
+    </div>
+    <div class="box" id="cli"><div class="lab">from a terminal</div><h3>yohaku</h3><p><code>yohaku settings displays</code> · <code>yohaku pref gaps 8</code> · <code>yohaku ipc show</code></p></div>
+  </div>
+</div>
+
+<svg class="arrows" id="svg"><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+  <path d="M1 1 L7 4 L1 7" style="stroke:var(--ink2)"/></marker></defs></svg>
+<script>
+  const r = id => document.getElementById(id).getBoundingClientRect();
+  const svg = document.getElementById("svg");
+  function path(d, label, lx, ly) {
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", d); p.setAttribute("marker-end", "url(#a)"); svg.appendChild(p);
+    if (label) { const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                 t.setAttribute("x", lx); t.setAttribute("y", ly); t.textContent = label; svg.appendChild(t); }
+  }
+  // along the top row: login → unit → niri → apps
+  const right = (a, b) => { const A = r(a), B = r(b), y = A.top + A.height / 2; path(`M${A.right + 3} ${y} H${B.left - 3}`); };
+  right("login", "unit"); right("unit", "niri"); right("niri", "home");
+  // niri spawns the shell
+  { const N = r("niri"), Q = r("qs"), x = N.left + 40; path(`M${x} ${N.bottom + 3} V${Q.top - 3}`, "spawn-at-startup", x + 8, (N.bottom + Q.top) / 2 + 3); }
+  // Settings → the files, through the gap between the columns
+  { const S = r("settings"), F = r("files"), P = r("prefs"), Q = r("qs"), y = P.top + P.height / 2, x = (Q.right + F.left) / 2;
+    path(`M${S.right + 3} ${S.top + S.height / 2} H${x} V${y} H${F.left - 3}`); }
+  // niri.kdl → niri: out to the right, up, and into niri from below
+  { const K = r("kdl"), N = r("niri"), F = r("files"), x = F.right + 14, y = K.top + K.height / 2, up = N.bottom + 14;
+    path(`M${F.right + 3} ${y} H${x} V${up} H${N.right - 40} V${N.bottom + 3}`, "reload", N.right - 32, up + 12); }
+  // the command talks to the shell
+  { const C = r("cli"), Q = r("qs"); const y = C.top + C.height / 2; path(`M${C.left - 3} ${y} H${Q.right + 3}`, "ipc", Q.right + 14, y - 6); }
+</script>

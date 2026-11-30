@@ -1,7 +1,7 @@
 #!/bin/sh
 # Spotify for the Yohaku session: the Spicetify-patched copy made by setup.sh, Wayland-native.
 # The session's spotify-launcher.desktop (written by session/sync-config-home) points here, so the
-# launcher, spotify: links and the bar all open this copy; AngelOS keeps its own.
+# launcher, spotify: links and the bar all open this copy; your usual Spotify keeps its own.
 #
 # First run, and the first run after spotify-launcher has updated Spotify, (re)build the copy (a few
 # seconds); otherwise this costs one stat. Without a usable copy, the normal Spotify starts instead.

@@ -85,7 +85,7 @@
 @define-color destructive_color #d8705a;
 @define-color borders alpha(#cdc4ba, 0.16);
 
-/* type: GTK 4 takes its settings from the portal, which runs outside the session with AngelOS's values
+/* type: GTK 4 takes its settings from the portal, which runs outside the session with your other desktop's values
    (Pixeloid Sans 13.5), above settings.ini and the session's dconf layer. CSS wins over both: family and size here. */
 window, popover, tooltip, dialog { font-family: "Geologica"; font-size: 11pt; }
 textview.monospace, .monospace, terminal { font-family: "Geist Mono"; }

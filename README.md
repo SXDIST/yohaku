@@ -1,4 +1,11 @@
-# Yohaku 余白
+<p align="center"><img src="docs/media/banner.png" alt="Yohaku 余白: a desktop shell for niri"></p>
+
+<p align="center">
+  <a href="https://github.com/YaLTeR/niri"><img alt="niri 25.08+" src="https://img.shields.io/badge/niri-25.08%2B-cdc4ba?style=flat-square&labelColor=0b0a09"></a>
+  <a href="https://quickshell.org"><img alt="Quickshell 0.3+" src="https://img.shields.io/badge/quickshell-0.3%2B-cdc4ba?style=flat-square&labelColor=0b0a09"></a>
+  <img alt="Wayland" src="https://img.shields.io/badge/wayland-only-cdc4ba?style=flat-square&labelColor=0b0a09">
+  <img alt="Idle memory" src="https://img.shields.io/badge/idle-~155%20MB-cdc4ba?style=flat-square&labelColor=0b0a09">
+</p>
 
 A desktop shell for [niri](https://github.com/YaLTeR/niri), written in [Quickshell](https://quickshell.org).
 余白 is the empty space left on a page: warm bone on black, square corners, hairlines, three typefaces
@@ -8,6 +15,71 @@ It is a whole session, not only a bar: a bar, a launcher, a control centre, a mu
 lyrics and a spectrum, notifications, an on-screen display, a lock screen with idle and power handling, and a
 Settings window where everything is set without editing a file. Apps (GTK 3/4, Qt, kitty, Spotify,
 Nautilus) follow the look inside the session only; your other desktops keep theirs.
+
+<p align="center"><img src="docs/media/hero.png" alt="The desktop with the player open, a line of the song being sung"></p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#try-it-first">Try it in a window</a> ·
+  <a href="#use">Keys</a> ·
+  <a href="#settings">Settings</a> ·
+  <a href="#how-it-fits-together">How it works</a> ·
+  <a href="#credits">Credits</a>
+</p>
+
+## A tour
+
+### Launcher
+
+Apps and open windows in one list, ranked by how often you start them. The preview shows what Enter will do;
+Tab opens the row's other actions (a new window, a private window, a profile). Arithmetic is answered as
+you type, anything else can go to the web or run in a terminal.
+
+<p align="center"><img src="docs/media/launcher.gif" alt="Typing in the launcher, moving through results, the row's actions, a sum"></p>
+
+### Player
+
+Whatever plays over MPRIS. Lyrics come from LRCLIB and others, synced word by word where the source has it;
+the cover and the spectrum are drawn as dots. Tab turns to the equalizer: Easy Effects presets, the curve,
+and the bands over the live spectrum.
+
+<p align="center"><img src="docs/media/player.gif" alt="The player singing along, then the equalizer and back"></p>
+
+### Settings
+
+28 pages, a live preview where a row changes something you can see, search over every row (`/`), and Ctrl+Z
+for the last change. A page whose hardware is missing is left out, not greyed.
+
+<p align="center"><img src="docs/media/settings.gif" alt="Moving through Settings pages, then searching for night light"></p>
+
+### Every shortcut, on one sheet
+
+Super+? shows niri's binds as they are now, changed ones included, and the keys inside the shell's own
+panels. Type to filter.
+
+<p align="center"><img src="docs/media/keys.gif" alt="The shortcuts sheet, filtered to workspaces"></p>
+
+### Control centre, notifications, lock
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/media/control.png" alt="The control centre"></td>
+    <td width="50%" valign="top">
+      <img src="docs/media/notify.png" alt="Two notifications">
+      <br><br>
+      The control centre holds network, Bluetooth, sound and microphone (each with its own page), do not
+      disturb, night light, what is playing and how the computer is doing. Notifications stack in a corner
+      you choose, quietly or not, per app.
+    </td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/media/lock.png" alt="The lock screen: a large clock, the date, what is playing"></p>
+
+The lock screen takes a password or a fingerprint and shows the time, what plays and how many
+notifications wait. Idle dims, locks and suspends on the times set in Settings → Power.
+
+<p align="center"><img src="docs/media/desktop.png" alt="Two terminals in niri's scrolling columns"></p>
 
 ## Install
 
@@ -82,7 +154,14 @@ is left out rather than greyed.
 Settings are kept in `~/.local/state/quickshell/by-shell/…/prefs.json`; what niri needs is written to
 `~/.local/state/yohaku/niri.kdl`, which `niri/config.kdl` includes. Ctrl+Z undoes the last change.
 
-## Layout of the repository
+## How it fits together
+
+<p align="center"><img src="docs/media/how.png" alt="Login screen → yohaku.service → niri → the shell; Settings writes prefs.json and niri.kdl"></p>
+
+One `qs` process draws everything. Only the wallpaper and the bar exist all the time; every other window is
+made when it opens and destroyed after it closes, and services that poll (the player's position, the
+spectrum, lyrics, system stats) do it only while something on screen is watching. At idle the whole shell is
+about 155 MB and uses next to no CPU; the measured cost of each part is in [shell/README.md](shell/README.md).
 
 | | |
 |---|---|
@@ -91,8 +170,23 @@ Settings are kept in `~/.local/state/quickshell/by-shell/…/prefs.json`; what n
 | `session/` | the login-screen session, its systemd unit and the config home for apps ([session/README.md](session/README.md)) |
 | `themes/` | GTK, Qt, kitty, Spotify, icons and the bundled fonts ([themes/README.md](themes/README.md)) |
 | `bin/yohaku` | the one command |
-| `dev/` | test stands: the session headless or in a window, without touching yours |
+| `dev/` | test stands: the session headless or in a window, without touching yours; `dev/demo/` makes the pictures here |
+| `docs/` | this page's pictures: `docs/render.sh` draws the banner and the diagram, `dev/demo/record.sh` records the rest |
 | `mockup/` | the HTML mockups the shell was drawn from |
 
-Fonts are under the SIL Open Font License (`themes/fonts/OFL-*.txt`); third-party code is listed at the end
-of [shell/README.md](shell/README.md).
+## Credits
+
+- [niri](https://github.com/YaLTeR/niri) by Ivan Molodetskikh and [Quickshell](https://quickshell.org) by
+  outfoxxed, which all of this stands on.
+- Fonts: [Geologica](https://github.com/googlefonts/geologica),
+  [Literata](https://github.com/googlefonts/literata) and [Geist Mono](https://github.com/vercel/geist-font),
+  under the SIL Open Font License (`themes/fonts/OFL-*.txt`).
+- Icons: [Lucide](https://lucide.dev) (ISC). Fuzzy search: [fuzzysort](https://github.com/farzher/fuzzysort)
+  (MIT, `shell/launcher/fuzzysort.LICENSE`).
+- The default wallpaper is made from
+  [*Full Moon 2010*](https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg) by Gregory H. Revera,
+  [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); `shell/assets/wall.png` is shared under the
+  same licence.
+- In the pictures: the cover is Hokusai's *The Great Wave off Kanagawa* and the song is *Amazing Grace*
+  (John Newton, 1779, to the tune *New Britain*), both in the public domain; the music is synthesised by
+  `dev/demo/song.py`, the people and the computer are made up.

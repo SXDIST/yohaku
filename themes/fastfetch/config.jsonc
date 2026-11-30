@@ -1,5 +1,5 @@
 // fastfetch in the Yohaku session (sync-config-home links this folder into the session's config home;
-// ~/.config/fastfetch stays AngelOS's). Logo: 余 as a halftone of square dots, like the wallpaper —
+// ~/.config/fastfetch stays as it is). Logo: 余 as a halftone of square dots, like the wallpaper —
 // braille, which kitty draws itself as an even dot grid. Regenerate it with mockup/logo/make.py.
 // Keys are padded with spaces, not "key.width": that one jumps the cursor to a column, and kitty
 // loses the gap when it reflows the text on a resize. Every colour code starts with 49 (default background): fastfetch switches colours without a reset.

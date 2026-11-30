@@ -254,6 +254,25 @@ Typing into the stand: `WAYLAND_DISPLAY=wayland-2 wtype …` (the first key afte
 as Esc; `wlrctl keyboard type` does not have that problem). Pointer: `wlrctl pointer move|click|scroll`;
 keep it off the top-left hot corner.
 
+### The pictures in the README
+
+```sh
+dev/nested.sh start
+dev/nested.sh demo              # a made-up computer on the stand (what record.sh does first)
+dev/demo/record.sh [scene…]     # hero desktop launcher player keys settings control notify lock → docs/media/
+docs/render.sh                  # the banner and the diagram, from docs/src/*.html
+dev/nested.sh reload            # your own stand shell back
+```
+
+`dev/nested.sh demo` closes the stand's windows and restarts the shell with `YOHAKU_DEMO=1` and a private bus,
+its own `XDG_STATE_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME` (fresh settings, a settings-owned `niri.kdl` of its
+own) and a short list of apps in `XDG_DATA_DIRS`. `Ui.demo` (only together with `YOHAKU_DEV`) swaps in a
+made-up host, user and devices where the real ones would show (`Probe`, `AboutPage`, `LockSurface`,
+`AccountPage`, `Audio`, `Sys`, `Eq`), and the stand's niri hides the pointer. The music is
+`dev/demo/song.py` (Amazing Grace, synthesised) fed to cava through a pipe, never to the speakers; the lyrics
+are `dev/demo/amazing-grace.lrc`, the presets `dev/demo/easyeffects/`, the terminals `dev/demo/term.sh`.
+`record.sh` needs `wf-recorder`, `ffmpeg`, ImageMagick and `gifski` (`cargo install gifski`).
+
 ## Third-party code
 
 `launcher/fuzzysort.js`: fuzzysort 3.1.0 (MIT), see `launcher/fuzzysort.LICENSE`. Icons: Lucide (ISC).
