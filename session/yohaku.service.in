@@ -20,6 +20,9 @@ Environment=NIRI_CONFIG=@YOHAKU@/niri/config.kdl
 # fonts, cursor and dark scheme over your usual dconf (built by sync-config-home from themes/dconf)
 Environment=DCONF_PROFILE=%h/.local/state/yohaku/dconf/profile
 ExecStartPre=@YOHAKU@/session/sync-config-home %h/.local/state/yohaku/config
+# the same values for what systemd and D-Bus start (portal, Files and Strata over D-Bus): session/session-env
+ExecStartPre=-@YOHAKU@/session/session-env write
+ExecStopPost=-@YOHAKU@/session/session-env clear
 # what Settings writes for niri (keyboard, outputs, cursor…): the defaults until the shell has written it
 ExecStartPre=/bin/sh -c '[ -s %h/.local/state/yohaku/niri.kdl ] || { mkdir -p %h/.local/state/yohaku && cp @YOHAKU@/niri/settings-default.kdl %h/.local/state/yohaku/niri.kdl; }'
 # niri from PATH, with Yohaku's bin/ first (the config's binds call `yohaku`) and the session's data dir

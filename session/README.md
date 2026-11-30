@@ -33,6 +33,7 @@ prints a note so you can merge it.
 | `yohaku-session` | what the login screen runs: imports the environment, starts the unit and waits for it, as `niri-session` does |
 | `yohaku.env` | the session's environment (Qt through qt6ct, GTK 3 theme, cursor, Wayland for Electron) |
 | `sync-config-home` | the session's config home and the look for apps |
+| `session-env`, `activated-env.conf` | the session's environment for what systemd and D-Bus start: written to `$XDG_RUNTIME_DIR/yohaku/session.env` while the session runs and read through the drop-in on `dbus-.service` (every unit D-Bus activates) and the portal units; outside Yohaku it changes nothing |
 | `../scripts/yohaku-xcursor` | a cursor change for X11 apps already running (XWayland): XSETTINGS, X resources, the root window's arrow |
 | `pam/` | the lock screen's fingerprint stack (`pam_fprintd`); the password goes through your system's `login` stack |
 
@@ -54,14 +55,14 @@ rm -f ~/.config/dconf/yohaku ~/.config/dconf/yohaku_*  # the session's look in d
 
 ## Known limits
 
-- Programs started by D-Bus activation or by systemd (not by niri) don't get the Yohaku environment: the
-  portal file chooser (xdg-desktop-portal-gtk) and apps woken by a notification click look as they do
-  elsewhere.
-- GTK 4 reads its settings through the portal (xdg-desktop-portal runs outside the session), above
-  settings.ini and the dconf layer. `gtk-4.0/gtk.css` sets the font family and size, which wins; the cursor
-  is drawn by niri (cursor-shape protocol). Turning portals off for GTK 4 would fix the rest but break file
-  choosers in Flatpak apps, so it is not done.
-- Flatpak apps see your usual fonts and cursor: their settings come only through the portal.
+- Programs started by D-Bus or systemd rather than niri get the session's environment from `session-env`:
+  everything D-Bus activates (Files and Strata from "show in folder" or the file chooser, which portal-gnome
+  hands to Nautilus; an app a notification click brings up) and the portal (its dialogs, and the apps it opens
+  for Flatpak apps). Other systemd units (`systemctl --user start …`, timers) keep the user manager's.
+- GTK 4 and Flatpak apps read fonts, icons, cursor and dark scheme through the settings portal; it runs with
+  the session's dconf layer, so it answers with the Yohaku values.
+- A program already running when the session started, or started before `install.sh` added the drop-ins,
+  keeps the old look until it quits (`nautilus -q` for Files).
 - A cursor change reaches every app at once: niri draws it for Wayland apps that ask by name (GTK 4, Qt 6,
   Chromium and Electron, kitty), running GTK 3 apps (Firefox too) follow the dconf layer, and running X11
   apps get it through XWayland (XSETTINGS, X resources): GTK and Qt ones switch at once, and so does the

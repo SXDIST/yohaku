@@ -1,0 +1,45 @@
+#!/bin/sh
+# The Yohaku environment for programs that systemd or D-Bus start rather than niri: everything woken over
+# D-Bus (Files and Strata from "show in folder" or the file chooser, an app a notification click brings up)
+# and the desktop portal (its file chooser and dialogs, and the apps it opens for Flatpak apps). Those
+# inherit the user manager's environment, so on their own they read ~/.config and your usual dconf: the look
+# of another desktop.
+#
+# While a Yohaku session runs, $XDG_RUNTIME_DIR/yohaku/session.env holds the session's values; the drop-in
+# session/activated-env.conf (`EnvironmentFile=-…`: nothing when the file is absent) makes those units read
+# it. install.sh puts the drop-in on `dbus-.service` (every unit D-Bus activates is dbus-:1.N-<name>@M.service)
+# and on the portal units. With no Yohaku session running it changes nothing.
+#
+#   session-env write   yohaku.service ExecStartPre: the unit's own environment into session.env
+#   session-env clear   yohaku.service ExecStopPost
+set -eu
+F=${XDG_RUNTIME_DIR:?}/yohaku/session.env
+HERE=$(dirname "$(readlink -f "$0")")
+
+case ${1:-} in
+write)
+  [ -n "${XDG_CONFIG_HOME-}" ] || { echo "session-env: no XDG_CONFIG_HOME, nothing written" >&2; exit 0; }
+  mkdir -p "${F%/*}"
+  # the same values niri's children get: every variable of yohaku.env, the unit's Environment= lines, and
+  # ExecStart's data dir (the session's application entries and icons first)
+  data=${XDG_CONFIG_HOME%/config}/data
+  {
+    echo "# Written by Yohaku (session/session-env) for what D-Bus and the portal start; removed at logout"
+    for k in $(sed -n 's/^\([A-Z_][A-Z0-9_]*\)=.*/\1/p' "$HERE/yohaku.env") XDG_CONFIG_HOME DCONF_PROFILE XDG_DATA_DIRS; do
+      eval "set -- \"\${$k-}\" \"\${$k+set}\""
+      v=$1
+      [ -n "$2" ] || [ "$k" = XDG_DATA_DIRS ] || continue
+      [ "$k" = XDG_DATA_DIRS ] && v=$data:${v:-/usr/local/share:/usr/share}
+      case $v in *\'*) continue ;; esac            # unquotable for systemd's EnvironmentFile; never expected
+      printf "%s='%s'\n" "$k" "$v"
+    done
+  } > "$F.tmp"
+  mv -f "$F.tmp" "$F"
+  ;;
+clear)
+  rm -f "$F" "$F.tmp"
+  ;;
+*)
+  sed -n '2,15s/^# \{0,1\}//p' "$0"; exit 2
+  ;;
+esac

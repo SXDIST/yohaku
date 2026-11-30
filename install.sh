@@ -10,6 +10,9 @@
 #
 # What it puts where: ~/.local/bin/yohaku (a link to bin/yohaku), ~/.config/systemd/user/yohaku.service,
 # /usr/share/wayland-sessions/yohaku.desktop. The clone stays where it is: move it, and run this again.
+# For what D-Bus and the portal start (Files and Strata from "show in folder", the file chooser):
+# session/activated-env.conf as drop-ins in ~/.config/systemd/user, which change nothing unless a Yohaku
+# session is running (session/session-env).
 # Nothing else in ~/.config is written; the session keeps its own config home in ~/.local/state/yohaku.
 set -euo pipefail
 YOHAKU=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -17,6 +20,8 @@ BIN=${XDG_BIN_HOME:-$HOME/.local/bin}
 UNITS=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/yohaku
 SESSIONS=/usr/share/wayland-sessions
+# units that get the session's environment while Yohaku runs; dbus- = every unit D-Bus activates
+ACTIVATED=(dbus- xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk)
 
 say()  { printf '\033[1m%s\033[0m\n' "$*"; }
 note() { printf '  %s\n' "$*"; }
@@ -34,7 +39,11 @@ done
 if [ $mode = uninstall ]; then
   say "Removing Yohaku from this user"
   [ -L "$BIN/yohaku" ] && rm -v "$BIN/yohaku"
-  [ -f "$UNITS/yohaku.service" ] && rm -v "$UNITS/yohaku.service" && systemctl --user daemon-reload
+  for u in "${ACTIVATED[@]}"; do
+    [ -f "$UNITS/$u.service.d/yohaku.conf" ] && rm -v "$UNITS/$u.service.d/yohaku.conf" && rmdir --ignore-fail-on-non-empty "$UNITS/$u.service.d"
+  done
+  [ -f "$UNITS/yohaku.service" ] && rm -v "$UNITS/yohaku.service"
+  systemctl --user daemon-reload
   [ -f "$SESSIONS/yohaku.desktop" ] && { note "the login-screen entry needs sudo:"; sudo rm -v "$SESSIONS/yohaku.desktop"; }
   note "Your settings stay in $STATE and ~/.local/state/quickshell; delete them by hand if you like."
   exit 0
@@ -150,9 +159,14 @@ mkdir -p "$BIN" "$UNITS" "$STATE"
 ln -sfn "$YOHAKU/bin/yohaku" "$BIN/yohaku"; note "$BIN/yohaku"
 case ":$PATH:" in *":$BIN:"*) ;; *) note "($BIN is not on your PATH: the session does not need it, your terminal does for \`yohaku\`)";; esac
 sed "s|@YOHAKU@|$YOHAKU|g" "$YOHAKU/session/yohaku.service.in" > "$UNITS/yohaku.service"; note "$UNITS/yohaku.service"
+# the session's environment for what D-Bus and the portal start (session/session-env)
+for u in "${ACTIVATED[@]}"; do
+  mkdir -p "$UNITS/$u.service.d"; cp "$YOHAKU/session/activated-env.conf" "$UNITS/$u.service.d/yohaku.conf"
+done
+note "$UNITS/{$(IFS=,; echo "${ACTIVATED[*]}")}.service.d/yohaku.conf"
 systemctl --user daemon-reload
 [ -s "$STATE/niri.kdl" ] || cp "$YOHAKU/niri/settings-default.kdl" "$STATE/niri.kdl"
-chmod +x "$YOHAKU/bin/yohaku" "$YOHAKU/session/yohaku-session" "$YOHAKU/session/sync-config-home"
+chmod +x "$YOHAKU/bin/yohaku" "$YOHAKU/session/yohaku-session" "$YOHAKU/session/sync-config-home" "$YOHAKU/session/session-env"
 "$YOHAKU/session/sync-config-home" "$STATE/config" >/dev/null && note "$STATE/config (the session's own config home)"
 niri validate -c "$YOHAKU/niri/config.kdl" >/dev/null 2>&1 || note "niri says the config is not valid: niri validate -c $YOHAKU/niri/config.kdl"
 
