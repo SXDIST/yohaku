@@ -49,7 +49,7 @@ Changes to sound, Bluetooth and network are only logged unless you add `--live`;
 | Super+M | player |
 | Super+Alt+L | lock |
 | Super+N | do not disturb |
-| Super+Shift+/ | every shortcut |
+| Super+Shift+/ (Super+?) | every shortcut, on one sheet |
 
 All of them can be changed in Settings → Shortcuts. From a terminal:
 

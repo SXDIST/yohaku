@@ -14,7 +14,14 @@ Singleton {
         else console.log("dev, not done: " + what);
     }
 
-    property string open: ""            // the one popup that is open: "launcher", "control", "player"
+    // what niri's Mod is: Super, but Alt when niri runs in a window on another desktop (its winit output)
+    readonly property string modKey: {
+        const l = Quickshell.screens;
+        for (let i = 0; i < l.length; i++) if (l[i].name === "winit") return "Alt";
+        return "Super";
+    }
+
+    property string open: ""            // the one popup that is open: "launcher", "control", "player", "keys"
     property string page: ""            // drill-in page of the control centre: "network", "bluetooth", "sound"
     property bool locked: false
     // the Settings window: a window of its own, open beside the popups

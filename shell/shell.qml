@@ -9,6 +9,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.bar
+import qs.hotkeys
 import qs.launcher
 import qs.lock
 import qs.notifications
@@ -52,6 +53,7 @@ ShellRoot {
     }
 
     Launcher {}
+    Hotkeys {}
     // the launcher opens at once: the desktop entries are scanned at idle after start, not on first open
     Timer { interval: 2000; running: true; onTriggered: DesktopEntries.applications.values.length }
     Osd { id: osd }

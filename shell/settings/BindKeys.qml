@@ -51,7 +51,7 @@ Item {
                 spacing: Theme.px(4)
                 visible: !root.listening
                 Repeater {
-                    model: B.pretty(root.key)
+                    model: B.pretty(root.key, Ui.modKey)
                     Key { required property string modelData; text: modelData; anchors.verticalCenter: parent ? parent.verticalCenter : undefined }
                 }
                 Text { visible: !root.key; text: "None"; color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(13); font.italic: true }

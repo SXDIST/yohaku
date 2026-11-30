@@ -1,0 +1,274 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs
+import qs.components
+import qs.services
+import "../services/binds.js" as B
+
+// Every shortcut on one sheet (Mod+Shift+/, i.e. Mod+?): niri's binds as Settings → Shortcuts has them,
+// changed keys included, and the keys inside the shell's own panels. Typing filters; Esc, a click outside or
+// the same keys again close it. Exists only while open.
+Lazy {
+    id: lazy
+    want: Ui.open === "keys"
+
+    PanelWindow {
+        id: win
+        screen: Ui.screen
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "yohaku-keys"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+
+        // ── what is shown ───────────────────────────────────────────────
+        // keys inside the shell's panels: not niri binds, so not changeable
+        readonly property var inside: [
+            { group: "Launcher", items: [
+                ["Open", "Return"], ["Actions of the row", "Tab"], ["Apps / windows", "Ctrl+Tab"],
+                ["Run in a terminal", "Shift+Return"], ["Move", "Up Down"], ["Close", "Escape"]] },
+            { group: "Player", items: [
+                ["Play / pause", "Space"], ["Seek", "Left Right"], ["Lyrics / equalizer", "Tab"]] },
+            { group: "Settings window", items: [
+                ["Search", "Slash"], ["Undo", "Ctrl+Z"], ["Pages", "Ctrl+Page_Up Ctrl+Page_Down"]] },
+        ]
+        // [{group, rows: [{title, keys: [[cap, cap…], …]}]}]; a key "A B" is two alternatives
+        readonly property var groups: {
+            const binds = Prefs.binds || {}, out = [];
+            const caps = k => k.split(" ").map(one => B.pretty(one, Ui.modKey));
+            for (const g of B.ALL) {
+                const rows = [];
+                let ws = null;
+                for (const it of g.items) {
+                    const k = B.keyOf(it.id, binds);
+                    if (!k) continue;
+                    // workspaces 1…5 on their default keys read as one row each
+                    const m = /^(ws|to)(\d)$/.exec(it.id);
+                    if (m && k === it.def) {
+                        const title = m[1] === "ws" ? "Workspace 1…5" : "Move to workspace 1…5";
+                        if (!rows.some(r => r.title === title))
+                            rows.push({ title: title, keys: [B.pretty(it.def.replace(/\d$/, "1…5"), Ui.modKey)] });
+                        continue;
+                    }
+                    rows.push({ title: it.title, keys: [B.pretty(k, Ui.modKey)] });
+                }
+                if (rows.length) out.push({ group: g.group, rows: rows });
+            }
+            for (const g of inside) out.push({ group: g.group, rows: g.items.map(([t, k]) => ({ title: t, keys: caps(k) })), inside: true });
+            return out;
+        }
+        readonly property string query: input.text.trim().toLowerCase()
+        readonly property var shown: {
+            if (!query) return groups;
+            const words = query.split(/\s+/);
+            const out = [];
+            for (const g of groups) {
+                const hit = r => { const s = (g.group + " " + r.title + " " + r.keys.map(k => k.join(" ")).join(" ")).toLowerCase();
+                                   return words.every(w => s.indexOf(w) >= 0); };
+                const rows = g.rows.filter(hit);
+                if (rows.length) out.push({ group: g.group, rows: rows, inside: g.inside });
+            }
+            return out;
+        }
+        // three columns, groups kept whole, each to the shortest column so far
+        readonly property int columns: 3
+        readonly property var cols: {
+            const c = [], h = [];
+            for (let i = 0; i < columns; i++) { c.push([]); h.push(0); }
+            for (const g of shown) {
+                let k = 0;
+                for (let i = 1; i < columns; i++) if (h[i] < h[k]) k = i;
+                c[k].push(g); h[k] += g.rows.length + 2.5;
+            }
+            return c;
+        }
+
+        // ── look ────────────────────────────────────────────────────────
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.scrim
+            opacity: lazy.shown ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.OutCubic } }
+            MouseArea { anchors.fill: parent; onClicked: Ui.close() }
+        }
+        Panel {
+            id: panel
+            width: Math.min(Theme.px(1240), win.width - Theme.px(80))
+            height: Math.min(col.implicitHeight, win.height - Theme.px(120))
+            x: Math.round((parent.width - width) / 2)
+            // centred on the whole sheet; while filtering the top stays put and the panel shrinks upward
+            property real top0: 0
+            onHeightChanged: if (!win.query) top0 = Math.round((win.height - height) / 2)
+            y: (win.query ? top0 : Math.round((parent.height - height) / 2)) + (lazy.shown ? 0 : Theme.px(10))
+            opacity: lazy.shown ? 1 : 0
+            clip: true
+            Behavior on y { NumberAnimation { duration: lazy.shown ? Theme.mSlow : Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: lazy.shown ? Theme.easeEmph : Theme.easeOut } }
+            Behavior on opacity { NumberAnimation { duration: lazy.shown ? Theme.mBase : Theme.mFast; easing.type: Easing.OutCubic } }
+            Behavior on height { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            MouseArea { anchors.fill: parent }   // clicks on the panel don't reach the scrim
+
+            Column {
+                id: col
+                width: parent.width
+                // head: the title, and a filter line that takes whatever is typed
+                Item {
+                    width: parent.width; height: Theme.px(92)
+                    Text {
+                        id: title
+                        x: Theme.px(36); anchors.verticalCenter: parent.verticalCenter
+                        text: "Shortcuts"
+                        color: Theme.ink; font.family: Theme.fDisplay; font.pixelSize: Theme.px(34); font.weight: Font.Light
+                    }
+                    Icon {
+                        id: glass
+                        x: filter.x - Theme.px(26); anchors.verticalCenter: parent.verticalCenter
+                        name: "search"; size: Theme.px(15); color: input.text ? Theme.ink2 : Theme.ink3
+                    }
+                    Item {
+                        id: filter
+                        anchors { right: parent.right; rightMargin: Theme.px(36); verticalCenter: parent.verticalCenter }
+                        width: Theme.px(260); height: Theme.px(30)
+                        TextInput {
+                            id: input
+                            anchors.fill: parent
+                            verticalAlignment: TextInput.AlignVCenter
+                            focus: true
+                            color: Theme.ink; selectionColor: Theme.ink4; selectedTextColor: Theme.ink
+                            font.family: Theme.fUi; font.pixelSize: Theme.px(14)
+                            clip: true
+                            Text {
+                                visible: !input.text
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Type to filter"
+                                color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(14); font.italic: true
+                            }
+                            Keys.onPressed: ev => {
+                                if (ev.key === Qt.Key_Escape) { if (input.text) input.text = ""; else Ui.close(); }
+                                else if (ev.key === Qt.Key_Down || ev.key === Qt.Key_PageDown) body.flick(0, -1600);
+                                else if (ev.key === Qt.Key_Up || ev.key === Qt.Key_PageUp) body.flick(0, 1600);
+                                else return;
+                                ev.accepted = true;
+                            }
+                        }
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: input.text ? Theme.ink3 : Theme.ink5 }
+                    }
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.ink4 }
+                }
+                // the sheet
+                Flickable {
+                    id: body
+                    width: parent.width
+                    height: Math.min(contentHeight, win.height - Theme.px(120) - Theme.px(92) - foot.height)
+                    contentHeight: sheet.implicitHeight
+                    clip: true
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    Item {
+                        id: sheet
+                        width: body.width
+                        implicitHeight: Math.max(Theme.px(80), cols.implicitHeight + Theme.px(56))
+                        Text {
+                            visible: !win.shown.length
+                            x: Theme.px(36); y: Theme.px(28)
+                            text: "No shortcut for “" + input.text.trim() + "”."
+                            color: Theme.ink2; font.family: Theme.fDisplay; font.pixelSize: Theme.px(18); font.italic: true
+                        }
+                        Row {
+                            id: cols
+                            x: Theme.px(36); y: Theme.px(28)
+                            spacing: Theme.px(48)
+                            readonly property real colW: (sheet.width - Theme.px(72) - spacing * (win.columns - 1)) / win.columns
+                            Repeater {
+                                model: win.cols
+                                Column {
+                                    id: column
+                                    required property var modelData
+                                    width: cols.colW
+                                    spacing: Theme.px(26)
+                                    Repeater {
+                                        model: column.modelData
+                                        Column {
+                                            id: group
+                                            required property var modelData
+                                            width: column.width
+                                            Item {
+                                                width: parent.width; height: Theme.px(26)
+                                                Label { id: gl; anchors.verticalCenter: parent.verticalCenter; text: group.modelData.group }
+                                                Rectangle { x: gl.width + Theme.px(12); anchors.verticalCenter: parent.verticalCenter
+                                                            width: parent.width - x; height: 1; color: Theme.ink5 }
+                                            }
+                                            Repeater {
+                                                model: group.modelData.rows
+                                                Item {
+                                                    id: line
+                                                    required property var modelData
+                                                    width: group.width; height: Theme.px(32)
+                                                    Text {
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        width: parent.width - keys.width - Theme.px(12)
+                                                        elide: Text.ElideRight
+                                                        text: line.modelData.title
+                                                        color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(13.5)
+                                                    }
+                                                    Row {
+                                                        id: keys
+                                                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                                        spacing: Theme.px(6)
+                                                        Repeater {
+                                                            model: line.modelData.keys       // alternatives, "or"
+                                                            Row {
+                                                                id: combo
+                                                                required property var modelData
+                                                                required property int index
+                                                                spacing: Theme.px(4)
+                                                                Text {      // between alternatives
+                                                                    visible: combo.index > 0
+                                                                    anchors.verticalCenter: parent.verticalCenter
+                                                                    rightPadding: Theme.px(6)
+                                                                    text: "/"; color: Theme.ink4
+                                                                    font.family: Theme.fUi; font.pixelSize: Theme.px(13)
+                                                                }
+                                                                Repeater {
+                                                                    model: combo.modelData
+                                                                    Key { required property string modelData; text: modelData }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // foot: where they are changed
+                Item {
+                    id: foot
+                    width: parent.width; height: Theme.px(52)
+                    Rectangle { width: parent.width; height: 1; color: Theme.ink4 }
+                    Text {
+                        x: Theme.px(36); anchors.verticalCenter: parent.verticalCenter
+                        text: "Mod is " + Ui.modKey + (Ui.modKey === "Alt" ? " while niri runs in a window" : "")
+                        color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(12.5)
+                    }
+                    Text {
+                        id: change
+                        anchors { right: parent.right; rightMargin: Theme.px(36); verticalCenter: parent.verticalCenter }
+                        text: "Change them in Settings  →"
+                        color: changeHit.containsMouse ? Theme.ink : Theme.ink2
+                        Behavior on color { ColorAnimation { duration: Theme.mFast } }
+                        font.family: Theme.fUi; font.pixelSize: Theme.px(12.5)
+                        MouseArea { id: changeHit; anchors.fill: parent; anchors.margins: -Theme.px(8); hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor; onClicked: Ui.showSettings("shortcuts") }
+                    }
+                }
+            }
+        }
+    }
+}

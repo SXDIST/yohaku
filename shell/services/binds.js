@@ -14,7 +14,7 @@ const SHELL = ["Shell", [
     ["player", "Player", "Mod+M", 'spawn "yohaku" "player";', true],
     ["lock", "Lock", "Mod+Alt+L", 'spawn "yohaku" "lock";', true],
     ["dnd", "Do not disturb", "Mod+N", 'spawn "yohaku" "dnd";', true],
-    ["hotkeys", "Show all shortcuts", "Mod+Shift+Slash", "show-hotkey-overlay;"],
+    ["hotkeys", "All shortcuts", "Mod+Shift+Slash", 'spawn "yohaku" "keys";', true],
 ]];
 const APPS = ["Apps", [
     ["terminal", "Terminal", "Mod+Return", 'spawn $terminal;'],
@@ -137,9 +137,12 @@ function combo(key, mods, modIsAlt, scan) {
     return Array.from(new Set(parts)).concat([name]).join("+");
 }
 // how a key reads on a keycap: Mod → Super, XF86AudioRaiseVolume → Volume up…
-function pretty(k) {
+// the keys of a bind as keycap labels; mod: what Mod is ("Super", or "Alt" when niri runs in a window)
+function pretty(k, mod) {
     if (!k) return [];
     const SIGN = { Comma: ",", Period: ".", Slash: "/", Minus: "-", Equal: "=", Semicolon: ";", Apostrophe: "'", Grave: "`",
                    Backslash: "\\", BracketLeft: "[", BracketRight: "]" };
-    return k.split("+").map(p => SIGN[p] || (p === "Mod" ? "Super" : p === "Return" ? "Enter" : p.startsWith("XF86Audio") ? p.slice(9).replace(/([a-z])([A-Z])/g, "$1 $2") : p.replace("_", " ")));
+    const NAME = { Return: "Enter", Escape: "Esc", Left: "←", Right: "→", Up: "↑", Down: "↓", Page_Up: "PgUp", Page_Down: "PgDn" };
+    const caps = k.split("+").map(p => SIGN[p] || NAME[p] || (p === "Mod" ? (mod || "Super") : p.startsWith("XF86Audio") ? p.slice(9).replace(/([a-z])([A-Z])/g, "$1 $2") : p.replace("_", " ")));
+    return caps.filter((c, i) => caps.indexOf(c) === i);      // Mod+Alt+L where Mod is Alt: one Alt
 }

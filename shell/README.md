@@ -47,7 +47,7 @@ settings/            the Settings window: pages.js (every page and row), SetRow 
                      ClockPreview, RepeatTry; rows of their own: AppRow, PowerRow, NotifActions, ActionRow,
                      custom parts: WallpaperPage, DisplaysPage, LayoutsRow, CursorRow, BindKeys, AboutPage, AlignState
 bar/Bar.qml          the bar's window; what it draws is bar/BarBody.qml (also drawn, scaled down, in Settings → Bar)
-bar/ wallpaper/ launcher/ osd/ notifications/ lock/ control/ player/
+bar/ wallpaper/ launcher/ hotkeys/ osd/ notifications/ lock/ control/ player/
 ```
 
 ## Settings
@@ -134,6 +134,7 @@ niri binds call `yohaku <fn>` (`bin/yohaku`, on the session's `PATH`; it runs `q
 |---|---|
 | Mod+Space | `launcher` |
 | Mod+Comma | `settings` (Settings; `settings <page>`, `settings "/words"`) |
+| Mod+Shift+/ (Mod+?) | `toggle keys`: every shortcut on one sheet (`hotkeys/Hotkeys.qml`), changed keys included; typing filters, Esc clears then closes |
 | Mod+Alt+L | `lock` |
 | Mod+N | `dnd` (Do not disturb) |
 | Mod+S | `control` (control centre; also a click on the bar's right cluster) |

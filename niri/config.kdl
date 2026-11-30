@@ -33,7 +33,7 @@ window-rule {
 spawn-at-startup "yohaku"
 
 binds {
-    Mod+Shift+Slash { show-hotkey-overlay; }
+    Mod+Shift+Slash repeat=false { spawn "yohaku" "keys"; }
     Mod+Return { spawn "kitty"; }
 
     // shell (Yohaku listens on IPC; one short-lived `yohaku` → `qs ipc` process per press)

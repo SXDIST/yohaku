@@ -3,7 +3,7 @@
 # so nothing names the folder Yohaku was cloned into.
 #
 #   yohaku                    start the shell (niri does this at login)
-#   yohaku launcher|control|player|settings [page]|lock|dnd
+#   yohaku launcher|keys|control|player|settings [page]|lock|dnd
 #   yohaku pref KEY [JSON]    read or set one setting (yohaku pref gaps 8)
 #   yohaku ipc FN [ARGS…]     any IPC function (yohaku ipc show; qs ipc show lists them)
 #   yohaku dir                where Yohaku is
@@ -15,6 +15,7 @@ case ${1:-} in
 "")       # --log-rules: fuzzysort (launcher) declares helpers after use, valid JS the QML engine lints
           exec qs -p "$SHELL_DIR" --log-rules "qt.qml.usedbeforedeclared=false" ;;
 launcher) call toggle launcher ;;
+keys)     call toggle keys ;;
 settings) call settings "${2:-}" ;;
 control|player|lock|dnd|close) call "$1" ;;
 pref)     [ $# -ge 2 ] || { echo "yohaku pref KEY [JSON]" >&2; exit 2; }
