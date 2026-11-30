@@ -59,7 +59,7 @@ start)
   "$NIRI" validate -c "$RUN/config.kdl" >/dev/null
   # bin/ on PATH: the config's binds call `yohaku`
   env -u NIRI_SOCKET -u DISPLAY WAYLAND_DISPLAY="$SOCK" PATH="$REPO/bin:$PATH" \
-    "$NIRI" -c "$RUN/config.kdl" -- env YOHAKU_DEV=1 qs -p "$REPO/shell" >"$RUN/niri.log" 2>&1 &
+    "$NIRI" -c "$RUN/config.kdl" -- env YOHAKU_DEV=1 "$REPO/bin/yohaku" >"$RUN/niri.log" 2>&1 &
   echo $! > "$RUN/niri.pid"
   for _ in $(seq 50); do ls "$XDG_RUNTIME_DIR"/niri.*."$(cat "$RUN/niri.pid")".sock >/dev/null 2>&1 && break; sleep 0.1; done
   nested_env
@@ -94,7 +94,7 @@ perf)
 reload)
   case "${YOHAKU_ENV:-}" in *YOHAKU_DEMO=1*) ;; *) pkill -f "$RUN/demo/audio.fifo" 2>/dev/null || true; rm -f "$RUN/demo.kdl" ;; esac
   nested_env; old=$(qs_pid || true); [ -n "$old" ] && kill "$old"; sleep 0.3
-  cmd="YOHAKU_DEV=1 ${YOHAKU_ENV:-} exec qs -p '$REPO/shell' --log-rules qt.qml.usedbeforedeclared=false >'$RUN/qs.log' 2>&1"
+  cmd="YOHAKU_DEV=1 ${YOHAKU_ENV:-} exec '$REPO/bin/yohaku' >'$RUN/qs.log' 2>&1"
   rm -f "$RUN/bus"
   if [ "${2:-}" = --private-bus ]; then   # own session bus: the shell may own the notification name there
     "$NIRI" msg action spawn -- dbus-run-session -- sh -c "echo \$DBUS_SESSION_BUS_ADDRESS > '$RUN/bus'; YOHAKU_NOTIFY=1 $cmd" >/dev/null
@@ -177,7 +177,7 @@ window)
     # the window itself has one pretend screen)
     host=${NIRI_SOCKET:-}
     exec env -u NIRI_SOCKET -u LD_PRELOAD PATH="$REPO/bin:$PATH" setsid "$NIRI" -c "$W/config.kdl" -- \
-      env YOHAKU_DEV=1 ${host:+YOHAKU_HOST_NIRI=$host} $live ${YOHAKU_ENV:-} qs -p "$REPO/shell" --log-rules qt.qml.usedbeforedeclared=false
+      env YOHAKU_DEV=1 ${host:+YOHAKU_HOST_NIRI=$host} $live ${YOHAKU_ENV:-} "$REPO/bin/yohaku"
   ) >"$W/niri.log" 2>&1 &
   echo $! > "$W/niri.pid"
   for _ in $(seq 50); do ls "$XDG_RUNTIME_DIR"/niri.*."$(cat "$W/niri.pid")".sock >/dev/null 2>&1 && break; sleep 0.1; done

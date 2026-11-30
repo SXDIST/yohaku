@@ -2,7 +2,7 @@
 # yohaku: the shell's one command. It finds the shell next to itself (a symlink in ~/.local/bin is fine),
 # so nothing names the folder Yohaku was cloned into.
 #
-#   yohaku                    start the shell (niri does this at login)
+#   yohaku                    start the shell (niri does this at login); yohaku restart: start it anew
 #   yohaku launcher|keys|control|player|calendar|settings [page]|lock|dnd
 #   yohaku shot [screen|window] a screenshot: pick a region, a window or text; or the whole screen / the window
 #   yohaku shot edit FILE     a picture in the screenshot editor
@@ -18,8 +18,19 @@ YOHAKU=${self%/bin/*}
 SHELL_DIR=$YOHAKU/shell
 call() { exec qs -p "$SHELL_DIR" ipc call yohaku "$@"; }
 case ${1:-} in
-"")       # --log-rules: fuzzysort (launcher) declares helpers after use, valid JS the QML engine lints
+"")       # jemalloc (Quickshell's allocator) makes 4 arenas per CPU and keeps what windows free for a while:
+          # with one arena and a quick return the shell holds ~85 MB of its own after every window was open,
+          # not ~200, at no measurable CPU (dev/nested.sh, 2026-11-30). Only qs and its helpers get it: apps
+          # are started by niri.
+          # --log-rules: fuzzysort (launcher) declares helpers after use, valid JS the QML engine lints
+          export MALLOC_CONF="${YOHAKU_MALLOC_CONF-narenas:1,dirty_decay_ms:1000,muzzy_decay_ms:0,background_thread:true}"
           exec qs -p "$SHELL_DIR" --log-rules "qt.qml.usedbeforedeclared=false" ;;
+restart)  # the shell anew, from niri so it gets the session's environment (after an update of Yohaku)
+          # only the shell on this display: a test stand's (dev/nested.sh) or yours stays
+          for p in $(pgrep -f "^qs -p $SHELL_DIR( |\$)"); do
+              tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}" && kill "$p"
+          done; sleep 0.5
+          exec niri msg action spawn -- "$self" ;;
 launcher) call toggle launcher ;;
 keys)     call toggle keys ;;
 settings) call settings "${2:-}" ;;

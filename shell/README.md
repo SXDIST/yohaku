@@ -26,6 +26,20 @@ do it only while something on screen asks for them: `watch()` / `unwatch()`. `qs
 shows who is watching what. Child processes get `setpriv --pdeathsig`, so none outlive the shell. Measured on the dev stand (`dev/nested.sh`), NVIDIA, 2560×1440. The `QSG_ATLAS_*` pragmas in
 `shell.qml` matter: −34 MB.
 
+Two more that `bin/yohaku` sets up, measured 2026-11-30 (A/B on the stand, the same tour of every window):
+
+- **jemalloc** (Quickshell's allocator) by default makes 4 arenas per CPU and keeps freed pages a while; on a
+  12-thread CPU the shell held ~120 MB of its own at idle and ~185 MB after every window had been open.
+  `MALLOC_CONF=narenas:1,dirty_decay_ms:1000,muzzy_decay_ms:0,background_thread:true`: ~82 and ~130, no
+  measurable CPU. `YOHAKU_MALLOC_CONF=` (empty) turns it off for a comparison. `gc()` (`yohaku ipc collect`)
+  frees next to nothing: the memory is not JS objects.
+- **Priority**: CachyOS's ananicy runs niri at nice −12 and the shell inherits it. Anything heavy the shell
+  starts must not: the lyrics aligner runs under `nice -n 19 ionice -c 3` with 4 threads, so its model
+  loading after a track does not hold up the apps in use.
+
+`yohaku restart` starts the shell anew from niri (only the one on this display); on a stand use
+`dev/nested.sh reload`, which keeps `YOHAKU_DEV`.
+
 ## Layout
 
 ```

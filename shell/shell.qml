@@ -101,6 +101,8 @@ ShellRoot {
             if (value !== "") { let v; try { v = JSON.parse(value); } catch (e) { v = value; } Edits.set(key, v, key); }
             return JSON.stringify(Prefs.data[key]);
         }
+        // run the JS garbage collector now (memory measurements)
+        function collect(): void { gc(); }
         // what is open and who keeps which service awake (tests, and "why is this using CPU")
         function state(): string {
             return JSON.stringify({ open: Ui.open, page: Ui.page, locked: Ui.locked, settings: Ui.settings ? Ui.settingsPage : "",

@@ -2,3 +2,4 @@
 dev/shots/
 __pycache__/
 *.new
+themes/fonts/.uuid

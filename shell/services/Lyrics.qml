@@ -69,7 +69,10 @@ Singleton {
         console.info("lyrics: timing the words of", Media.title, "from the audio");
         const job = { out: String(cache.path).replace(/^file:\/\//, ""), identity: Media.source, title: Media.title, length: Media.length };
         if (d.synced) { job.lrc = d.synced; job.scale = d.scale || 1; } else job.plain = d.plain;
-        Quickshell.execDetached(["sh", "-c", '[ -x "$1" ] && exec "$1" "$2" --job "$3"', "sh",
+        // at the lowest CPU and disk priority, with a few threads: the shell runs at a raised priority (the
+        // distribution's ananicy gives niri and its children -12) and this would inherit it, so the model
+        // loading and the separation after a track could hold up the apps in use
+        Quickshell.execDetached(["sh", "-c", '[ -x "$1" ] && OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 exec nice -n 19 ionice -c 3 "$1" "$2" --job "$3"', "sh",
                                  _alignPy, Quickshell.shellDir + "/../scripts/yohaku-lyrics-align", JSON.stringify(job)]);
     }
 
