@@ -1,0 +1,3 @@
+# Dev stand only (YOHAKU_DEV=1 and YOHAKU_LOCK_TEST=permit): any password unlocks, to test the success path.
+auth    required pam_permit.so
+account required pam_permit.so
