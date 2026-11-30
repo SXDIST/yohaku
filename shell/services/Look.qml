@@ -6,7 +6,9 @@ import Quickshell.Io
 // The look of other apps, from Settings → Fonts and Appearance: fonts, how text is drawn, the icon and
 // cursor themes, whether GTK and Qt apps get the Yohaku sheets. Written as look.env beside the session's
 // config home; session/sync-config-home --look turns it into the GTK, Qt, fontconfig and dconf files there.
-// Apps opened after a change see it (GTK and Qt read these once, at start).
+// The cursor reaches every app at once: niri draws it for Wayland apps (NiriConf), running GTK 3 apps follow
+// the session's dconf, X11 ones get it through XWayland (scripts/yohaku-xcursor). GTK 3 apps take fonts and
+// icons at once too; Qt apps and the rest read them when they start.
 //
 // Only inside a Yohaku session (or a stand), where XDG_CONFIG_HOME is the session's own folder: anywhere
 // else the files would belong to another desktop, and nothing is written.
@@ -28,13 +30,20 @@ Singleton {
     }
     onTextChanged: settle.restart()
     Component.onCompleted: if (own) settle.restart()
-    Timer { id: settle; interval: 700; onTriggered: root._write() }
+    // in step with NiriConf's, so niri's pointer and the apps' switch together
+    Timer { id: settle; interval: 400; onTriggered: root._write() }
 
     FileView { id: file; path: root.own ? root.path : ""; printErrors: false; blockLoading: true; atomicWrites: true }
+    property bool _again: false
     function _write() {
         if (!own || file.text() === text) return;
         file.setText(text);
-        run.running = true;
+        if (run.running) _again = true;          // a change while the last one is still being applied
+        else run.running = true;
     }
-    Process { id: run; command: [root.sync, root.configHome, "--look"] }
+    Process {
+        id: run
+        command: [root.sync, root.configHome, "--look"]
+        onExited: if (root._again) { root._again = false; Qt.callLater(() => run.running = true); }
+    }
 }

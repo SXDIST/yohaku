@@ -8,7 +8,7 @@ import qs.services
 SetRow {
     id: root
     property var themes: []
-    row: ({ t: "choice", key: "cursorTheme", title: "Cursor", sub: "Apps started from now on use it too",
+    row: ({ t: "choice", key: "cursorTheme", title: "Cursor", sub: "Every app switches at once",
             opts: (themes.length ? themes : [Prefs.cursorTheme]).map(n => [n, n]) })
     Process {
         running: true

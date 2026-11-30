@@ -1,6 +1,8 @@
 # Yohaku session: values that sit above your normal dconf, read-only and locked (locks/00-yohaku).
-# session/sync-config-home compiles this folder; the session points DCONF_PROFILE at the result, so only
-# apps started in Yohaku see it. Every other key still comes from (and is saved to) your usual dconf.
+# session/sync-config-home compiles the locks into a file db and loads these values (with Settings' choices)
+# into the session's own dconf db, ~/.config/dconf/yohaku; the session points DCONF_PROFILE at both, so only
+# apps started in Yohaku see them, and running ones follow a change. Every other key still comes from (and is
+# saved to) your usual dconf.
 
 [org/gnome/desktop/interface]
 font-name='Inter 11'

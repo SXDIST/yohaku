@@ -115,17 +115,40 @@ EOF
   # dconf: a read-only layer over your usual dconf with the fonts, rendering, cursor, icons and dark scheme
   # locked. GTK 3 on Wayland (and Chromium/Electron through it) read those from gsettings, not settings.ini;
   # the layer exists only for programs that inherit DCONF_PROFILE from the session (yohaku.service).
+  #   user-db:user   your dconf, where everything else is read and saved
+  #   file-db:…      only the locks (themes/dconf/locks): these keys skip your dconf and read on below
+  #   user-db:$DB    the values, a dconf database of the session's own (~/.config/dconf/$DB, read by nothing
+  #                  else). A file db is read once per app; a user db sends a change signal, so running GTK
+  #                  apps switch cursor, fonts and icons at once.
+  local db=yohaku
+  [[ $DC == "$STATE/dconf" ]] || db=yohaku_$(printf %s "$DC" | md5sum | cut -c1-8)     # a stand: its own
+  # apps open user dbs in <config home>/dconf: the pass-through link, made here too on a first start, when
+  # ~/.config/dconf may not exist yet
+  if [[ ! -e $OV/dconf && ! -L $OV/dconf ]]; then mkdir -p "$SRC/dconf"; ln -s "$SRC/dconf" "$OV/dconf"; fi
   mkdir -p "$DC/src/locks"
+  rm -f "$DC/src/00-yohaku"                                  # values lived in the file db before
   cp "$THEMES/dconf/locks/00-yohaku" "$DC/src/locks/00-yohaku"
+  echo /org/gnome/desktop/interface/text-scaling-factor >> "$DC/src/locks/00-yohaku"
+  if ! cmp -s "$DC/src/locks/00-yohaku" "$DC/locks.compiled" || [[ ! -f $DC/yohaku.gvdb ]]; then
+    dconf compile "$DC/yohaku.gvdb.new" "$DC/src" && mv -f "$DC/yohaku.gvdb.new" "$DC/yohaku.gvdb" &&
+      cp "$DC/src/locks/00-yohaku" "$DC/locks.compiled"
+  fi
   sed -e "s/^font-name=.*/font-name='$APP_FONT $APP_FONT_SIZE'/" -e "s/^document-font-name=.*/document-font-name='$APP_DOC 12'/" \
       -e "s/^monospace-font-name=.*/monospace-font-name='$APP_MONO $APP_FONT_SIZE'/" \
       -e "s/^font-antialiasing=.*/font-antialiasing='$FONT_AA'/" -e "s/^font-hinting=.*/font-hinting='$FONT_HINT'/" \
       -e "s/^cursor-theme=.*/cursor-theme='$CURSOR_THEME'/" -e "s/^cursor-size=.*/cursor-size=$CURSOR_SIZE/" \
-      -e "s/^icon-theme=.*/icon-theme='$ICON_THEME'/" "$THEMES/dconf/00-yohaku" > "$DC/src/00-yohaku"
-  printf "text-scaling-factor=%s\n" "$TEXT_SCALE" >> "$DC/src/00-yohaku"
-  echo /org/gnome/desktop/interface/text-scaling-factor >> "$DC/src/locks/00-yohaku"
-  dconf compile "$DC/yohaku.gvdb.new" "$DC/src" && mv -f "$DC/yohaku.gvdb.new" "$DC/yohaku.gvdb"
-  printf 'user-db:user\nfile-db:%s\n' "$DC/yohaku.gvdb" > "$DC/profile"
+      -e "s/^icon-theme=.*/icon-theme='$ICON_THEME'/" "$THEMES/dconf/00-yohaku" > "$DC/values"
+  printf "text-scaling-factor=%s\n" "$TEXT_SCALE" >> "$DC/values"
+  # written only when changed: each write makes every GTK app re-read its look
+  if ! cmp -s "$DC/values" "$DC/values.applied" || [[ ! -f $SRC/dconf/$db ]]; then
+    printf 'user-db:%s\n' "$db" > "$DC/writer"
+    if DCONF_PROFILE=$DC/writer dconf load / < "$DC/values"; then cp "$DC/values" "$DC/values.applied"
+    else echo "yohaku: could not write the look to dconf ($db); GTK apps keep the last one" >&2; fi
+  fi
+  printf 'user-db:user\nfile-db:%s\nuser-db:%s\n' "$DC/yohaku.gvdb" "$db" > "$DC/profile"
+
+  # X11 apps that are running now (XWayland): XSETTINGS, X resources and the root window's arrow
+  "$REPO/scripts/yohaku-xcursor" "$CURSOR_THEME" "$CURSOR_SIZE" || true
 }
 
 if [[ $LOOK_ONLY == 1 ]]; then look; echo "yohaku: look updated in $OV"; exit 0; fi

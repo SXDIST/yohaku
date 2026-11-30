@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""yohaku-xcursor THEME SIZE: switch the cursor of X11 apps (XWayland) that are already running.
+
+Wayland apps follow niri's own `cursor {}` setting, and GTK 3 follows the session's dconf. X11 apps read the
+theme once from XCURSOR_THEME, so a running one needs telling through the X server itself:
+  XSETTINGS        Gtk/CursorThemeName, Gtk/CursorThemeSize: GTK and Qt apps switch at once
+  RESOURCE_MANAGER Xcursor.theme, Xcursor.size: Chromium/Electron/CEF on X11, and Xlib apps started later
+  root window      the arrow shown over X windows that set no cursor of their own
+xwayland-satellite owns the XSETTINGS selection (it publishes the DPI); its other entries are kept.
+
+Does nothing when this session's xwayland-satellite isn't running: connecting would start XWayland just for
+this. Run by session/sync-config-home --look after a change in Settings → Mouse.
+"""
+import ctypes as C
+import os
+import struct
+import sys
+
+STRING = 31          # XA_STRING
+PROP_REPLACE = 0
+
+
+def satellite_running(display):
+    uid = os.getuid()
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            if os.stat(f"/proc/{pid}").st_uid != uid:
+                continue
+            argv = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
+        except OSError:
+            continue
+        if os.path.basename(argv[0]) == b"xwayland-satellite" and display.encode() in argv[1:]:
+            return True
+    return False
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    theme, size = sys.argv[1], int(sys.argv[2])
+    display = os.environ.get("DISPLAY", "")
+    if not display or not satellite_running(display):
+        return
+    try:
+        x = C.CDLL("libX11.so.6")
+        xc = C.CDLL("libXcursor.so.1")
+    except OSError as e:
+        sys.exit(f"yohaku-xcursor: {e}")
+
+    vp, ul = C.c_void_p, C.c_ulong
+    x.XOpenDisplay.restype = vp
+    x.XOpenDisplay.argtypes = [C.c_char_p]
+    x.XDefaultRootWindow.restype = ul
+    x.XDefaultRootWindow.argtypes = [vp]
+    x.XInternAtom.restype = ul
+    x.XInternAtom.argtypes = [vp, C.c_char_p, C.c_int]
+    x.XGetSelectionOwner.restype = ul
+    x.XGetSelectionOwner.argtypes = [vp, ul]
+    x.XGetWindowProperty.argtypes = [vp, ul, ul, C.c_long, C.c_long, C.c_int, ul, C.POINTER(ul), C.POINTER(C.c_int),
+                                     C.POINTER(ul), C.POINTER(ul), C.POINTER(C.POINTER(C.c_ubyte))]
+    x.XChangeProperty.argtypes = [vp, ul, ul, ul, C.c_int, C.c_int, C.c_char_p, C.c_int]
+    x.XDefineCursor.argtypes = [vp, ul, ul]
+    x.XFreeCursor.argtypes = [vp, ul]
+    for f in ("XGrabServer", "XUngrabServer", "XCloseDisplay"):
+        getattr(x, f).argtypes = [vp]
+    x.XSync.argtypes = [vp, C.c_int]
+    x.XFree.argtypes = [vp]
+    xc.XcursorSetTheme.argtypes = [vp, C.c_char_p]
+    xc.XcursorSetDefaultSize.argtypes = [vp, C.c_int]
+    xc.XcursorLibraryLoadCursor.restype = ul
+    xc.XcursorLibraryLoadCursor.argtypes = [vp, C.c_char_p]
+
+    dpy = x.XOpenDisplay(display.encode())
+    if not dpy:
+        sys.exit(f"yohaku-xcursor: cannot open display {display}")
+    root = x.XDefaultRootWindow(dpy)
+    atom = lambda name: x.XInternAtom(dpy, name.encode(), 0)
+
+    def get(win, prop):
+        t, fmt, n, after = ul(), C.c_int(), ul(), ul()
+        data = C.POINTER(C.c_ubyte)()
+        if x.XGetWindowProperty(dpy, win, prop, 0, 1 << 24, 0, 0, C.byref(t), C.byref(fmt), C.byref(n),
+                                C.byref(after), C.byref(data)) != 0 or not data:
+            return None
+        out = bytes(data[:n.value]) if fmt.value == 8 else None
+        x.XFree(data)
+        return out
+
+    def put(win, prop, typ, data):
+        x.XChangeProperty(dpy, win, prop, typ, 8, PROP_REPLACE, data, len(data))
+
+    x.XGrabServer(dpy)                 # read-modify-write: no one else changes these meanwhile
+    try:
+        # RESOURCE_MANAGER (satellite keeps lines it doesn't own when it updates Xft.dpi)
+        rm = atom("RESOURCE_MANAGER")
+        lines = [l for l in (get(root, rm) or b"").decode("utf-8", "replace").split("\n")
+                 if l and not l.startswith(("Xcursor.theme:", "Xcursor.size:"))]
+        lines += [f"Xcursor.theme:\t{theme}", f"Xcursor.size:\t{size}"]
+        put(root, rm, STRING, ("\n".join(lines) + "\n").encode())
+
+        # XSETTINGS, https://specifications.freedesktop.org/xsettings-spec/0.5/
+        owner = x.XGetSelectionOwner(dpy, atom("_XSETTINGS_S0"))
+        if owner:
+            sp = atom("_XSETTINGS_SETTINGS")
+            serial, entries = parse_xsettings(get(owner, sp) or b"")
+            serial += 1
+            entries["Gtk/CursorThemeName"] = (1, serial, theme.encode())
+            entries["Gtk/CursorThemeSize"] = (0, serial, size)
+            put(owner, sp, sp, pack_xsettings(serial, entries))
+    finally:
+        x.XUngrabServer(dpy)
+
+    # the root window's arrow, in the new theme
+    xc.XcursorSetTheme(dpy, theme.encode())
+    xc.XcursorSetDefaultSize(dpy, size)
+    cur = xc.XcursorLibraryLoadCursor(dpy, b"left_ptr")
+    if cur:
+        x.XDefineCursor(dpy, root, cur)
+        x.XFreeCursor(dpy, cur)
+    x.XSync(dpy, 0)
+    x.XCloseDisplay(dpy)
+
+
+def pad(n):
+    return (4 - n % 4) % 4
+
+
+def parse_xsettings(data):
+    """→ (serial, {name: (type, last_change_serial, value)}); values kept as found (int, bytes, color tuple)."""
+    if len(data) < 12:
+        return 0, {}
+    e = ">" if data[0] == 1 else "<"
+    serial, n = struct.unpack_from(e + "II", data, 4)
+    out, i = {}, 12
+    try:
+        for _ in range(n):
+            typ, nlen = data[i], struct.unpack_from(e + "H", data, i + 2)[0]
+            name = data[i + 4:i + 4 + nlen].decode()
+            i += 4 + nlen + pad(nlen)
+            last = struct.unpack_from(e + "I", data, i)[0]
+            i += 4
+            if typ == 0:
+                val = struct.unpack_from(e + "i", data, i)[0]; i += 4
+            elif typ == 1:
+                vlen = struct.unpack_from(e + "I", data, i)[0]
+                val = data[i + 4:i + 4 + vlen]; i += 4 + vlen + pad(vlen)
+            elif typ == 2:
+                val = struct.unpack_from(e + "HHHH", data, i); i += 8
+            else:
+                break
+            out[name] = (typ, last, val)
+    except (struct.error, UnicodeDecodeError):
+        pass                            # keep what was read before the damage
+    return serial, out
+
+
+def pack_xsettings(serial, entries):
+    b = bytearray(struct.pack("<B3xII", 0, serial, len(entries)))
+    for name, (typ, last, val) in entries.items():
+        nb = name.encode()
+        b += struct.pack("<BxH", typ, len(nb)) + nb + b"\0" * pad(len(nb)) + struct.pack("<I", last)
+        if typ == 0:
+            b += struct.pack("<i", val)
+        elif typ == 1:
+            b += struct.pack("<I", len(val)) + val + b"\0" * pad(len(val))
+        else:
+            b += struct.pack("<HHHH", *val)
+    return bytes(b)
+
+
+if __name__ == "__main__":
+    main()

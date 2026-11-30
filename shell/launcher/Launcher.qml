@@ -112,7 +112,7 @@ Lazy {
             const acts = it.entry.actions || [];
             for (let i = 0; i < acts.length; i++) {
                 const a = acts[i];
-                out.push({ kind: "act", name: a.name, desc: it.name, cat: "", run: () => { countUse(it.key); a.execute(); } });
+                out.push({ kind: "act", name: a.name, desc: it.name, cat: "", run: () => { countUse(it.key); spawnAction(a); } });
             }
             actionRows = out; actItem = it; actions = true; sel = 0;
         }
@@ -126,6 +126,12 @@ Lazy {
             if (e.runInTerminal) argv = Prefs.termArgv(argv);
             if (e.workingDirectory) argv = ["env", "-C", e.workingDirectory].concat(argv);
             Niri.spawn(argv);
+        }
+        // through niri, as launch() does: niri's environment follows Settings (the cursor theme, for X11
+        // apps), while the shell's own stays as it was when the shell started
+        function spawnAction(a) {
+            const argv = Search.toArray(a.command);
+            if (argv.length) Niri.spawn(argv); else a.execute();
         }
         function goTo(it) {
             const w = Niri.windowList().find(w => w.appId.toLowerCase() === it.klass || w.appId.toLowerCase() === it.key.toLowerCase());

@@ -11,7 +11,7 @@ changes them. `../install.sh` sets it up; this is how it works.
 | compositor | its own | `yohaku.service` → `niri --session`, `NIRI_CONFIG=<clone>/niri/config.kdl`, `<clone>/bin` first on `PATH` |
 | config home | `~/.config` | `~/.local/state/yohaku/config`: a link to every entry of `~/.config`, except `gtk-3.0`, `gtk-4.0`, `qt6ct`, `kitty`, `fastfetch`, `fontconfig`, `strata` (from `themes/`) and `mimeapps.list` (a copy, so default apps chosen in Settings stay in this session) |
 | fonts | yours | `themes/fonts` (bundled): Inter, Literata, JetBrains Mono as sans-serif, serif, monospace; Noto for CJK and emoji. Settings → Fonts picks others |
-| gsettings | your dconf | your dconf **plus** a read-only layer on top (`themes/dconf`, `DCONF_PROFILE`): fonts, hinting, cursor, dark scheme locked; every other key is shared and saved as usual |
+| gsettings | your dconf | your dconf **plus** a read-only layer on top (`themes/dconf`, `DCONF_PROFILE`): fonts, hinting, cursor, dark scheme locked, their values in a dconf database of the session's own (`~/.config/dconf/yohaku`, so running GTK 3 apps follow a change at once); every other key is shared and saved as usual |
 | environment | the user manager's | `yohaku.env` + the unit's `Environment=` lines, **unit-local**: only niri and its children get them |
 | autostart | `xdg-desktop-autostart.target` | Settings → Autostart: its own list, and `~/.config/autostart` only when you switch it on |
 
@@ -33,6 +33,7 @@ prints a note so you can merge it.
 | `yohaku-session` | what the login screen runs: imports the environment, starts the unit and waits for it, as `niri-session` does |
 | `yohaku.env` | the session's environment (Qt through qt6ct, GTK 3 theme, cursor, Wayland for Electron) |
 | `sync-config-home` | the session's config home and the look for apps |
+| `../scripts/yohaku-xcursor` | a cursor change for X11 apps already running (XWayland): XSETTINGS, X resources, the root window's arrow |
 | `pam/` | the lock screen's fingerprint stack (`pam_fprintd`); the password goes through your system's `login` stack |
 
 `niri/config.kdl` includes `~/.local/state/yohaku/niri.kdl`, the part the Settings window writes (keyboard,
@@ -48,6 +49,7 @@ session are not touched (Strata gets its own `settings.toml` in the session, sta
 ```sh
 ./install.sh --uninstall
 rm -rf ~/.local/state/yohaku ~/.local/share/yohaku     # your Yohaku settings and the Spotify copy, if you like
+rm -f ~/.config/dconf/yohaku ~/.config/dconf/yohaku_*  # the session's look in dconf (yohaku_*: dev stands)
 ```
 
 ## Known limits
@@ -60,4 +62,9 @@ rm -rf ~/.local/state/yohaku ~/.local/share/yohaku     # your Yohaku settings an
   is drawn by niri (cursor-shape protocol). Turning portals off for GTK 4 would fix the rest but break file
   choosers in Flatpak apps, so it is not done.
 - Flatpak apps see your usual fonts and cursor: their settings come only through the portal.
+- A cursor change reaches every app at once: niri draws it for Wayland apps that ask by name (GTK 4, Qt 6,
+  Chromium and Electron, kitty), running GTK 3 apps (Firefox too) follow the dconf layer, and running X11
+  apps get it through XWayland (XSETTINGS, X resources): GTK and Qt ones switch at once, and so does the
+  arrow over X windows that set none. Apps that load their cursor images once at start (Qt 5 on Wayland,
+  plain Xlib/SDL/Wine games, Java) keep the old one until restarted; started again, they get the new one.
 - `XDG_CURRENT_DESKTOP` stays `niri` on purpose: polkit agents and niri helpers check for it.
