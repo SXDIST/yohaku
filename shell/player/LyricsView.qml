@@ -64,7 +64,7 @@ Item {
     }
 
     // ── synced
-    ListView {
+    ListView {   // wheel: none — follows the song, never scrolled by hand
         id: list
         visible: Lyrics.synced
         anchors { fill: parent; leftMargin: Theme.px(56); rightMargin: Theme.px(56) }
@@ -174,7 +174,7 @@ Item {
     }
 
     // ── plain
-    Flickable {
+    Scroll {
         visible: Lyrics.status === "plain"
         anchors { fill: parent; leftMargin: Theme.px(56); rightMargin: Theme.px(56); topMargin: Theme.px(44) }
         contentHeight: plain.implicitHeight + Theme.px(60)

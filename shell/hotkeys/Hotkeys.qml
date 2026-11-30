@@ -191,14 +191,13 @@ Lazy {
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.ink4 }
                 }
                 // the sheet
-                Flickable {
+                Scroll {
                     id: body
                     width: parent.width
                     height: Math.min(contentHeight, win.height - Theme.px(120) - Theme.px(92) - foot.height)
                     contentHeight: sheet.implicitHeight
                     clip: true
                     interactive: contentHeight > height
-                    boundsBehavior: Flickable.StopAtBounds
                     Item {
                         id: sheet
                         width: body.width

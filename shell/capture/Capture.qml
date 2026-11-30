@@ -392,10 +392,9 @@ Lazy {
                 id: cardCol
                 x: Theme.s4; y: Theme.s4; width: parent.width - Theme.s4 * 2
                 spacing: Theme.s3
-                Flickable {
+                Scroll {
                     width: parent.width; height: Math.min(textEdit.implicitHeight, Theme.px(150))
                     contentHeight: textEdit.implicitHeight; clip: true
-                    boundsBehavior: Flickable.StopAtBounds
                     TextEdit {
                         id: textEdit
                         width: parent.width

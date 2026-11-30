@@ -1,8 +1,9 @@
 import QtQuick
 import qs
 
-// Smooth wheel scrolling for a Flickable or ListView. Put it inside the view: it lies under the content,
-// so sliders and lists that take the wheel themselves still get it first.
+// Smooth wheel scrolling for a Flickable or ListView. The shell uses it through Scroll and ScrollList;
+// inside a view it lies under the content, so sliders and lists that take the wheel themselves still get
+// it first.
 //
 // A wheel notch moves a target and the view follows it on a critically damped spring: quick notches add
 // up, the speed never jumps, nothing overshoots. A touchpad scrolls smoothly by itself, so its events go

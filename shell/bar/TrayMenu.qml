@@ -139,7 +139,7 @@ Lazy {
                 // the entries; a long menu (a list of languages, say) stops above the screen's edge and scrolls
                 Item {
                     width: body.width; height: list.height
-                    Flickable {
+                    Scroll {
                         id: list
                         // from the screen, not the layer: an anchored PanelWindow's height reads 0
                         readonly property real maxH: (win.screen ? win.screen.height : 1080) - Theme.barH - Theme.s2 * 2
@@ -155,7 +155,6 @@ Lazy {
                         contentHeight: rows.implicitHeight
                         interactive: contentHeight > height
                         clip: interactive
-                        boundsBehavior: Flickable.StopAtBounds
                         onContentHeightChanged: contentY = 0
 
                         Column {

@@ -54,7 +54,7 @@ services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon),
                      recording, microphone, disk, updates, battery), PrefsData (every setting and its default)
 components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label, Icon (+ icons.js, generated),
                      IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
-                     icon in bone, or as dots)
+                     icon in bone, or as dots), Scroll / ScrollList (+ SmoothWheel: see Scrolling below)
 shaders/             spectrum.frag (dot-matrix spectrum, one quad), cover.frag, icon.frag (app icons), fade.frag; .qsb built by
                      scripts/build-shaders.sh
 services/NiriConf    what niri gets from Settings → ~/.local/state/yohaku/niri.kdl (see Settings below)
@@ -76,6 +76,16 @@ calendar/            the calendar under the clock: Calendar (the window), Month,
 osd/                 Osd (volume, layout…), DictationCard (Voxtype listening and writing)
 bar/ wallpaper/ launcher/ hotkeys/ notifications/ lock/ control/ player/
 ```
+
+## Scrolling
+
+Anything that scrolls is `Scroll` (a Flickable) or `ScrollList` (a ListView), never a bare one. Their wheel
+(`components/SmoothWheel.qml`) follows a target on a spring and steps once per frame of its own window: Qt
+ticks every animation of a shell with several windows from a 6 ms timer that drifts against vsync, so a
+bare Flickable's wheel, or anything animated on that clock, judders on a 165 Hz screen. A touchpad keeps the
+view's own scrolling. `scrollBy(d)` / `scrollTo(y)` glide the same way (keys); `notch` sets one wheel step.
+A view that never scrolls by hand says so on its line (`ListView {   // wheel: none — why`).
+`dev/lint.sh` (run by every `dev/nested.sh start|reload`) lists any other.
 
 ## Settings
 

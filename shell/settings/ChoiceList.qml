@@ -109,11 +109,11 @@ Item {
             text: "Nothing matches"
             color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(13)
         }
-        ListView {
+        ScrollList {
             id: list
             anchors { fill: parent; margins: Theme.px(4); topMargin: Theme.px(4) + filterLine.height }
             clip: true
-            boundsBehavior: Flickable.StopAtBounds
+            notch: Theme.px(34) * 3
             model: root.shown
             delegate: Item {
                 id: it

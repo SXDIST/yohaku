@@ -35,7 +35,7 @@ Lazy {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "yohaku-notifications"
 
-        ListView {
+        ListView {   // wheel: none — a stack of cards, it never scrolls
             id: list
             x: win.atLeft ? 0 : Theme.px(32)
             y: win.atBottom ? parent.height - height : 0

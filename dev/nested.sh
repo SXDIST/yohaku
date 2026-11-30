@@ -16,6 +16,7 @@
 #   dev/nested.sh key …          wtype into the stand (e.g. key -k Escape, key "words")
 #   dev/nested.sh demo           a clean stand for screenshots and recordings: nothing of yours on screen
 #   dev/nested.sh stop
+#   (start and reload also run dev/lint.sh: shell conventions a reload would not catch)
 #   dev/nested.sh window [--live]   the same, but in a window on your desktop to try by hand (see below)
 #   dev/nested.sh window stop
 set -euo pipefail
@@ -68,7 +69,8 @@ start)
   sleep 0.6
   "$NIRI" msg action spawn -- kitty -c "$REPO/themes/kitty/kitty.conf" -o allow_remote_control=no --title "Notes" >/dev/null
   sleep 2.5
-  echo "stand up: niri $(cat "$RUN/niri.pid"), shell $(qs_pid || echo '?')" ;;
+  echo "stand up: niri $(cat "$RUN/niri.pid"), shell $(qs_pid || echo '?')"
+  "$REPO/dev/lint.sh" || true ;;
 shot)
   nested_env; name=${2:-bar}
   # niri refuses its own screenshot while the session is locked; grim (screencopy) still works
@@ -101,7 +103,8 @@ reload)
   else
     "$NIRI" msg action spawn -- sh -c "$cmd" >/dev/null
   fi
-  sleep 2; echo "shell $(qs_pid || echo "not running: dev/nested.sh log")" ;;
+  sleep 2; echo "shell $(qs_pid || echo "not running: dev/nested.sh log")"
+  "$REPO/dev/lint.sh" || true ;;
 notify) # dev/nested.sh notify [notify-send args…]  (after reload --private-bus)
   [ -f "$RUN/bus" ] || { echo "run: dev/nested.sh reload --private-bus"; exit 1; }
   shift; DBUS_SESSION_BUS_ADDRESS=$(cat "$RUN/bus") notify-send "$@" ;;

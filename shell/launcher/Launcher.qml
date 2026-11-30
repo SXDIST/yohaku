@@ -309,7 +309,7 @@ Lazy {
                         }
 
                         // results
-                        ListView {
+                        ScrollList {
                             id: list
                             width: parent.width
                             readonly property int rowH: Theme.px(64)
@@ -317,14 +317,13 @@ Lazy {
                             topMargin: count ? Theme.s2 : 0; bottomMargin: topMargin
                             clip: true
                             interactive: count > win.visibleRows
-                            boundsBehavior: Flickable.StopAtBounds
+                            notch: rowH * 2
                             model: win.rows
                             currentIndex: win.sel
                             highlightMoveDuration: 0
                             highlightFollowsCurrentItem: true
                             preferredHighlightBegin: 0; preferredHighlightEnd: height - topMargin - bottomMargin
                             highlightRangeMode: ListView.ApplyRange
-                            SmoothWheel { flick: list; notch: list.rowH * 2 }
                             Behavior on height { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                             highlight: Rectangle {
