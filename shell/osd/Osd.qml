@@ -22,9 +22,30 @@ Scope {
     function brightness(percent) { level = Math.max(0, Math.min(1, percent / 100)); pop("brightness"); }
     function pop(k) {
         if (!armed || Ui.locked || !Prefs.osd) return;
+        if (k === "layout") type();
         // a device change also changes the volume: the output view already shows it, keep it
         if (k === "volume" && kind === "output" && want) { hide.restart(); return; }
         kind = k; want = true; hide.restart();
+    }
+
+    // the layout name types itself: the old name backspaces to the shared start, the new one types on
+    readonly property string layoutName: Niri.layouts[Niri.layoutIdx] || ""
+    property string typed: ""
+    function type() {
+        if (!(want && kind === "layout")) typed = "";       // a fresh panel types from empty
+        if (Theme._m === 0) { typed = layoutName; return; }
+        typer.restart();
+    }
+    Timer {
+        id: typer
+        repeat: true
+        interval: Math.round(30 * Theme._m)
+        onTriggered: {
+            const t = osd.layoutName;
+            if (!t.startsWith(osd.typed)) { osd.typed = osd.typed.slice(0, -1); interval = Math.round(16 * Theme._m); }
+            else if (osd.typed.length < t.length) { osd.typed = t.slice(0, osd.typed.length + 1); interval = Math.round(30 * Theme._m); }
+            else stop();
+        }
     }
 
     Connections {
@@ -45,9 +66,7 @@ Scope {
             anchors.bottom: true
             margins.bottom: Theme.s8
             exclusionMode: ExclusionMode.Ignore
-            // a rail needs room; a headline alone (layout, mic, dnd) hugs its text
-            readonly property bool rail: osd.kind === "volume" || osd.kind === "output" || osd.kind === "brightness"
-            implicitWidth: rail ? Theme.px(380) : Math.min(Theme.px(380), headRow.implicitWidth + Theme.px(48))
+            implicitWidth: Theme.px(380)
             implicitHeight: box.height + Theme.px(12)
             color: "transparent"
             mask: Region {}                         // clicks pass through
@@ -56,7 +75,15 @@ Scope {
 
             Panel {
                 id: box
-                width: parent.width
+                // a rail needs room; a headline alone (layout, mic, dnd) hugs its text. The window keeps
+                // its width and the panel narrows inside it, so a change animates without resizing a surface.
+                readonly property bool rail: osd.kind === "volume" || osd.kind === "output" || osd.kind === "brightness"
+                readonly property real hug: (osd.kind === "layout"
+                    ? Theme.px(18) + Theme.s4 + nameMetrics.advanceWidth + Theme.px(6)
+                    : headRow.implicitWidth) + Theme.px(48)
+                width: rail ? parent.width : Math.min(parent.width, hug)
+                x: (parent.width - width) / 2
+                Behavior on width { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph } }
                 height: Math.max(Theme.px(48), body.implicitHeight + Theme.s4 * 2)
                 y: lazy.shown ? 0 : Theme.px(8)
                 opacity: lazy.shown ? 1 : 0
@@ -86,12 +113,36 @@ Scope {
                                     layout: "keyboard",
                                     dnd: Notifs.dnd ? "bell-off" : "bell" })[osd.kind] || "info"
                             }
+                            // the layout name in the display face (Settings → Fonts → Titles and clock)
+                            Text {
+                                id: name
+                                visible: osd.kind === "layout"
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: osd.typed
+                                color: Theme.ink
+                                font.family: Theme.fDisplay; font.pixelSize: Theme.px(15)
+                                font.weight: Font.Light; font.italic: true
+                                // a hairline caret while it types, fading once the name is whole
+                                Rectangle {
+                                    x: parent.contentWidth + Theme.px(3)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 1; height: Theme.px(13)
+                                    color: Theme.ink
+                                    opacity: typer.running ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
+                                }
+                            }
+                            TextMetrics {
+                                id: nameMetrics
+                                text: osd.layoutName
+                                font: name.font
+                            }
                             Column {
+                                visible: osd.kind !== "layout"
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: Theme.px(3)
                                 Text {
                                     text: ({ output: Audio.device,
-                                        layout: Niri.layouts[Niri.layoutIdx] || "",
                                         mic: Audio.micMuted ? "Microphone muted" : "Microphone on",
                                         dnd: Notifs.dnd ? "Do not disturb" : "Notifications on" })[osd.kind] || ""
                                     color: Theme.ink; font.family: Theme.fUi; font.pixelSize: Theme.px(14)
