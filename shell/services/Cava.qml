@@ -4,7 +4,8 @@ import Quickshell
 import Quickshell.Io
 
 // Spectrum from cava (raw ASCII output): 64 bands on a log axis from 20 Hz to 20 kHz, the same axis the
-// equalizer draws on. cava runs only while something shows the spectrum (`watch()` / `unwatch()`) and
+// equalizer draws on. Mono (both channels averaged): stereo would give 32 bands per channel, the left one
+// mirrored, which does not fit the axis. cava runs only while something shows the spectrum (`watch()` / `unwatch()`) and
 // music plays; `fast` (the player is open) asks for 60 fps. The bar gets 20: each frame redraws the whole
 // bar window, and 30 fps cost ~4 % CPU against ~2.4 % at 20 (measured, 2×20 s each), with no visible
 // difference on a 5×4 dot matrix.
@@ -44,6 +45,8 @@ data_format = ascii
 ascii_max_range = 1000
 bar_delimiter = 59
 frame_delimiter = 10
+channels = mono
+mono_option = average
 [smoothing]
 noise_reduction = 70
 `
