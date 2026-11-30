@@ -1,13 +1,15 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 import qs
 import qs.components
 import qs.services
 
 // Right-click on the bar's track: what the bar shows (the same switches will live in Settings → Bar),
-// then pause, next, and the app itself. An xdg popup with a grab (a click opened it), so a click
-// anywhere else closes it.
+// then pause, next, and the app itself. A full-screen layer under the bar like the control centre, not an
+// xdg popup: the compositor unmaps a popup the moment a click lands outside it, so it could only vanish,
+// never fade. A click off the panel closes it; so does another popup opening, and it closes theirs.
 Lazy {
     id: lazy
     required property var bar
@@ -15,27 +17,35 @@ Lazy {
     property bool open: false
     want: open
     exitMs: Theme.mFast
+    onOpenChanged: if (open) Ui.close()
+    property Connections _ui: Connections {
+        target: Ui
+        function onOpenChanged() { if (Ui.open !== "") lazy.open = false; }
+    }
 
-    PopupWindow {
+    PanelWindow {
         id: win
-        anchor.window: lazy.bar
-        anchor.rect.x: Math.round(lazy.from.mapToItem(null, 0, 0).x) - Theme.s4
-        anchor.rect.y: Theme.barBottom ? -implicitHeight : Theme.barH
-        implicitWidth: Theme.px(360) + Theme.s2 * 2
-        implicitHeight: panel.height + Theme.s2 * 2
+        screen: lazy.bar.screen
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Normal
         color: "transparent"
-        grabFocus: true
-        visible: true
-        onVisibleChanged: if (!visible) lazy.open = false
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "yohaku-music-menu"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+
+        MouseArea { anchors.fill: parent; onClicked: lazy.open = false }
 
         Panel {
             id: panel
-            x: Theme.s2; y: Theme.s2
+            x: Math.round(lazy.from.mapToItem(null, 0, 0).x) - Theme.s2
+            y: Theme.barBottom ? parent.height - height - Theme.s2 : Theme.s2
             width: Theme.px(360); height: col.implicitHeight
             opacity: lazy.shown ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.mFast } }
             focus: true
+            Component.onCompleted: forceActiveFocus()
             Keys.onEscapePressed: lazy.open = false
+            MouseArea { anchors.fill: parent }       // clicks on the panel stay on the panel
 
             Column {
                 id: col
