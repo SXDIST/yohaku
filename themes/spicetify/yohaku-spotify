@@ -1,5 +1,5 @@
 #!/bin/sh
-# Spotify for the Yohaku session: the Spicetify-patched copy made by setup.sh, Wayland-native.
+# Spotify for the Yohaku session: the Spicetify-patched copy made by setup.sh.
 # The session's spotify-launcher.desktop (written by session/sync-config-home) points here, so the
 # launcher, spotify: links and the bar all open this copy; your usual Spotify keeps its own.
 #
@@ -16,4 +16,9 @@ for a; do
   shift
   case $a in spotify:*|https://open.spotify.com/*) set -- "$@" "--uri=$a" ;; *) set -- "$@" "$a" ;; esac
 done
-exec "$home/spotify" --enable-features=UseOzonePlatform,WaylandWindowDecorations --ozone-platform=wayland "$@"
+# through XWayland, as spotify-launcher starts it on other desktops: native Wayland (--ozone-platform=wayland)
+# stuttered here on NVIDIA. YOHAKU_SPOTIFY_WAYLAND=1 starts it on Wayland; so does a session without X.
+if [ -n "${YOHAKU_SPOTIFY_WAYLAND:-}" ] || [ -z "${DISPLAY:-}" ]; then
+  exec "$home/spotify" --enable-features=UseOzonePlatform,WaylandWindowDecorations --ozone-platform=wayland "$@"
+fi
+exec "$home/spotify" --ozone-platform=x11 "$@"
