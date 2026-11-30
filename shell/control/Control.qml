@@ -10,11 +10,11 @@ import qs.services
 // Sound drill in from the right. Lives only while open.
 //
 // A full-screen transparent layer under the bar, not an xdg popup: a popup grab needs a fresh click, so
-// Mod+S could not open one, and with focus-follows-mouse an on-demand surface loses focus as soon as the
+// a key could not open one, and with focus-follows-mouse an on-demand surface loses focus as soon as the
 // pointer rests on a window. So: exclusive keyboard while open, and a click anywhere off the panel
 // closes it (the bar stays clickable above). The surface exists only while open.
 //
-//   Esc back / close · Mod+S toggles
+//   Esc back / close · Mod+C toggles
 Lazy {
     id: lazy
     required property var bar          // the PanelWindow of this output's bar

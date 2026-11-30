@@ -311,7 +311,7 @@ const PAGES = [
   ] },
 { id: "rules", group: "Windows", icon: "app-window", title: "Window rules", sub: "How a given app's windows open: floating, maximized, on which workspace or screen, how wide, hidden from sharing.",
   groups: [ { title: "", rows: [ { t: "custom", src: "RulesPage.qml", kw: "window rule app float floating maximize workspace screen opacity screencast block" } ] } ] },
-{ id: "shortcuts", group: "Windows", icon: "command", title: "Shortcuts", sub: "Click a shortcut and press the new keys: Esc cancels, Backspace leaves it without one. A key another action had moves here.",
+{ id: "shortcuts", group: "Windows", icon: "command", title: "Shortcuts", sub: "A letter opens what starts with it; with Shift the window goes along. Click a shortcut and press new keys: Esc cancels, Backspace clears it, a key another action had moves here.",
   groups: B.ALL.map(g => ({ title: g.group, rows: g.items.map(it => ({ t: "bind", id: it.id, title: it.title, sub: it.fixed ? "The key on the keyboard" : "",
                                                                        kw: "shortcut keybind hotkey " + B.pretty(it.def).join(" ") })) })) },
 { id: "screenshots", group: "Windows", icon: "camera", title: "Screenshots", sub: "Print takes a region, Ctrl Print the screen, Alt Print the window. Each is copied, ready to paste.",

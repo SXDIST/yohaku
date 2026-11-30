@@ -69,6 +69,7 @@ ShellRoot {
         function lock(): void { Ui.lock(); }
         function dnd(): void { Prefs.dnd = !Prefs.dnd; }
         function osd(kind: string): void { osd.show(kind); }    // show without changing anything (tests)
+        function brightness(percent: int): void { osd.brightness(percent); }   // yohaku brightness up|down
         function control(): void { Ui.toggle("control"); }
         function page(name: string): void { Ui.show("control"); Ui.page = name; }
         function player(): void { Ui.toggle("player"); }

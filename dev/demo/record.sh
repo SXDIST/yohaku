@@ -69,12 +69,12 @@ scene_player() {        # synced words, then the equalizer and back
   ipc close; stop 0.7
   gif player 1300 940 630 0 860 15 90      # the spectrum moves in every frame: fewer of them
 }
-scene_keys() {          # every shortcut, then filtered
+scene_keys() {          # every shortcut, then filtered to what moves windows
   rec keys
   ipc toggle keys; sleep 1.8
-  type_slow "work" 0.18; sleep 1.4
+  type_slow "move" 0.18; sleep 1.6      # the Shift rule, all in one list
   key -k Escape; sleep 0.9; key -k Escape; stop 0.7
-  gif keys 1300 860 630 290 1040
+  gif keys 1300 1010 630 215 1000
 }
 scene_settings() {      # pages in a row, then search
   rec settings

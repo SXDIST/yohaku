@@ -17,8 +17,10 @@ Singleton {
         else console.log("dev, not done: " + what);
     }
 
-    // what niri's Mod is: Super, but Alt when niri runs in a window on another desktop (its winit output)
+    // what niri's Mod is: Super, but Alt when niri runs in a window on another desktop (its winit output).
+    // The demo stand is such a window too, but its pictures show the keys of a real session
     readonly property string modKey: {
+        if (demo) return "Super";
         const l = Quickshell.screens;
         for (let i = 0; i < l.length; i++) if (l[i].name === "winit") return "Alt";
         return "Super";

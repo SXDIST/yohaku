@@ -33,35 +33,44 @@ window-rule {
 spawn-at-startup "yohaku"
 
 binds {
-    Mod+Shift+Slash repeat=false { spawn "yohaku" "keys"; }
-    Mod+Return { spawn "kitty"; }
+    // Three rules, so the keys can be guessed:
+    //   Super + a letter opens what starts with it (Settings, Control centre, Music, Lock, Browser…);
+    //   Super + arrows or a number goes there, and with Shift the window goes along;
+    //   Shift on a letter is the bigger version (F maximize, Shift+F fullscreen).
+    // Settings → Shortcuts changes any of them; Super+/ shows them all.
 
     // shell (Yohaku listens on IPC; one short-lived `yohaku` → `qs ipc` process per press)
     Mod+Space repeat=false { spawn "yohaku" "launcher"; }
-    Mod+Alt+L repeat=false { spawn "yohaku" "lock"; }
-    Mod+N repeat=false { spawn "yohaku" "dnd"; }
-    Mod+S repeat=false { spawn "yohaku" "control"; }
+    Mod+S repeat=false { spawn "yohaku" "settings"; }
+    Mod+C repeat=false { spawn "yohaku" "control"; }
     Mod+M repeat=false { spawn "yohaku" "player"; }
-    Mod+Comma repeat=false { spawn "yohaku" "settings"; }
+    Mod+N repeat=false { spawn "yohaku" "dnd"; }
+    Mod+L repeat=false { spawn "yohaku" "lock"; }
+    Mod+Slash repeat=false { spawn "yohaku" "keys"; }
+    Mod+Shift+Slash repeat=false { spawn "yohaku" "keys"; }      // Super+? finds it too
 
-    // media keys work on the lock screen too; the shell shows the OSD by watching PipeWire
-    XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "-l" "1" "@DEFAULT_AUDIO_SINK@" "5%+"; }
-    XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
-    XF86AudioMute        allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
-    XF86AudioMicMute     allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
-    XF86AudioPlay        allow-when-locked=true { spawn "playerctl" "play-pause"; }
-    XF86AudioNext        allow-when-locked=true { spawn "playerctl" "next"; }
-    XF86AudioPrev        allow-when-locked=true { spawn "playerctl" "previous"; }
+    // apps
+    Mod+Return { spawn "kitty"; }
+    Mod+B { spawn "yohaku" "browser"; }      // the apps chosen in Settings → Apps, or the default ones
+    Mod+E { spawn "yohaku" "files"; }
+
+    // windows: arrows move the focus, Shift+arrows the window; up and down go on to the next workspace
     Mod+Q repeat=false { close-window; }
-    Mod+O repeat=false { toggle-overview; }
-
+    Mod+Tab repeat=false { toggle-overview; }
     Mod+Left  { focus-column-left; }
     Mod+Right { focus-column-right; }
-    Mod+Up    { focus-window-up; }
-    Mod+Down  { focus-window-down; }
+    Mod+Up    { focus-window-or-workspace-up; }
+    Mod+Down  { focus-window-or-workspace-down; }
     Mod+Shift+Left  { move-column-left; }
     Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Up    { move-window-up-or-to-workspace-up; }
+    Mod+Shift+Down  { move-window-down-or-to-workspace-down; }
+    Mod+R { switch-preset-column-width; }
+    Mod+F { maximize-column; }
+    Mod+Shift+F { fullscreen-window; }
+    Mod+V { toggle-window-floating; }
 
+    // workspaces
     Mod+1 { focus-workspace 1; }
     Mod+2 { focus-workspace 2; }
     Mod+3 { focus-workspace 3; }
@@ -75,17 +84,27 @@ binds {
     Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
     Mod+WheelScrollUp   cooldown-ms=150 { focus-workspace-up; }
 
-    Mod+R { switch-preset-column-width; }
-    Mod+F { maximize-column; }
-    Mod+Shift+F { fullscreen-window; }
-    Mod+V { toggle-window-floating; }
-
+    // screenshots: a region, Shift for the whole screen, Alt for the window (as on most systems)
     Print { screenshot; }
-    Ctrl+Print { screenshot-screen; }
+    Shift+Print { screenshot-screen; }
     Alt+Print { screenshot-window; }
 
-    Mod+Shift+E { quit; }
+    // the keys printed on the keyboard; they work on the lock screen too. The shell shows the OSD by
+    // watching PipeWire; brightness goes through `yohaku brightness`, which shows it
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "-l" "1" "@DEFAULT_AUDIO_SINK@" "5%+"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    XF86AudioMute        allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    XF86AudioMicMute     allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
+    XF86AudioPlay        allow-when-locked=true { spawn "playerctl" "play-pause"; }
+    XF86AudioNext        allow-when-locked=true { spawn "playerctl" "next"; }
+    XF86AudioPrev        allow-when-locked=true { spawn "playerctl" "previous"; }
+    XF86MonBrightnessUp   allow-when-locked=true { spawn "yohaku" "brightness" "up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "yohaku" "brightness" "down"; }
+
+    // log out: the combination every system keeps for leaving (niri asks first)
+    Ctrl+Alt+Delete { quit; }
 }
+
 
 // what Settings owns (see the top); later than everything above, so its shortcuts win
 include optional=true "~/.local/state/yohaku/niri.kdl"

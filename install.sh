@@ -158,5 +158,5 @@ fi
 
 echo
 say "Done."
-note "Log out and pick Yohaku on the login screen. Super+Space opens the launcher, Super+Comma Settings,"
-note "Super+Shift+/ every shortcut. To try it first in a window on your current niri desktop: dev/nested.sh window"
+note "Log out and pick Yohaku on the login screen. Super+Space opens the launcher, Super+S Settings,"
+note "Super+/ every shortcut. To try it first in a window on your current niri desktop: dev/nested.sh window"

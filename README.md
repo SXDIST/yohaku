@@ -54,10 +54,10 @@ for the last change. A page whose hardware is missing is left out, not greyed.
 
 ### Every shortcut, on one sheet
 
-Super+? shows niri's binds as they are now, changed ones included, and the keys inside the shell's own
+Super+/ shows niri's binds as they are now, changed ones included, and the keys inside the shell's own
 panels. Type to filter.
 
-<p align="center"><img src="docs/media/keys.gif" alt="The shortcuts sheet, filtered to workspaces"></p>
+<p align="center"><img src="docs/media/keys.gif" alt="The shortcuts sheet, then filtered to what moves windows"></p>
 
 ### Control centre, notifications, lock
 
@@ -108,21 +108,35 @@ Packages, by distribution (the installer prints the exact line for yours):
 
 ### Try it first
 
-On a running niri desktop, `dev/nested.sh window` opens the whole session in a window (Mod is Alt in there).
+On a running niri desktop, `dev/nested.sh window` opens the whole session in a window. Mod is Alt in there,
+and since your desktop may keep Alt+Space and Alt+Tab, the launcher is also on Alt+D and the overview on Alt+O.
 Changes to sound, Bluetooth and network are only logged unless you add `--live`; power actions never run.
 
 ## Use
 
+The keys follow three rules, so most of them can be guessed:
+
+- **Super + a letter** opens what starts with it: **S**ettings, **C**ontrol centre, **M**usic, **N**otifications
+  (do not disturb), **L**ock, **B**rowser, files (**E**xplorer), **Q**uit a window, **F**ull size.
+- **Super + an arrow or a number** goes there; **with Shift** the window goes along. Up and down go past the
+  last window to the next workspace.
+- **Shift on a letter** is the bigger version: F maximizes, Shift+F goes fullscreen.
+
 | Keys | |
 |---|---|
 | Super+Space | launcher: apps and open windows, arithmetic, web search, a command in the terminal |
-| Super+Comma | Settings |
-| Super+S | control centre |
-| Super+M | player |
-| Super+Alt+L | lock |
-| Super+N | do not disturb |
-| Super+Shift+/ (Super+?) | every shortcut, on one sheet |
+| Super+/ | every shortcut, on one sheet |
+| Super+S · Super+C · Super+M | Settings · control centre · music player |
+| Super+N · Super+L | do not disturb · lock |
+| Super+Enter · Super+B · Super+E | terminal · browser · files |
+| Super+Q · Super+Tab | close the window · overview of everything open |
+| Super+← → ↑ ↓ · with Shift | focus there · move the window there |
+| Super+1…5 · with Shift | go to a workspace · send the window there |
+| Super+F · Super+Shift+F · Super+R · Super+V | maximize · fullscreen · next width · float |
+| Print · Shift+Print · Alt+Print | screenshot of a region · the screen · the window |
+| Ctrl+Alt+Delete | log out (asks first) |
 
+Volume, microphone, media and brightness keys work as printed, on the lock screen too.
 All of them can be changed in Settings → Shortcuts. From a terminal:
 
 ```sh

@@ -52,7 +52,7 @@ bar/ wallpaper/ launcher/ hotkeys/ osd/ notifications/ lock/ control/ player/
 
 ## Settings
 
-Mod+Comma, the gear in the control centre, or "More settings" in the bar's music menu. One floating window
+Mod+S, the gear in the control centre, or "More settings" in the bar's music menu. One floating window
 (niri's window rule for `org.quickshell` / `Settings…`), created when opened and destroyed when closed.
 28 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
 (battery, touchpad, tablet, lid, Wi-Fi) is left out, as `Probe` finds it. Every row is in `settings/pages.js`;
@@ -133,16 +133,23 @@ niri binds call `yohaku <fn>` (`bin/yohaku`, on the session's `PATH`; it runs `q
 | Bind | Call |
 |---|---|
 | Mod+Space | `launcher` |
-| Mod+Comma | `settings` (Settings; `settings <page>`, `settings "/words"`) |
-| Mod+Shift+/ (Mod+?) | `toggle keys`: every shortcut on one sheet (`hotkeys/Hotkeys.qml`), changed keys included; typing filters, Esc clears then closes |
-| Mod+Alt+L | `lock` |
-| Mod+N | `dnd` (Do not disturb) |
-| Mod+S | `control` (control centre; also a click on the bar's right cluster) |
+| Mod+S | `settings` (Settings; `settings <page>`, `settings "/words"`) |
+| Mod+C | `control` (control centre; also a click on the bar's right cluster) |
 | Mod+M | `player` (also a click on the track in the bar; right-click: what the bar shows) |
+| Mod+N | `dnd` (Do not disturb) |
+| Mod+L | `lock` |
+| Mod+/ (and Mod+?) | `toggle keys`: every shortcut on one sheet (`hotkeys/Hotkeys.qml`), changed keys included; typing filters, Esc clears then closes |
+| Mod+B, Mod+E | `yohaku browser`, `yohaku files`: the apps chosen in Settings → Apps, else the system's defaults |
 | volume / mute / mic keys | `wpctl …`; the OSD follows PipeWire by itself |
+| brightness keys | `yohaku brightness up|down`: brightnessctl, then `brightness <percent>` shows the OSD |
+
+The default keys follow three rules, written at the top of the binds in `niri/config.kdl` and at the foot of
+the shortcuts sheet: Super + a letter opens what starts with it; Super + arrows or a number goes there, and
+with Shift the window goes along (up and down go on to the next workspace); Shift on a letter is the bigger
+version (F maximize, Shift+F fullscreen). Keep new defaults inside them.
 
 Also `pref <key> [json]` (read or set one setting), `close`, `page <sound|bluetooth|network>` (control centre on that page), `state` (what is open, who
-watches which service), and `osd <volume|output|mic|layout|dnd>` to show an OSD without changing anything.
+watches which service), and `osd <volume|output|mic|layout|dnd|brightness>` to show an OSD without changing anything.
 
 Launcher: ↵ open · ⇥ actions of the selected row · ↑↓ move · Ctrl+Tab apps/windows · Esc close. Rows show
 the app's icon in bone; the right side previews the selected item: its icon as a halftone of dots (they
@@ -159,7 +166,7 @@ and gain), scroll on it to nudge the gain, double-click empty space to add a ban
 ## Control centre and player
 
 Both are full-screen transparent layers under the bar with exclusive keyboard, created on open: an xdg
-popup grab needs a fresh click (Mod+S could not open one), and niri's focus-follows-mouse takes focus
+popup grab needs a fresh click (a key could not open one), and niri's focus-follows-mouse takes focus
 from an on-demand surface as soon as the pointer rests on a window.
 
 - **Lyrics** (`services/lyrics.js`, tested from node with `dev/test-lyrics.js`): the player's own text
@@ -234,8 +241,8 @@ dev/nested.sh window stop
 ```
 
 The window is a nested niri with the Yohaku session's own config home (kitty, fastfetch, GTK, Qt), built
-in the run dir. Inside it Mod is Alt: Alt+D launcher (the host desktop may keep Alt+Space for itself),
-Alt+S control centre, Alt+M player, Alt+Return kitty. The window and the headless stand can run together:
+in the run dir. Inside it Mod is Alt: Alt+D launcher and Alt+O overview (the host desktop may keep Alt+Space and Alt+Tab for itself),
+Alt+C control centre, Alt+S Settings, Alt+M player, Alt+Return kitty. The window and the headless stand can run together:
 `qs ipc` only sees the shell on its own display (`dev/nested.sh ipc …` calls the stand's). Without
 `--live`, sound, Bluetooth and network changes are only logged.
 

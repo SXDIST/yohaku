@@ -4,6 +4,8 @@
 #
 #   yohaku                    start the shell (niri does this at login)
 #   yohaku launcher|keys|control|player|settings [page]|lock|dnd
+#   yohaku browser|files      the default browser, the home folder in the default file manager
+#   yohaku brightness up|down the screen's backlight by 5 %, shown on screen (brightnessctl)
 #   yohaku pref KEY [JSON]    read or set one setting (yohaku pref gaps 8)
 #   yohaku ipc FN [ARGS…]     any IPC function (yohaku ipc show; qs ipc show lists them)
 #   yohaku dir                where Yohaku is
@@ -23,6 +25,21 @@ pref)     [ $# -ge 2 ] || { echo "yohaku pref KEY [JSON]" >&2; exit 2; }
           call pref "$2" "${3:+ $3}" ;;
 ipc)      shift; [ "${1:-}" = show ] && exec qs -p "$SHELL_DIR" ipc show; call "$@" ;;
 dir)      echo "$YOHAKU" ;;
--h|--help|help) sed -n '2,10s/^# \{0,1\}//p' "$self" ;;
+browser)  # the desktop entry xdg-settings names, started as the launcher would; a plain URL opener without one
+          d=$(xdg-settings get default-web-browser 2>/dev/null)
+          if [ -n "$d" ]; then
+              IFS=:; for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
+                  [ -f "$dir/applications/$d" ] && exec gio launch "$dir/applications/$d"
+              done
+          fi
+          exec xdg-open "https://" ;;
+files)    exec xdg-open "$HOME" ;;
+brightness)
+          case ${2:-} in up) step=5%+ ;; down) step=5%- ;; *) echo "yohaku brightness up|down" >&2; exit 2 ;; esac
+          command -v brightnessctl >/dev/null || exit 0
+          # -e: steps follow the eye (even at the dark end); -n: never all the way to black
+          brightnessctl -q -e -n2 set "$step" || exit 0
+          call brightness "$(brightnessctl -m | cut -d, -f4 | tr -d %)" ;;
+-h|--help|help) sed -n '2,12s/^# \{0,1\}//p' "$self" ;;
 *)        echo "yohaku: no command '$1' (yohaku help)" >&2; exit 2 ;;
 esac

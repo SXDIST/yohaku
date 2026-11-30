@@ -9,27 +9,30 @@
 
 const SHELL = ["Shell", [
     ["launcher", "Launcher", "Mod+Space", 'spawn "yohaku" "launcher";', true],
-    ["settings", "Settings", "Mod+Comma", 'spawn "yohaku" "settings";', true],
-    ["control", "Control centre", "Mod+S", 'spawn "yohaku" "control";', true],
-    ["player", "Player", "Mod+M", 'spawn "yohaku" "player";', true],
-    ["lock", "Lock", "Mod+Alt+L", 'spawn "yohaku" "lock";', true],
+    ["settings", "Settings", "Mod+S", 'spawn "yohaku" "settings";', true],
+    ["control", "Control centre", "Mod+C", 'spawn "yohaku" "control";', true],
+    ["player", "Music player", "Mod+M", 'spawn "yohaku" "player";', true],
     ["dnd", "Do not disturb", "Mod+N", 'spawn "yohaku" "dnd";', true],
-    ["hotkeys", "All shortcuts", "Mod+Shift+Slash", 'spawn "yohaku" "keys";', true],
+    ["lock", "Lock", "Mod+L", 'spawn "yohaku" "lock";', true],
+    ["hotkeys", "All shortcuts", "Mod+Slash", 'spawn "yohaku" "keys";', true],
 ]];
 const APPS = ["Apps", [
     ["terminal", "Terminal", "Mod+Return", 'spawn $terminal;'],
-    ["browser", "Browser", "", 'spawn $browser;'],
-    ["files", "Files", "", 'spawn $files;'],
+    ["browser", "Browser", "Mod+B", 'spawn $browser;'],
+    ["files", "Files", "Mod+E", 'spawn $files;'],
 ]];
+// arrows move the focus, Shift+arrows the window; up and down go on to the next workspace
 const WINDOWS = ["Windows", [
     ["close", "Close window", "Mod+Q", "close-window;", true],
-    ["overview", "Overview", "Mod+O", "toggle-overview;", true],
+    ["overview", "Overview", "Mod+Tab", "toggle-overview;", true],
     ["focus-left", "Focus left", "Mod+Left", "focus-column-left;"],
     ["focus-right", "Focus right", "Mod+Right", "focus-column-right;"],
-    ["focus-up", "Focus up", "Mod+Up", "focus-window-up;"],
-    ["focus-down", "Focus down", "Mod+Down", "focus-window-down;"],
+    ["focus-up", "Focus up", "Mod+Up", "focus-window-or-workspace-up;"],
+    ["focus-down", "Focus down", "Mod+Down", "focus-window-or-workspace-down;"],
     ["move-left", "Move left", "Mod+Shift+Left", "move-column-left;"],
     ["move-right", "Move right", "Mod+Shift+Right", "move-column-right;"],
+    ["move-up", "Move up", "Mod+Shift+Up", "move-window-up-or-to-workspace-up;"],
+    ["move-down", "Move down", "Mod+Shift+Down", "move-window-down-or-to-workspace-down;"],
     ["width", "Next width", "Mod+R", "switch-preset-column-width;"],
     ["maximize", "Maximize", "Mod+F", "maximize-column;"],
     ["fullscreen", "Fullscreen", "Mod+Shift+F", "fullscreen-window;"],
@@ -39,14 +42,14 @@ const WORKSPACES = ["Workspaces", [1, 2, 3, 4, 5].map(n => ["ws" + n, "Workspace
     .concat([1, 2, 3, 4, 5].map(n => ["to" + n, "Move to workspace " + n, "Mod+Shift+" + n, "move-column-to-workspace " + n + ";"]))];
 const SCREENSHOTS = ["Screenshots", [
     ["shot", "Region", "Print", "screenshot show-pointer=$pointer;"],
-    ["shot-screen", "Screen", "Ctrl+Print", "screenshot-screen show-pointer=$pointer write-to-disk=$disk;"],
+    ["shot-screen", "Screen", "Shift+Print", "screenshot-screen show-pointer=$pointer write-to-disk=$disk;"],
     ["shot-window", "Window", "Alt+Print", "screenshot-window write-to-disk=$disk;"],
 ]];
 const SESSION = ["Session", [
-    ["quit", "Log out", "Mod+Shift+E", "quit;"],
+    ["quit", "Log out", "Ctrl+Alt+Delete", "quit;"],
 ]];
-// media keys: fixed keys, their step follows Settings → Sound
-const MEDIA = ["Media keys", [
+// the keys printed on the keyboard: fixed; the volume step follows Settings → Sound
+const MEDIA = ["Keyboard keys", [
     ["vol-up", "Volume up", "XF86AudioRaiseVolume", 'spawn "wpctl" "set-volume" "-l" "$max" "@DEFAULT_AUDIO_SINK@" "$step%+";', false, true],
     ["vol-down", "Volume down", "XF86AudioLowerVolume", 'spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "$step%-";', false, true],
     ["mute", "Mute", "XF86AudioMute", 'spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle";', false, true],
@@ -54,6 +57,8 @@ const MEDIA = ["Media keys", [
     ["play", "Play / pause", "XF86AudioPlay", 'spawn "playerctl" "play-pause";', false, true],
     ["next", "Next track", "XF86AudioNext", 'spawn "playerctl" "next";', false, true],
     ["prev", "Previous track", "XF86AudioPrev", 'spawn "playerctl" "previous";', false, true],
+    ["bright-up", "Brighter", "XF86MonBrightnessUp", 'spawn "yohaku" "brightness" "up";', false, true],
+    ["bright-down", "Darker", "XF86MonBrightnessDown", 'spawn "yohaku" "brightness" "down";', false, true],
 ]];
 
 const GROUPS = [SHELL, APPS, WINDOWS, WORKSPACES, SCREENSHOTS, SESSION, MEDIA];
@@ -79,7 +84,7 @@ function action(it, env) {
         .replace(/\$pointer/g, env.pointer === false ? "false" : "true").replace(/\$disk/g, env.disk === false ? "false" : "true");
     for (const app of ["terminal", "browser", "files"]) {
         if (act.indexOf("$" + app) < 0) continue;
-        const cmd = env[app] ? argv(env[app]) : app === "browser" ? ["xdg-open", "https://"] : app === "files" ? ["xdg-open", env.home] : [];
+        const cmd = env[app] ? argv(env[app]) : app === "terminal" ? [] : ["yohaku", app];      // yohaku browser|files: the defaults
         if (!cmd.length) return "";
         act = act.replace("$" + app, kdlArgs(cmd));
     }
@@ -142,7 +147,7 @@ function pretty(k, mod) {
     if (!k) return [];
     const SIGN = { Comma: ",", Period: ".", Slash: "/", Minus: "-", Equal: "=", Semicolon: ";", Apostrophe: "'", Grave: "`",
                    Backslash: "\\", BracketLeft: "[", BracketRight: "]" };
-    const NAME = { Return: "Enter", Escape: "Esc", Left: "←", Right: "→", Up: "↑", Down: "↓", Page_Up: "PgUp", Page_Down: "PgDn" };
-    const caps = k.split("+").map(p => SIGN[p] || NAME[p] || (p === "Mod" ? (mod || "Super") : p.startsWith("XF86Audio") ? p.slice(9).replace(/([a-z])([A-Z])/g, "$1 $2") : p.replace("_", " ")));
+    const NAME = { Return: "Enter", Escape: "Esc", Left: "←", Right: "→", Up: "↑", Down: "↓", Page_Up: "PgUp", Page_Down: "PgDn", Delete: "Del" };
+    const caps = k.split("+").map(p => SIGN[p] || NAME[p] || (p === "Mod" ? (mod || "Super") : p.startsWith("XF86") ? p.replace(/^XF86(Audio|Mon)?/, "").replace(/([a-z])([A-Z])/g, "$1 $2") : p.replace("_", " ")));
     return caps.filter((c, i) => caps.indexOf(c) === i);      // Mod+Alt+L where Mod is Alt: one Alt
 }

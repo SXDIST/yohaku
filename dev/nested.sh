@@ -146,8 +146,8 @@ stop)
 window)
   # Yohaku in a window on your desktop: nested niri (winit) with the Yohaku config, the shell, and the
   # Yohaku session's own config home (kitty, fastfetch, GTK, Qt themes), built in the run dir, not in
-  # ~/.config. Inside the window Mod is Alt (niri's rule for a nested window): Alt+D launcher,
-  # Alt+S control centre, Alt+M player, Alt+Return kitty, Alt+Q close. Changes to sound, Bluetooth and
+  # ~/.config. Inside the window Mod is Alt (niri's rule for a nested window): Alt+D launcher, Alt+O overview,
+  # Alt+C control centre, Alt+S Settings, Alt+M player, Alt+Return kitty, Alt+Q close. Changes to sound, Bluetooth and
   # network are only logged unless --live; power actions never run.
   W=$XDG_RUNTIME_DIR/yohaku-window
   if [ "${2:-}" = stop ]; then
@@ -158,10 +158,11 @@ window)
   : "${WAYLAND_DISPLAY:?run it from your Wayland session}"
   rm -rf "$W"; mkdir -p "$W"
   "$REPO/session/sync-config-home" "$W/config" >/dev/null
-  # the host desktop may keep Alt+Space for itself (a window menu), so the launcher also gets Alt+D in here
+  # the host desktop may keep Alt+Space (a window menu) and Alt+Tab (switching) for itself, so in here the
+  # launcher also gets Alt+D and the overview Alt+O
   [ -s "$HOME/.local/state/yohaku/niri.kdl" ] || { mkdir -p "$HOME/.local/state/yohaku"; cp "$REPO/niri/settings-default.kdl" "$HOME/.local/state/yohaku/niri.kdl"; }
   grep -v '^spawn-at-startup' "$REPO/niri/config.kdl" \
-    | sed '/^ *Mod+Space .*"launcher"/{p;s/Mod+Space/Mod+D/}' > "$W/config.kdl"
+    | sed -e '/^ *Mod+Space .*"launcher"/{p;s/Mod+Space/Mod+D/}' -e '/^ *Mod+Tab .*toggle-overview/{p;s/Mod+Tab/Mod+O/}' > "$W/config.kdl"
   printf '\nxwayland-satellite { off; }\n' >> "$W/config.kdl"
   "$NIRI" validate -c "$W/config.kdl" >/dev/null 2>&1 || { echo "config invalid: niri validate -c $W/config.kdl"; exit 1; }
   live=; [ "${2:-}" = --live ] && live=YOHAKU_LIVE=1

@@ -10,7 +10,8 @@ import qs.services
 // The window exists only while shown (1.5 s by default; Settings → Notifications); it never takes input or keyboard focus.
 Scope {
     id: osd
-    property string kind: ""        // volume · output · mic · layout · dnd
+    property string kind: ""        // volume · output · mic · layout · dnd · brightness
+    property real level: 0          // brightness, 0…1: the backlight keys (yohaku brightness) report it
     property bool want: false
 
     property bool armed: false      // nothing at startup: values settle first
@@ -18,6 +19,7 @@ Scope {
     Timer { id: hide; interval: Prefs.osdMs; onTriggered: osd.want = false }
 
     function show(k) { kind = k; want = true; hide.restart(); }
+    function brightness(percent) { level = Math.max(0, Math.min(1, percent / 100)); pop("brightness"); }
     function pop(k) {
         if (!armed || Ui.locked || !Prefs.osd) return;
         // a device change also changes the volume: the output view already shows it, keep it
@@ -70,7 +72,7 @@ Scope {
                     Item {
                         width: parent.width
                         height: headRow.implicitHeight
-                        visible: osd.kind !== "volume"
+                        visible: osd.kind !== "volume" && osd.kind !== "brightness"
                         Row {
                             id: headRow
                             spacing: Theme.s4
@@ -128,31 +130,32 @@ Scope {
                             color: Theme.ink3; font.family: Theme.fMono; font.pixelSize: Theme.tSmall
                         }
                     }
-                    // volume rail: for volume changes and for a new output (its own level, so a jump shows)
+                    // a rail: volume changes, a new output (its own level, so a jump shows), brightness
                     Row {
                         width: parent.width
                         spacing: Theme.s4
-                        visible: osd.kind === "volume" || osd.kind === "output"
+                        visible: osd.kind === "volume" || osd.kind === "output" || osd.kind === "brightness"
+                        readonly property bool lit: osd.kind === "brightness"
                         Icon {
-                            visible: osd.kind === "volume"
+                            visible: osd.kind !== "output"
                             anchors.verticalCenter: parent.verticalCenter
                             size: Theme.px(18)
-                            name: Audio.muted ? "volume-x" : "volume-2"
-                            color: Audio.muted ? Theme.ink3 : Theme.ink
+                            name: parent.lit ? "sun" : Audio.muted ? "volume-x" : "volume-2"
+                            color: !parent.lit && Audio.muted ? Theme.ink3 : Theme.ink
                         }
                         Rail {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - value.width - Theme.s4 - (osd.kind === "volume" ? Theme.px(18) + Theme.s4 : 0)
-                            value: Audio.volume
-                            dim: Audio.muted
+                            width: parent.width - value.width - Theme.s4 - (osd.kind !== "output" ? Theme.px(18) + Theme.s4 : 0)
+                            value: parent.lit ? osd.level : Audio.volume
+                            dim: !parent.lit && Audio.muted
                         }
                         Text {
                             id: value
                             anchors.verticalCenter: parent.verticalCenter
                             width: Theme.px(26)
                             horizontalAlignment: Text.AlignRight
-                            text: Math.round(Audio.volume * 100)
-                            color: Audio.muted ? Theme.ink3 : Theme.ink
+                            text: Math.round((parent.lit ? osd.level : Audio.volume) * 100)
+                            color: !parent.lit && Audio.muted ? Theme.ink3 : Theme.ink
                             font.family: Theme.fMono; font.pixelSize: Theme.px(13)
                             renderType: Text.NativeRendering
                         }

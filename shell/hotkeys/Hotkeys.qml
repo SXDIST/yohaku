@@ -7,7 +7,7 @@ import qs.components
 import qs.services
 import "../services/binds.js" as B
 
-// Every shortcut on one sheet (Mod+Shift+/, i.e. Mod+?): niri's binds as Settings → Shortcuts has them,
+// Every shortcut on one sheet (Mod+/, or Mod+?): niri's binds as Settings → Shortcuts has them,
 // changed keys included, and the keys inside the shell's own panels. Typing filters; Esc, a click outside or
 // the same keys again close it. Exists only while open.
 Lazy {
@@ -247,14 +247,15 @@ Lazy {
                         }
                     }
                 }
-                // foot: where they are changed
+                // foot: the rule that makes the rest guessable, and where they are changed
                 Item {
                     id: foot
                     width: parent.width; height: Theme.px(52)
                     Rectangle { width: parent.width; height: 1; color: Theme.ink4 }
                     Text {
                         x: Theme.px(36); anchors.verticalCenter: parent.verticalCenter
-                        text: "Mod is " + Ui.modKey + (Ui.modKey === "Alt" ? " while niri runs in a window" : "")
+                        text: "A letter opens what starts with it · with Shift, the window goes where the focus would"
+                              + (Ui.modKey === "Alt" ? " · Mod is Alt while niri runs in a window" : "")
                         color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(12.5)
                     }
                     Text {
