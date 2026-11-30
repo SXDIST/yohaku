@@ -20,7 +20,7 @@ QtObject {
     property real openedAt: 0
     property real openEnd: 0
     readonly property real openMs: Math.min(1800 * Theme._m, openEnd - openedAt)
-    readonly property real pace: 0.5                    // the close takes this much of the opening's time
+    readonly property real pace: 0.3                    // the close takes this much of the opening's time
     function mark(t) { if (t - openedAt < 2500) openEnd = Math.max(openEnd, t); }
     // when something done at time t goes on closing: mirrored about the opening
     function backDelay(t) { return t > 0 ? Math.max(0, Math.round((openMs - (t - openedAt)) * pace)) : 0; }

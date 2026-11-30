@@ -19,7 +19,7 @@ import "pages.js" as P
 Lazy {
     id: lazy
     want: Ui.settings
-    exitMs: Math.round(1100 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
+    exitMs: Math.round(700 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
 
     FloatingWindow {
         id: win

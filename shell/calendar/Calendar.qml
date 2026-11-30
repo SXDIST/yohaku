@@ -13,7 +13,7 @@ import qs.services
 //   Esc close · ←→ or the wheel: months · Home: this month · R: fetch the weather again
 Lazy {
     id: lazy
-    exitMs: Math.round(1100 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
+    exitMs: Math.round(700 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
     required property var bar
     want: Ui.open === "calendar" && Ui.screen === bar.screen
 

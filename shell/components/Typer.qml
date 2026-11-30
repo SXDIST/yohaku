@@ -5,7 +5,7 @@ import qs
 // with the new one, then the new one types on, a character every `step` ms (backspace a little faster).
 // A run of changes is chased by one running timer. Show `typed` with Typed, which fades each character in.
 // `on`: false holds it where it is (nothing typed before the window has shown, say); finish() skips to the end.
-// Inside a Panel that is closing (Panel.leaving) it backspaces away about twice as fast as it typed, at the mirror of
+// Inside a Panel that is closing (Panel.leaving) it backspaces away about three times as fast as it typed, at the mirror of
 // the moment it finished typing, so the close plays the open backwards (components/Reverse).
 Item {
     id: root
@@ -47,7 +47,7 @@ Item {
     function finish() { timer.stop(); typed = goal(); }
 
     // closing: its turn to go comes after this
-    Timer { id: wait; onTriggered: { timer.interval = Math.max(1, Math.round(root.step * 0.5 * Theme._m)); timer.start(); } }
+    Timer { id: wait; onTriggered: { timer.interval = Math.max(1, Math.round(root.step * 0.35 * Theme._m)); timer.start(); } }
     Timer {
         id: timer
         repeat: true
