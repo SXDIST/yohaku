@@ -8,7 +8,7 @@ import qs.services
 
 // The Wallpaper page: what it is now, a picture to make it from, and how. Any change remakes it (half a
 // second after the last one, with scripts/yohaku-wall) and the new one fades in; Ctrl Z works as anywhere.
-// Dots are stored at their grid (640×360 for 2560×1440) like the bundled one; the grain is the shell's layer.
+// Dots are stored at their grid (1280×720 for 2560×1440: 2 px dots; 4 px read as blocky pixels); the grain is the shell's layer.
 // Each made wallpaper is a new file (wall-<time>.png in the state dir); the one before is deleted.
 Column {
     id: root
@@ -40,7 +40,7 @@ Column {
             'd=$1; shift; mkdir -p "$d" && "$@" && find "$d" -maxdepth 1 -name "wall-*.png" ! -name "${0##*/}" -delete',
             out, dir, script, "-m", Prefs.wallMode, "-p", Prefs.wallPlace, "--ink", String(ink),
             "--invert", Prefs.wallInvert, "-W", String(target.width), "-H", String(target.height),
-            "--grain", "0"].concat(Prefs.wallMode === "dots" ? ["--grid", "-s", "4"] : []).concat([
+            "--grain", "0"].concat(Prefs.wallMode === "dots" ? ["--grid", "-s", "2"] : []).concat([
             Prefs.wallSource, out]);
         maker.running = true;
     }

@@ -7,8 +7,8 @@ import qs.services
 
 // Wallpaper on the background layer; niri keeps it still while workspaces scroll
 // (layer-rule place-within-backdrop in niri/config.kdl).
-// Memory: dot wallpapers are stored at their dot grid (here 640×360 = 4 px cells) and upscaled on the GPU
-// with nearest filtering, so the texture is ~1 MB instead of ~15 MB. Never set sourceSize to the screen for
+// Memory: dot wallpapers are stored at their dot grid (1280×720 = 2 px cells from Settings, the bundled one 640×360) and upscaled on the GPU
+// with nearest filtering, so the texture is ~4 MB instead of ~15 MB. Never set sourceSize to the screen for
 // such an image: Qt would then upscale it on the CPU. A photo (Settings → Wallpaper → Photo) is the opposite. Grain is a separate tiled layer, not baked in.
 PanelWindow {
     id: w

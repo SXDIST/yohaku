@@ -102,7 +102,7 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   `Mod+Shift+1`, as niri wants. Media keys only show.
 - **Wallpaper**: a picture (zenity file chooser), drawn as dots, letters or the photo itself; placement, ink,
   negative. Any change remakes it with `scripts/yohaku-wall` half a second later (`--grid`: dots stay at the
-  dot grid, 640×360, ~11 KB). A photo is decoded at screen size. The lock screen uses the same.
+  dot grid, 1280×720 in shaded 2 px dots, ~150 KB). A photo is decoded at screen size. The lock screen uses the same.
 - **Bar**: a live preview of the bar on top (the real `BarBody`, laid out at 1100 px and scaled, no cava of its
   own). Position top or bottom: panels, menus and the tray's menus then open upward. "When it matters" items
   show only while true: offline (after 4 s), REC with the time (niri screencasts), the app using the microphone

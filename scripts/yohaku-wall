@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """yohaku-wall: turn any image into a Yohaku wallpaper (bone ink on black).
 
+Detail: before anything is drawn the picture gets local contrast (ImageMagick -clahe) and an unsharp
+mask at screen scale, so shadows and fine lines survive instead of sinking into black (--detail 0 = off).
+
 Modes
-  dots   halftone: ImageMagick ordered-dither h4x4a on a downscaled grayscale, point-upscaled
-  ascii  chafa picks ASCII glyphs by shape (--symbols ascii -c none --font-ratio 1/2); each glyph
-         is drawn in JetBrains Mono and toned by the brightness of its cell
+  dots   shaded square dots: ImageMagick ordered dither with a few ink levels (o4x4,4) on the dot grid,
+         point-upscaled; --pattern h4x4a is the old one-bit halftone
+  ascii  outlines and fill: where the picture has an edge the cell gets a stroke along it (| / - \\),
+         elsewhere a glyph whose ink matches the cell's tone (a random one of that weight, so flat
+         areas don't repeat one letter); each glyph is drawn in JetBrains Mono, toned by its cell
 
 Examples
   yohaku-wall photo.jpg wall.png                       dots, subject on the right, empty margin left
@@ -12,16 +17,15 @@ Examples
   yohaku-wall -p fill --focus north photo.jpg wall.png full-bleed, keep the top
   yohaku-wall --lock photo.jpg lock.png                dimmed for the lock screen
   yohaku-wall --invert on --ink .4 snow.jpg wall.png   force negative, quieter ink
-  yohaku-wall --grid -s 4 --grain 0 photo.jpg wall.png 640×360, as the shell stores it (Settings → Wallpaper)
+  yohaku-wall --grid -s 2 --grain 0 photo.jpg wall.png 1280×720, as the shell stores it (Settings → Wallpaper)
 
-Needs: ImageMagick (magick), python-pillow, python-numpy; chafa for ascii
-(system `chafa`, or CHAFA=/path/to/chafa; LD_LIBRARY_PATH is honoured).
+Needs: ImageMagick (magick), python-pillow, python-numpy.
 """
-import argparse, os, re, shutil, subprocess, sys, tempfile
+import argparse, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFont, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 BONE = np.array([0xcd, 0xc4, 0xba], dtype=np.float32)
 GRAVITY = {"center": (.5, .5), "north": (.5, 0), "south": (.5, 1), "east": (1, .5), "west": (0, .5),
@@ -48,13 +52,6 @@ def find_font():
     die("JetBrains Mono not found; set YOHAKU_FONT=/path/to/a-mono-font.ttf")
 
 
-def find_chafa():
-    c = os.environ.get("CHAFA") or shutil.which("chafa")
-    if not c:
-        die("ascii mode needs chafa:  sudo pacman -S chafa   (or CHAFA=/path/to/chafa)")
-    return c
-
-
 def energy_focus(g):
     """Where the detail is: centroid of edge energy, used by --focus auto."""
     small = np.asarray(Image.fromarray((g * 255).astype(np.uint8)).resize((160, 160)), dtype=np.float32) / 255
@@ -72,8 +69,21 @@ def sigmoid(x, c, mid=.5):
     return (f(x) - f(0)) / (f(1) - f(0))
 
 
-def plate(args):
-    """Grayscale plate W×H in 0..1: inverted if needed, contrasted, placed, faded into the margin."""
+def detail(img, args, tmp):
+    """Local contrast + unsharp mask, worked at the size the picture will have on screen."""
+    W, H = args.width, args.height
+    bw = W if args.place in ("fill", "fit") else int(W * args.span)
+    k = (min if args.place == "fit" else max)(bw / img.width, H / img.height)
+    img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
+    a, b = tmp / "detail-in.png", tmp / "detail-out.png"
+    img.save(a)
+    # CLAHE in 8 % tiles lifts shadows and midtone texture locally; the clip limit keeps flat areas flat
+    subprocess.run(["magick", str(a), "-clahe", f"8x8%+128+{args.detail:g}", "-unsharp", "0x2+1.2+0", str(b)], check=True)
+    return Image.open(b).convert("L")
+
+
+def plate(args, tmp):
+    """Grayscale plate W×H in 0..1: inverted if needed, detailed, contrasted, placed, faded into the margin."""
     W, H = args.width, args.height
     src = ImageOps.exif_transpose(Image.open(args.input)).convert("L")
     g = np.asarray(src, dtype=np.float32) / 255
@@ -84,6 +94,10 @@ def plate(args):
     lo_p, hi_p = np.percentile(g, [.5, 99.5])           # auto-level: use the full range, whatever the source
     if hi_p - lo_p > .05:
         g = np.clip((g - lo_p) / (hi_p - lo_p), 0, 1)
+    img = Image.fromarray((g * 255).astype(np.uint8))
+    if args.detail > 0:
+        img = detail(img, args, tmp)
+        g = np.asarray(img, dtype=np.float32) / 255
     g = sigmoid(g, args.contrast)
     lo = args.black
     g = np.clip((g - lo) / (1 - lo), 0, 1)
@@ -126,48 +140,80 @@ def dots(p, args, tmp):
     small.save(a)
     # --grid: keep it at the dot grid; the shell scales it up on the GPU with nearest filtering (~16× less memory)
     up = [] if args.grid else ["-filter", "point", "-resize", f"{W}x{H}!"]
-    subprocess.run(["magick", str(a), "-ordered-dither", "h4x4a", *up, str(b)], check=True)
+    # a light unsharp at the grid keeps one-dot lines; a few ink levels keep the tone without a coarse screen
+    subprocess.run(["magick", str(a), "-unsharp", "0x1+1+0", "-ordered-dither", args.pattern, *up, str(b)], check=True)
     return np.asarray(Image.open(b).convert("L"), dtype=np.float32) / 255
+
+
+def mono_font(cw, weight):
+    """JetBrains Mono at the size whose advance is cw pixels."""
+    def load(px):
+        f = ImageFont.truetype(find_font(), px)
+        try:
+            f.set_variation_by_axes([weight])
+        except Exception:
+            pass
+        return f
+    f = load(100)
+    return load(round(100 * cw / f.getlength("M") * 4) / 4)
+
+
+STROKES = np.array(["|", "/", "-", "\\"])   # edge across a gradient of 0°, 45°, 90°, 135° (y down)
+FILL = ".,:;~-+<>ilrcvxzsoaenukhdbqpgymwRSOGNMB@#&%$*ijtfJYTZXKAUVEHDPQW0"  # no _ or =: they stripe rows
 
 
 def ascii_(p, args, tmp):
     W, H, cw = args.width, args.height, args.size
     ch = cw * 2
     cols, rows = W // cw, H // ch
-    a = tmp / "plate.png"
-    Image.fromarray((np.clip(p * args.density, 0, 1) * 255).astype(np.uint8)).save(a)
-    # -c none thresholds at 50 %; diffusion dither makes glyph density follow the tone instead
-    out = subprocess.run([find_chafa(), "--format", "symbols", "--symbols", args.symbols, "-c", "none",
-                          "--dither", "diffusion", "--dither-grain", "1x1", "-p", "off",
-                          "--size", f"{cols}x{rows}", "--stretch", "--font-ratio", "1/2", str(a)],
-                         capture_output=True, text=True, check=True).stdout
-    lines = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", out).split("\n")[:rows]
-
-    # tone per cell: brightest glyphs where the image is brightest
-    cells = np.asarray(Image.fromarray((p * 255).astype(np.uint8)).resize((cols, rows), Image.BOX),
-                       dtype=np.float32) / 255
-    f = args.floor
-    tone = np.clip((cells - f) / (1 - f), 0, 1) ** .6      # dark cells drop out, so black stays black
-
-    font = ImageFont.truetype(find_font(), 100)
-    try:
-        font.set_variation_by_axes([args.weight])
-    except Exception:
-        pass
-    size = 100 * cw / font.getlength("M")
-    font = ImageFont.truetype(find_font(), round(size * 4) / 4)
-    try:
-        font.set_variation_by_axes([args.weight])
-    except Exception:
-        pass
+    font = mono_font(cw, args.weight)
     asc, desc = font.getmetrics()
     dy = (ch - (asc + desc)) / 2
+
+    # fill glyphs by how much ink they put in a cell, in tone steps from empty to the densest
+    cov = {}
+    for c in FILL:
+        t = Image.new("L", (cw, ch), 0)
+        ImageDraw.Draw(t).text((0, dy), c, font=font, fill=255)
+        cov[c] = float(np.asarray(t, dtype=np.float32).mean()) / 255
+    top, n = max(cov.values()), 11
+    steps = [[" "]]
+    for k in range(1, n + 1):
+        lo, hi = top * (k - .5) / n, top * (k + .5) / n
+        steps.append([c for c in FILL if lo <= cov[c] < hi] or [min(cov, key=lambda c: abs(cov[c] - top * k / n))])
+
+    img = Image.fromarray((p * 255).astype(np.uint8))
+    tone = np.asarray(img.resize((cols, rows), Image.BOX), dtype=np.float32) / 255
+    # edges: gradient on a grid of 2×4 square samples per cell, pooled per cell, thinned to one cell
+    # (a cell keeps its stroke only where it is the strongest across the edge)
+    g = np.asarray(img.resize((cols * 2, rows * 4), Image.BOX).filter(ImageFilter.GaussianBlur(.8)),
+                   dtype=np.float32) / 255
+    gy, gx = np.gradient(g)
+    pool = lambda x: x.reshape(rows, 4, cols, 2).mean(axis=(1, 3))
+    gx, gy, mag = pool(gx), pool(gy), pool(np.hypot(gx, gy))
+    q = ((np.degrees(np.arctan2(gy, gx)) % 180 + 22.5) // 45).astype(int) % 4
+    pad = np.pad(mag, 1)
+    a = np.zeros_like(mag); b = np.zeros_like(mag)
+    for k, (oy, ox) in enumerate([(0, 1), (1, 1), (1, 0), (1, -1)]):
+        a = np.where(q == k, pad[1 + oy:1 + oy + rows, 1 + ox:1 + ox + cols], a)
+        b = np.where(q == k, pad[1 - oy:1 - oy + rows, 1 - ox:1 - ox + cols], b)
+    edge = (mag > args.edges) & (mag >= a) & (mag >= b) if args.edges > 0 else np.zeros_like(mag, bool)
+
+    f = args.floor
+    lum = np.clip((tone - f) / (1 - f), 0, 1)              # dark cells drop out, so black stays black
+    pick = np.random.default_rng(7).integers(0, 1 << 20, (rows, cols))
     im = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(im)
-    for r, line in enumerate(lines):
-        for c, chr_ in enumerate(line[:cols]):
-            if chr_ != " ":
-                d.text((c * cw, r * ch + dy), chr_, font=font, fill=int(255 * tone[r, c]))
+    for r in range(rows):
+        for c in range(cols):
+            if edge[r, c]:
+                glyph, t = STROKES[q[r, c]], max(lum[r, c], .5)
+            else:
+                # tone is carried twice (glyph weight × brightness), so both are lifted or midtones sink
+                opts = steps[int(round(lum[r, c] ** .8 * n))]
+                glyph, t = opts[pick[r, c] % len(opts)], lum[r, c]
+            if glyph != " " and t > 0:
+                d.text((c * cw, r * ch + dy), glyph, font=font, fill=int(255 * t ** .5))
     return np.asarray(im, dtype=np.float32) / 255
 
 
@@ -184,34 +230,36 @@ def main():
     ap.add_argument("--focus", default="center",
                     help="crop anchor: center|north|south|east|west|…, x,y in 0..1, or auto (edge energy)")
     ap.add_argument("-s", "--size", type=int, default=None,
-                    help="dots: grid scale in px (default 3 → 12 px cells); ascii: char width in px (default 12)")
+                    help="dots: grid scale in px (default 3); ascii: char width in px (default 8)")
     ap.add_argument("--ink", type=float, default=None, help="ink brightness vs bone #cdc4ba, 0..1 (dots .48, ascii .9)")
     ap.add_argument("--invert", choices=["auto", "on", "off"], default="auto",
                     help="auto inverts mostly-bright images so black stays dominant")
-    ap.add_argument("--contrast", type=float, default=5, help="sigmoidal contrast (default 5, 0 = off)")
-    ap.add_argument("--black", type=float, default=.12, help="tones below this become black (default .12)")
+    ap.add_argument("--detail", type=float, default=2,
+                    help="local contrast (CLAHE clip limit) + sharpening before drawing; 0 = off (default 2)")
+    ap.add_argument("--contrast", type=float, default=4, help="sigmoidal contrast (default 4, 0 = off)")
+    ap.add_argument("--black", type=float, default=.1, help="tones below this become black (default .1)")
     ap.add_argument("--grain", type=float, default=.045, help="film grain strength (default .045)")
     ap.add_argument("--weight", type=int, default=400, help="ascii: JetBrains Mono weight, 100-800 (default 400)")
-    ap.add_argument("--density", type=float, default=.85,
-                    help="ascii: tone gain before glyph picking; lower = sparser glyphs (default .85)")
+    ap.add_argument("--edges", type=float, default=.06,
+                    help="ascii: gradient above which a cell becomes a stroke; higher = fewer strokes, 0 = off (default .06)")
     ap.add_argument("--floor", type=float, default=.06, help="ascii: cells darker than this stay empty (default .06)")
-    ap.add_argument("--symbols", default="ascii-[_=]",
-                    help="ascii: chafa symbol set (default ascii-[_=]: no underscores/equals, they stripe the rows)")
+    ap.add_argument("--pattern", default="o4x4,4",
+                    help="dots: ImageMagick ordered-dither map[,levels] (default o4x4,4; h4x4a = one-bit halftone)")
     ap.add_argument("--lock", action="store_true", help="dim for the lock screen (ink ×.55)")
     ap.add_argument("--grid", action="store_true", help="dots: save at the dot grid (W/size × H/size), not upscaled")
     ap.add_argument("-W", "--width", type=int, default=2560); ap.add_argument("-H", "--height", type=int, default=1440)
     args = ap.parse_args()
     if args.size is None:
-        args.size = 3 if args.mode == "dots" else 12
+        args.size = 3 if args.mode == "dots" else 8
     if args.ink is None:
         args.ink = .48 if args.mode == "dots" else .9
     if args.lock:
         args.ink *= .55
-    if args.mode == "dots" and not shutil.which("magick"):
-        die("dots mode needs ImageMagick (magick)")
+    if not shutil.which("magick"):
+        die("needs ImageMagick (magick)")
 
     with tempfile.TemporaryDirectory(prefix="yohaku-wall.") as t:
-        p, inv, mean = plate(args)
+        p, inv, mean = plate(args, Path(t))
         v = dots(p, args, Path(t)) if args.mode == "dots" else ascii_(p, args, Path(t))
 
     rgb = v[..., None] * BONE * args.ink
