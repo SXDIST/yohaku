@@ -5,7 +5,7 @@
 #
 #   setup.sh              (re)build the copy and patch it
 #   setup.sh --if-needed  only when spotify-launcher has updated Spotify since (yohaku-spotify runs this)
-#   setup.sh --theme      re-apply the theme only (after editing Yohaku/user.css or color.ini)
+#   setup.sh --theme      re-apply the theme only (after editing Yohaku/yohaku.css, theme.js or palette.py)
 #
 # The copy is hard links to the launcher's files (no second 430 MB on disk) except Apps/, the one folder
 # Spicetify rewrites, which is a real copy restored to the original app bundles. All paths can be
@@ -29,18 +29,30 @@ if pgrep -f "^$DST/spotify" >/dev/null; then
   echo "Yohaku's Spotify is running; close it first" >&2; exit 1
 fi
 
+# the theme folder in Yohaku's Spicetify config: user.css built from Yohaku/yohaku.css (make-theme), the
+# colour names Spicetify's own popups read (palette.py --ini), theme.js (closing animations, the playing
+# title typing itself). Spicetify's colour replacement is off: palette.py recasts Spotify's own CSS instead.
 theme() {
+  local t=$SPICETIFY_CONFIG/Themes/Yohaku
   mkdir -p "$SPICETIFY_CONFIG/Themes" "$SPICETIFY_STATE"
-  ln -sfn "$THEMES/spicetify/Yohaku" "$SPICETIFY_CONFIG/Themes/Yohaku"
+  [ -L "$t" ] && rm -f "$t"                    # once a link to the repo folder
+  mkdir -p "$t"
+  "$THEMES/spicetify/make-theme" > "$t/user.css"
+  python3 "$THEMES/spicetify/palette.py" --ini > "$t/color.ini"
+  cp "$THEMES/spicetify/Yohaku/theme.js" "$t/theme.js"
   spicetify -c >/dev/null                      # creates config-xpui.ini on first run
   spicetify config spotify_path "$DST" prefs_path "$HOME/.config/spotify/prefs" \
-    current_theme Yohaku color_scheme Yohaku inject_css 1 replace_colors 1 overwrite_assets 0 \
-    inject_theme_js 0 check_spicetify_update 0 >/dev/null
+    current_theme Yohaku color_scheme Yohaku inject_css 1 replace_colors 0 overwrite_assets 0 \
+    inject_theme_js 1 check_spicetify_update 0 >/dev/null
 }
+# Spotify's own stylesheets in the copy, recast in place (square, flat, the shell's colours): after every
+# apply, which unpacks them afresh
+recast() { python3 "$THEMES/spicetify/palette.py" "$DST/Apps/xpui" >/dev/null; }
 
 if [ "${1:-}" = --theme ]; then
   theme
-  spicetify -q refresh --no-restart
+  spicetify -q apply --no-restart
+  recast
   echo "theme applied: restart Yohaku's Spotify (or Ctrl Shift R in it)"
   exit 0
 fi
@@ -63,5 +75,6 @@ theme
 rm -rf "${SPICETIFY_STATE:?}/Backup" "${SPICETIFY_STATE:?}/Extracted"   # a new Spotify needs a new backup
 echo "· patching the copy"
 spicetify -q backup apply --no-restart
+recast
 stamp > "$DST/.yohaku-source"
 echo "done: $DST (start with $THEMES/spicetify/yohaku-spotify)"

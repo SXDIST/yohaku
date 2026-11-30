@@ -1,0 +1,376 @@
+/*
+ * Yohaku for Spotify (Spicetify): a theme of its own, on no other.
+ *
+ * Two layers. Spotify's own stylesheets are recast where they lie (../palette.py, run by setup.sh after
+ * every Spicetify apply): square corners, no shadows with depth, every colour one of the shell's few. So
+ * nothing here has to undo Spotify; these rules only add the shell's manners: one black ground with hairlines
+ * between the parts, the type of the shell (Literata, Inter, JetBrains Mono capitals), covers as dots, text
+ * that types itself behind a caret, the shell's motion in and out, its brackets and its film grain.
+ *
+ * For speed: no rule matches every element (no `*`, no `X *`, no broad :has()), Spotify's stable hooks only
+ * (ids, data-testid, data-encore-id, the main-* classes Spicetify names), only opacity, transforms and
+ * clipping animate. The words that type are uncovered by a mask stepping a character's width at a time.
+ */
+
+/* ── tokens: mockup/tokens.css ─────────────────────────────────────────────────────────────────────── */
+:root {
+    --yk-base: #0b0a09; --yk-raised: #131211;
+    --yk-ink: #cdc4ba; --yk-ink2: rgba(205, 196, 186, .72); --yk-ink3: rgba(205, 196, 186, .58);
+    --yk-ink4: rgba(205, 196, 186, .16); --yk-ink5: rgba(205, 196, 186, .07);
+    --yk-hover: rgba(205, 196, 186, .05); --yk-press: rgba(205, 196, 186, .09);
+    --yk-signal: #c8553d; --yk-inv: #0b0a09;
+    --yk-serif: "Literata", "Noto Serif", serif; --yk-sans: "Inter", sans-serif;
+    --yk-mono: "JetBrains Mono", monospace; --yk-cjk: "Noto Serif CJK JP", "Noto Serif JP", serif;
+    --yk-fast: .14s; --yk-mid: .24s; --yk-slow: .42s;
+    --yk-out: cubic-bezier(.2, .8, .2, 1); --yk-emph: cubic-bezier(.05, .7, .1, 1);
+    --yk-tone: grayscale(1) sepia(.22) brightness(.96) contrast(1.08);
+    --yk-dots: linear-gradient(90deg, #000 2px, transparent 2px), linear-gradient(#000 2px, transparent 2px);
+
+    /* Spotify's own faces and sizes, through its tokens: the type follows without a rule per element */
+    --encore-body-font-stack: var(--yk-sans);
+    --encore-title-font-stack: var(--yk-serif);
+    --encore-variable-font-stack: var(--yk-sans);
+    --encore-focus-outline-color: var(--yk-ink2);
+}
+/* the panes touch: Spotify sets the gap inline on the root */
+.Root { --panel-gap: 0px !important; }
+body, .Root { background-color: var(--yk-base); }
+::selection { background: var(--yk-ink); color: var(--yk-base); }
+
+/* ── the frame: one ground, hairlines between the parts ────────────────────────────────────────────── */
+#global-nav-bar { border-bottom: 1px solid var(--yk-ink5); }
+#Desktop_LeftSidebar_Id { border-right: 1px solid var(--yk-ink5); }
+.Root__right-sidebar-peek { border-left: 1px solid var(--yk-ink5); }
+[data-testid="now-playing-bar"] { border-top: 1px solid var(--yk-ink4); }
+#global-nav-bar, #Desktop_LeftSidebar_Id > nav, #main-view, .Root__right-sidebar-peek, [data-testid="now-playing-bar"],
+.main-topBar-background { background-color: var(--yk-base) !important; }
+/* the cover's colour washed behind a page's head and its top bar: gone; Spotify sets it inline */
+.main-topBar-background, .main-entityHeader-backgroundColor, .main-entityHeader-overlay,
+.main-actionBarBackground-background, .main-entityHeader-shadow { background-image: none !important; background-color: transparent !important; }
+/* and the colour itself, painted inline on a layer behind the head and another behind the action bar,
+   with Spotify's noise over it */
+#main-view [style*="background-color"]:not([style*="url("]), .Root__right-sidebar-peek [style*="background-color"]:not([style*="url("]) {
+    background-color: transparent !important; background-image: none !important;
+}
+/* a cover's frame shows its colour (--card-color) until the picture loads, and between the dots after */
+.main-cardImage-imageWrapper, .main-cardImage-image { background-color: transparent !important; }
+.Root { --background-noise: none !important; }
+/* a page Spotify tints whole: the full colour set, from the cover, set inline on the page and its layers;
+   the plain set again (the values palette.py gives Spotify's own) */
+[style*="--background-base"] {
+    --background-base: #0b0a09 !important; --background-base-min-contrast: #0b0a09 !important; --background-base-70: rgba(11, 10, 9, .7) !important;
+    --background-highlight: #12110f !important; --background-press: #0b0a09 !important;
+    --background-elevated-base: #12110f !important; --background-elevated-highlight: #181715 !important; --background-elevated-press: #0e0d0c !important;
+    --background-tinted-base: rgba(205, 196, 186, .1) !important; --background-tinted-highlight: rgba(205, 196, 186, .14) !important; --background-tinted-press: rgba(205, 196, 186, .21) !important;
+    --text-base: #cdc4ba !important; --text-subdued: #908a83 !important; --text-bright-accent: #cdc4ba !important; --text-negative: #ca7662 !important;
+    --text-warning: #cdc4ba !important; --text-positive: #cdc4ba !important; --text-announcement: #cdc4ba !important;
+    --essential-base: #cdc4ba !important; --essential-subdued: #5a5652 !important; --essential-bright-accent: #cdc4ba !important; --essential-negative: #c8553d !important;
+    --essential-warning: #cdc4ba !important; --essential-positive: #cdc4ba !important; --essential-announcement: #cdc4ba !important;
+    --decorative-base: #cdc4ba !important; --decorative-subdued: #181614 !important;
+}
+
+/* the masthead: 余白 by the history arrows, as in the shell's bar */
+.main-globalNav-historyButtonsWrapper { position: relative; }
+.main-globalNav-historyButtonsWrapper::after {
+    content: "余白"; position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%);
+    font: 400 13px/1 var(--yk-cjk); letter-spacing: .3em; color: var(--yk-ink3); pointer-events: none; white-space: nowrap;
+}
+
+/* ── type, as the shell sets it ────────────────────────────────────────────────────────────────────── */
+/* titles in Literata, light; text in Inter; labels, counts and times in JetBrains Mono capitals */
+.encore-text-headline-large, .encore-text-headline-medium, .main-entityHeader-title h1, [data-testid="entityTitle"] h1 {
+    font-family: var(--yk-serif) !important; font-weight: 300 !important; letter-spacing: -.01em !important; line-height: 1.05 !important;
+}
+.encore-text-title-large, .encore-text-title-medium, .encore-text-title-small {
+    font-family: var(--yk-serif) !important; font-weight: 300 !important; letter-spacing: 0 !important; text-transform: none !important;
+}
+.encore-text-title-small { font-size: 22px !important; line-height: 1.25 !important; }
+.encore-text-body-medium-bold, .encore-text-body-small-bold { font-weight: 450 !important; }
+.encore-text-marginal, .encore-text-marginal-bold, [role="columnheader"], .main-entityHeader-headerText > span:first-child {
+    font-family: var(--yk-mono) !important; font-size: 10.5px !important; font-weight: 400 !important;
+    letter-spacing: .14em !important; text-transform: uppercase; line-height: 1.5 !important;
+}
+[role="columnheader"] { color: var(--yk-ink3) !important; }
+[role="columnheader"]:hover { color: var(--yk-ink) !important; }
+/* counts and times: mono, as the shell sets numbers */
+.main-trackList-rowDuration, .main-trackList-number, [data-testid="playback-position"], [data-testid="playback-duration"] {
+    font-family: var(--yk-mono) !important; font-size: 11.5px !important; letter-spacing: .04em !important; color: var(--yk-ink3) !important;
+}
+/* the playing track, bottom left: the title in Literata italic, as the shell's bar sings it */
+[data-testid="now-playing-widget-v2"] a > .encore-text-body-small {
+    font-family: var(--yk-serif) !important; font-style: italic; font-weight: 400 !important; font-size: 15px !important; letter-spacing: 0 !important;
+}
+/* a page's head: what it is ("Playlist") in mono over the title in Literata; the cover a little larger */
+.main-entityHeader-imageContainer, .main-entityHeader-imageContainerNew { width: 168px !important; height: 168px !important; min-width: 168px !important; }
+
+/* ── controls ──────────────────────────────────────────────────────────────────────────────────────── */
+/* the primary button inverted (bone, black icon); the rest hairline boxes in tracked capitals */
+[data-encore-id="buttonSecondary"] {
+    box-shadow: inset 0 0 0 1px var(--yk-ink3) !important; text-transform: uppercase; letter-spacing: .12em; font-size: 11px !important;
+}
+[data-encore-id="buttonSecondary"]:hover { box-shadow: inset 0 0 0 1px var(--yk-ink) !important; background-color: var(--yk-hover) !important; }
+[data-encore-id="chip"] { text-transform: uppercase; letter-spacing: .12em; }
+[data-encore-id="chip"] > :first-child { box-shadow: inset 0 0 0 1px var(--yk-ink4); background-color: transparent !important; }
+[data-encore-id="chip"]:hover > :first-child { box-shadow: inset 0 0 0 1px var(--yk-ink3); }
+[data-encore-id="chip"][aria-checked="true"] > :first-child { background-color: var(--yk-ink) !important; color: var(--yk-base) !important; }
+/* the page's big play button: a bone square */
+[data-testid="action-bar-row"] [data-encore-id="buttonPrimary"] > span { width: 48px !important; height: 48px !important; min-width: 48px !important; }
+/* the home page's shortcuts: hairline tiles, lifting under the pointer */
+.view-homeShortcutsGrid-shortcut { background-color: transparent !important; box-shadow: inset 0 0 0 1px var(--yk-ink5); }
+.view-homeShortcutsGrid-shortcut:hover { background-color: var(--yk-hover) !important; box-shadow: inset 0 0 0 1px var(--yk-ink4); }
+.view-homeShortcutsGrid-shortcut:not(:hover):not(:focus-within) [data-encore-id="buttonPrimary"] { opacity: 0; }
+/* Browse: each kind of music a hairline tile */
+a[href^="/genre/"] > div { box-shadow: inset 0 0 0 1px var(--yk-ink4); transition: background-color var(--yk-fast); }
+a[href^="/genre/"]:hover > div { background-color: var(--yk-hover) !important; box-shadow: inset 0 0 0 1px var(--yk-ink3); }
+/* the panel beside: its cards on the ground in a hairline box, not raised grey */
+.Root__right-sidebar-peek { --background-elevated-base: var(--yk-base); --background-elevated-highlight: var(--yk-hover); --background-tinted-base: transparent; }
+.Root__right-sidebar-peek section { box-shadow: inset 0 0 0 1px var(--yk-ink5); }
+/* a card's play button only under the pointer */
+[data-encore-id="card"]:not(:hover):not(:focus-within) [data-encore-id="buttonPrimary"] { opacity: 0; }
+/* the controls in the player: bone, dim until the pointer */
+[data-testid="now-playing-bar"] [data-encore-id="buttonTertiary"] { color: var(--yk-ink3); }
+[data-testid="now-playing-bar"] [data-encore-id="buttonTertiary"]:hover,
+[data-testid="now-playing-bar"] [data-encore-id="buttonTertiary"][aria-checked="true"],
+[data-testid="now-playing-bar"] [data-encore-id="buttonTertiary"][data-active="true"] { color: var(--yk-ink); }
+/* seek and volume: a 2 px line inside the taller hit area, bone where it has played */
+.x-progressBar-progressBarBg { height: 2px !important; --bg-color: var(--yk-ink4) !important; --fg-color: var(--yk-ink) !important; --is-active-fg-color: var(--yk-ink) !important; }
+.x-progressBar-sliderArea, .x-progressBar-fillColor { height: 2px !important; }
+[data-testid="progress-bar-handle"] { width: 8px !important; height: 8px !important; }
+/* scrollbars: a thin hairline handle */
+.os-scrollbar-handle { background: var(--yk-ink4) !important; }
+.os-scrollbar-handle:hover, .os-scrollbar-handle:active { background: var(--yk-ink3) !important; }
+.os-scrollbar-vertical { width: 6px !important; }
+
+/* ── rows and cards ────────────────────────────────────────────────────────────────────────────────── */
+/* no tile behind them; under the pointer the shell's 5 % lift */
+[data-encore-id="card"], [data-encore-id="listRow"] { background-color: transparent !important; }
+[data-encore-id="card"]:hover, [data-encore-id="listRow"]:hover, .main-trackList-trackListRow:hover { background-color: var(--yk-hover) !important; }
+.main-trackList-trackListRow[aria-selected="true"] { background-color: var(--yk-press) !important; }
+/* what is playing, in the library: its name in bone after a small bone square, as the shell marks the one
+   that is on (Spotify only colours that name, so the mark hangs on it) */
+.YourLibraryX [data-encore-id="listRowTitle"].encore-internal-color-text-bright-accent::before {
+    content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 7px 1px 0; background: var(--yk-ink); vertical-align: middle;
+}
+@keyframes yk-wipe { from { background-size: 0% 100%; } }
+/* the playing track: its title bone, the rest of the list in ink */
+.main-trackList-active .main-trackList-rowTitle { color: var(--yk-ink) !important; }
+
+/* covers as the shell draws pictures: square bone dots, 2 px with a 1 px gap, toned by the picture; in
+   colour under the pointer. To keep covers in colour, delete this rule. */
+main img, nav img, aside img, footer img, [data-testid="now-playing-widget-v2"] img {
+    filter: var(--yk-tone); -webkit-mask-image: var(--yk-dots); -webkit-mask-size: 3px 3px; -webkit-mask-composite: source-in;
+}
+main img:hover, nav img:hover, aside img:hover { filter: none; -webkit-mask-image: none; }
+/* behind a cover Spotify paints its average colour: it would show between the dots */
+[style*="--extracted-color"], [style*="--dynamic-background-base"] {
+    --extracted-color: transparent !important; --dynamic-background-base: transparent !important; --background-base: var(--yk-base) !important;
+}
+.main-entityHeader-image, [data-testid="cover-art-container"] { background-color: transparent !important; }
+/* the canvas loop beside the track: dimmed, in dots; the title is written over it */
+.Root__right-sidebar-peek video { filter: var(--yk-tone) brightness(.42); -webkit-mask-image: var(--yk-dots); -webkit-mask-size: 3px 3px; -webkit-mask-composite: source-in; }
+
+/* ── the lyrics page ───────────────────────────────────────────────────────────────────────────────── */
+/* no colour from the cover; the lines in Literata, the sung one in bone, the rest faint */
+[style*="--lyrics-color-background"] {
+    --lyrics-color-background: var(--yk-base) !important; --lyrics-color-active: var(--yk-ink) !important;
+    --lyrics-color-passed: rgba(205, 196, 186, .34) !important; --lyrics-color-inactive: rgba(205, 196, 186, .34) !important;
+    --lyrics-color-messaging: var(--yk-ink3) !important;
+}
+[style*="--lyrics-color-background"] [dir="auto"] { font-family: var(--yk-serif) !important; font-weight: 300 !important; letter-spacing: 0 !important; }
+/* no lyrics for this one: said quietly, in Literata italic, not shouted */
+[style*="--lyrics-color-background"] > div > span:only-child {
+    font: italic 300 28px/1.3 var(--yk-serif) !important; letter-spacing: 0 !important; color: var(--yk-ink3) !important;
+}
+
+/* ── what floats: a black sheet, a faint hairline, the shell's brackets at the corners ─────────────── */
+.main-contextMenu-menu, .tippy-box, [role="dialog"], dialog { background-color: var(--yk-base) !important; box-shadow: inset 0 0 0 1px var(--yk-ink4) !important; }
+/* the brackets on a box that does not scroll: outside the edge on a menu's wrapper, inside it on a dialog
+   (a bracket past the edge of a scrolling box would make it scroll) */
+#context-menu { position: relative; }
+#context-menu:has(> .main-contextMenu-menu)::after, [role="dialog"]::after, dialog::after {
+    content: ""; position: absolute; inset: -3px; pointer-events: none;
+    background:
+        linear-gradient(var(--yk-ink3), var(--yk-ink3)) 0 0 / 7px 1px, linear-gradient(var(--yk-ink3), var(--yk-ink3)) 0 0 / 1px 7px,
+        linear-gradient(var(--yk-ink3), var(--yk-ink3)) 100% 0 / 7px 1px, linear-gradient(var(--yk-ink3), var(--yk-ink3)) 100% 0 / 1px 7px,
+        linear-gradient(var(--yk-ink3), var(--yk-ink3)) 0 100% / 7px 1px, linear-gradient(var(--yk-ink3), var(--yk-ink3)) 0 100% / 1px 7px,
+        linear-gradient(var(--yk-ink3), var(--yk-ink3)) 100% 100% / 7px 1px, linear-gradient(var(--yk-ink3), var(--yk-ink3)) 100% 100% / 1px 7px;
+    background-repeat: no-repeat;
+}
+[role="dialog"]::after, dialog::after { inset: 0; }
+/* Spicetify's popups and Spotify's credits sheet: the sheet's own ground shows through, the title in Literata */
+.main-trackCreditsModal-container { background-color: transparent !important; border-radius: 0 !important; }
+.GenericModal { border-radius: 0 !important; position: relative; }
+.spicetify-popup-title, .main-trackCreditsModal-header h1 { font: 300 22px/1.25 var(--yk-serif) !important; letter-spacing: 0 !important; }
+/* a menu's chosen row inverted, wiped in from the left and out again */
+.main-contextMenu-menuItemButton {
+    background: linear-gradient(var(--yk-ink), var(--yk-ink)) no-repeat 0 0 / 0% 100% !important;
+    transition: background-size var(--yk-fast) var(--yk-out), color var(--yk-fast) var(--yk-out) !important;
+}
+.main-contextMenu-menuItemButton:hover, .main-contextMenu-menuItemButton:focus-visible, .main-contextMenu-menuItemButton[aria-expanded="true"] {
+    background-size: 100% 100% !important; color: var(--yk-inv) !important; --text-base: var(--yk-inv); --text-subdued: var(--yk-inv);
+    --essential-base: var(--yk-inv); --yk-caret: var(--yk-inv); transition-timing-function: var(--yk-emph), var(--yk-out) !important;
+}
+.main-contextMenu-menuItemButton:hover img { filter: none; -webkit-mask-image: none; }
+.main-contextMenu-dividerAfter, .main-contextMenu-dividerBefore { border-color: var(--yk-ink5) !important; }
+/* tooltips (#context-menu > div > span[role=tooltip]): a small bone label, black mono, as the shell's key hints */
+#context-menu > :has(> [role="tooltip"]) {
+    background-color: var(--yk-ink) !important; color: var(--yk-base) !important; padding: 3px 7px !important;
+    animation: yk-fade var(--yk-fast) var(--yk-out) backwards !important;
+}
+#context-menu [role="tooltip"] { display: inline-block; font: 400 11px/16px var(--yk-mono) !important; letter-spacing: .06em; color: var(--yk-base) !important; }
+
+/* the search field: its prompt in Literata italic, as the shell's fields ask */
+#global-nav-bar input[data-encore-id="formInput"]::placeholder { font-family: var(--yk-serif); font-style: italic; color: var(--yk-ink3); opacity: 1; }
+
+/* ── switches, as the shell's: a hairline box with a square knob that slides; on, it fills with bone ── */
+input[type="checkbox"] + span[class*="toggle" i], label > input[type="checkbox"] + span {
+    box-sizing: border-box !important; width: 30px !important; height: 16px !important; min-width: 0 !important; padding: 0 !important;
+    background: transparent !important; border: 1px solid var(--yk-ink3) !important; position: relative !important;
+    transition: background-color var(--yk-fast), border-color var(--yk-fast) !important;
+}
+label > input[type="checkbox"] + span > span {
+    position: absolute !important; top: 2px !important; left: 2px !important; width: 10px !important; height: 10px !important;
+    margin: 0 !important; transform: none !important; background: var(--yk-ink3) !important;
+    transition: left var(--yk-mid) var(--yk-out), background-color var(--yk-fast) !important;
+}
+label > input[type="checkbox"]:checked + span { background: var(--yk-ink) !important; border-color: var(--yk-ink) !important; }
+label > input[type="checkbox"]:checked + span > span { left: 16px !important; background: var(--yk-base) !important; }
+
+/* ── motion: the shell's timings ───────────────────────────────────────────────────────────────────── */
+/* fast 140, base 240, slow 420 ms; arriving on the emphasized curve, leaving quicker on ease-out */
+@keyframes yk-drop { from { clip-path: inset(0 0 100% 0); transform: translateY(-4px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes yk-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes yk-fade { from { opacity: 0; } to { opacity: 1; } }
+/* menus drop open like the control centre */
+.main-contextMenu-menu { animation: yk-drop var(--yk-mid) var(--yk-emph) backwards; }
+/* a new page settles in from below; dialogs on the slow curve */
+.main-view-container__scroll-node-child > * { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards, yk-window 3s linear; }
+[role="dialog"], dialog[open] { animation: yk-rise var(--yk-slow) var(--yk-emph) backwards; }
+.GenericModal__overlay { animation: yk-fade var(--yk-mid) var(--yk-out) backwards; }
+
+/* ── typed: words that type themselves, as the shell's titles do (shell/components/Typed.qml) ───────── */
+/* A mask uncovers the words a character's width at a time (steps()), a hairline caret standing after the
+   last one typed. The mask and the caret exist only while the animation runs (fill backwards), so typed
+   text is plain text again afterwards. --yk-n is a cap on the characters: past the words' end the steps
+   go on unseen, so a longer cap costs nothing but must never be shorter than the words. */
+@keyframes yk-type {
+    from {
+        -webkit-mask-image: linear-gradient(#000, #000); -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
+        -webkit-mask-position: 0 0; -webkit-mask-size: 0 100%;
+        background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
+        background-size: 1px var(--yk-caret-h, 1.1em); background-position: -1px 50%;
+    }
+    to {
+        -webkit-mask-image: linear-gradient(#000, #000); -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
+        -webkit-mask-position: 0 0; -webkit-mask-size: calc(var(--yk-step) * var(--yk-n)) 100%;
+        background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
+        background-size: 1px var(--yk-caret-h, 1.1em); background-position: calc(var(--yk-step) * var(--yk-n) - 1px) 50%;
+    }
+}
+@keyframes yk-type-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+.yk-typed, .main-entityHeader-title h1, [data-testid="entityTitle"] h1, .main-view-container__scroll-node-child h2.encore-text-title-medium,
+.main-view-container__scroll-node-child [data-encore-id="text"].encore-text-headline-large,
+.YourLibraryX h1, [role="columnheader"] > *, .Root__right-sidebar-peek .encore-text-title-small, [data-testid="now-playing-widget-v2"] a > .encore-text-body-small,
+#context-menu [role="tooltip"] {
+    --yk-step: 1ch; --yk-n: 120; --yk-pace: 40ms; --yk-delay: 0s; width: fit-content; max-width: 100%;
+    animation: yk-type calc(var(--yk-n) * var(--yk-pace)) steps(var(--yk-n), end) var(--yk-delay) backwards;
+}
+/* the page title: big Literata, a character every 45 ms, a caret as tall as the type */
+.main-entityHeader-title h1, [data-testid="entityTitle"] h1, .main-view-container__scroll-node-child [data-encore-id="text"].encore-text-headline-large {
+    --yk-n: 100; --yk-pace: 45ms; --yk-caret-h: .9em; --yk-delay: .12s;
+}
+/* a shelf's title on the home page and the library's heading: quicker */
+.main-view-container__scroll-node-child h2.encore-text-title-medium, .YourLibraryX h1, .Root__right-sidebar-peek .encore-text-title-small { --yk-n: 100; --yk-pace: 26ms; --yk-delay: .2s; }
+/* the track list's column heads: tracked mono capitals, so a step is a character and its tracking */
+[role="columnheader"] > * { --yk-step: calc(1ch + .14em); --yk-n: 40; --yk-pace: 30ms; --yk-delay: .3s; --yk-caret-h: 11px; }
+/* the playing title types again whenever the track changes (theme.js restarts it) */
+[data-testid="now-playing-widget-v2"] a > .encore-text-body-small { --yk-n: 120; --yk-pace: 32ms; --yk-caret-h: 15px; }
+/* tooltips: black capitals on bone, the caret black */
+#context-menu [role="tooltip"] { --yk-step: calc(1ch + .06em); --yk-n: 160; --yk-pace: 14ms; --yk-delay: 40ms; --yk-caret-h: 12px; --yk-caret: var(--yk-base); }
+/* 余白 by the arrows types downwards when Spotify starts */
+.main-globalNav-historyButtonsWrapper::after { animation: yk-type-down .5s steps(2, end) .4s backwards; }
+
+/* menus: as a menu drops open each item's words type, one item after another */
+.main-contextMenu-menuItemButton .ellipsis-one-line {
+    max-width: fit-content; margin-inline-end: auto;   /* as wide as its words, so the caret stops there; still cut short with … */
+    --yk-step: 1ch; --yk-n: 80; --yk-pace: 12ms; --yk-caret-h: 14px;
+    animation: yk-type calc(var(--yk-n) * var(--yk-pace)) steps(var(--yk-n), end) calc(40ms + var(--yk-i, 0ms)) backwards;
+}
+.main-contextMenu-menuItem:nth-child(2) { --yk-i: 20ms; }
+.main-contextMenu-menuItem:nth-child(3) { --yk-i: 40ms; }
+.main-contextMenu-menuItem:nth-child(4) { --yk-i: 60ms; }
+.main-contextMenu-menuItem:nth-child(5) { --yk-i: 80ms; }
+.main-contextMenu-menuItem:nth-child(6) { --yk-i: 100ms; }
+.main-contextMenu-menuItem:nth-child(7) { --yk-i: 120ms; }
+.main-contextMenu-menuItem:nth-child(8) { --yk-i: 140ms; }
+.main-contextMenu-menuItem:nth-child(n+9) { --yk-i: 160ms; }
+
+/* ── lists Spotify builds as you scroll ────────────────────────────────────────────────────────────── */
+/* Rows mount as they scroll into view; only in the first 3 s of a page (a mark the page carries, read by
+   a style query) do they rise in, 18 ms apart, so rows scrolled to later are simply there. */
+@keyframes yk-window { from, to { --yk-fresh: 1; } }
+.YourLibraryX { animation: yk-window 3s linear; }
+@container style(--yk-fresh: 1) {
+    .main-trackList-trackListRow, .YourLibraryX [data-encore-id="listRow"], [data-encore-id="card"] { animation: yk-rise var(--yk-mid) var(--yk-emph) var(--yk-d, 0ms) backwards; }
+}
+[aria-rowindex="2"] > .main-trackList-trackListRow, [aria-rowindex="2"].main-trackList-trackListRow { --yk-d: 18ms; }
+[aria-rowindex="3"].main-trackList-trackListRow { --yk-d: 36ms; }
+[aria-rowindex="4"].main-trackList-trackListRow { --yk-d: 54ms; }
+[aria-rowindex="5"].main-trackList-trackListRow { --yk-d: 72ms; }
+[aria-rowindex="6"].main-trackList-trackListRow { --yk-d: 90ms; }
+[aria-rowindex="7"].main-trackList-trackListRow { --yk-d: 108ms; }
+[aria-rowindex="8"].main-trackList-trackListRow { --yk-d: 126ms; }
+[aria-rowindex="9"].main-trackList-trackListRow { --yk-d: 144ms; }
+[aria-rowindex="10"].main-trackList-trackListRow { --yk-d: 162ms; }
+[aria-rowindex="11"].main-trackList-trackListRow { --yk-d: 180ms; }
+[aria-rowindex="12"].main-trackList-trackListRow { --yk-d: 198ms; }
+[aria-rowindex="13"].main-trackList-trackListRow { --yk-d: 216ms; }
+[aria-rowindex="14"].main-trackList-trackListRow { --yk-d: 234ms; }
+[aria-rowindex="15"].main-trackList-trackListRow { --yk-d: 252ms; }
+
+/* ── on the way out ────────────────────────────────────────────────────────────────────────────────── */
+/* Spotify takes a menu or tooltip away at once; theme.js puts it straight back as [data-yk-leaving] for the
+   yk-out… animations here, then takes it away. A menu's words erase back behind the caret, then the sheet
+   folds up the way it dropped; tooltips fade. */
+@keyframes yk-out-erase {
+    from {
+        -webkit-mask-image: linear-gradient(#000, #000); -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
+        -webkit-mask-position: 0 0; -webkit-mask-size: 100% 100%;
+        background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
+        background-size: 1px var(--yk-caret-h, 1.1em); background-position: 100% 50%;
+    }
+    to {
+        -webkit-mask-image: linear-gradient(#000, #000); -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
+        -webkit-mask-position: 0 0; -webkit-mask-size: 0 100%;
+        background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
+        background-size: 1px var(--yk-caret-h, 1.1em); background-position: -1px 50%;
+    }
+}
+@keyframes yk-out-fold { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); transform: translateY(-4px); } }
+@keyframes yk-out-sink { to { opacity: 0; transform: translateY(6px); } }
+@keyframes yk-out-fade { to { opacity: 0; } }
+[data-yk-leaving] { pointer-events: none !important; }
+[data-yk-leaving] .main-contextMenu-menu { animation: yk-out-fold var(--yk-fast) var(--yk-out) 70ms forwards; }
+[data-yk-leaving] .main-contextMenu-menuItemButton .ellipsis-one-line { animation: yk-out-erase 100ms steps(6, end) forwards; }
+[data-yk-leaving] #context-menu > :has(> [role="tooltip"]) { animation: yk-out-fade 100ms linear forwards !important; }
+[data-yk-leaving] [role="dialog"] { animation: yk-out-sink var(--yk-fast) var(--yk-out) forwards; }
+[data-yk-leaving] .GenericModal__overlay { animation: yk-out-fade var(--yk-fast) linear forwards; }
+/* Spotify's own dialogs (<dialog>s) it closes first and takes out a moment later; in that moment the sheet
+   sinks and the backdrop fades, still in the top layer (overlay, display: allow-discrete) */
+dialog {
+    transition: opacity var(--yk-fast) var(--yk-out), transform var(--yk-fast) var(--yk-out),
+        display var(--yk-fast) allow-discrete, overlay var(--yk-fast) allow-discrete !important;
+}
+dialog:not([open]) { opacity: 0; transform: translateY(6px); }
+dialog::backdrop { transition: opacity var(--yk-fast) linear, display var(--yk-fast) allow-discrete, overlay var(--yk-fast) allow-discrete; }
+dialog[open]::backdrop { animation: yk-fade var(--yk-mid) var(--yk-out) backwards; }
+dialog:not([open])::backdrop { opacity: 0; }
+
+/* ── film grain, as the shell's (shell/components/Grain.qml) ───────────────────────────────────────── */
+/* the same static 256 px tile at the same 4.5 %, over the whole window, as one fixed layer of its own
+   (will-change), so the compositor draws it as a single quad: no restyle, no repaint when things scroll */
+body::after {
+    content: ""; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none;
+    background: url("@grain") repeat; background-size: 256px 256px; image-rendering: pixelated;
+    opacity: .045; will-change: transform;
+}

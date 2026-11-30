@@ -1,0 +1,6 @@
+#!/bin/sh
+# Yohaku's Spotify theme as the one user.css Spicetify takes: Yohaku/yohaku.css with the shell's film grain
+# (shell/assets/grain.png) put in. setup.sh writes it into the theme folder of Yohaku's Spicetify config.
+here=$(dirname "$(readlink -f "$0")")
+grain=$(base64 -w0 "$here/../../shell/assets/grain.png")
+sed "s|url(\"@grain\")|url(\"data:image/png;base64,$grain\")|g" "$here/Yohaku/yohaku.css"
