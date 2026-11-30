@@ -1,0 +1,27 @@
+# Yohaku session: niri with the Yohaku config, run by the systemd user manager like niri.service.
+# A template: install.sh writes it to ~/.config/systemd/user/yohaku.service with @YOHAKU@ set to the
+# folder Yohaku lives in. Started by session/yohaku-session (the login-screen entry); never enable it.
+[Unit]
+Description=Yohaku (niri + Yohaku shell)
+BindsTo=graphical-session.target
+Before=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+# xdg-desktop-autostart.target (~/.config/autostart) is not pulled in here: Settings → Autostart starts it
+# when you ask, since another desktop on the same computer may keep its own helpers there.
+# Services WantedBy=graphical-session.target (a polkit agent, for one) still start.
+
+[Service]
+Slice=session.slice
+Type=notify
+EnvironmentFile=@YOHAKU@/session/yohaku.env
+Environment=XDG_CONFIG_HOME=%h/.local/state/yohaku/config
+Environment=NIRI_CONFIG=@YOHAKU@/niri/config.kdl
+# fonts, cursor and dark scheme over your usual dconf (built by sync-config-home from themes/dconf)
+Environment=DCONF_PROFILE=%h/.local/state/yohaku/dconf/profile
+ExecStartPre=@YOHAKU@/session/sync-config-home %h/.local/state/yohaku/config
+# what Settings writes for niri (keyboard, outputs, cursor…): the defaults until the shell has written it
+ExecStartPre=/bin/sh -c '[ -s %h/.local/state/yohaku/niri.kdl ] || { mkdir -p %h/.local/state/yohaku && cp @YOHAKU@/niri/settings-default.kdl %h/.local/state/yohaku/niri.kdl; }'
+# niri from PATH, with Yohaku's bin/ first (the config's binds call `yohaku`) and the session's data dir
+# first (application entries that replace the system ones, written by sync-config-home)
+ExecStart=/bin/sh -c 'PATH=@YOHAKU@/bin:$$PATH XDG_DATA_DIRS=%h/.local/state/yohaku/data:$${XDG_DATA_DIRS:-/usr/local/share:/usr/share} exec niri --session'

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Login-screen entry for Yohaku (Exec= of yohaku.desktop). Same flow as /usr/bin/niri-session,
+# but starts yohaku.service, whose environment stays inside the unit.
+if systemctl --user -q is-active niri.service || systemctl --user -q is-active yohaku.service; then
+  echo 'A niri session is already running.'; exit 1
+fi
+systemctl --user reset-failed
+# the login manager's environment, exactly as niri-session imports it
+systemctl --user import-environment
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+  dbus-update-activation-environment --all
+fi
+systemctl --user --wait start yohaku.service
+systemctl --user start --job-mode=replace-irreversibly niri-shutdown.target
+systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP NIRI_SOCKET

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Yohaku
+Comment=niri with the Yohaku shell
+Exec=@YOHAKU@/session/yohaku-session
+Type=Application
+DesktopNames=niri

@@ -1,0 +1,5 @@
+#%PAM-1.0
+# The Yohaku lock screen's fingerprint check (Settings → Lock screen → Fingerprint), run beside the
+# password one. Needs fprintd and an enrolled finger (fprintd-enroll).
+auth      required  pam_fprintd.so max-tries=3 timeout=30
+account   required  pam_permit.so

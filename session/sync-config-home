@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# Build the Yohaku session's XDG_CONFIG_HOME (an "overlay" of ~/.config).
+#
+# Every top-level entry of ~/.config is passed through as a symlink, so apps see your normal settings,
+# logins and caches. Only the few entries Yohaku themes are its own:
+#   gtk-3.0  gtk-4.0  qt6ct  kitty  fastfetch  fontconfig  strata
+# Your usual desktop keeps reading ~/.config and never sees any of this.
+#
+# Usage: sync-config-home [OVERLAY_DIR] [--look]   (default: $XDG_STATE_HOME/yohaku/config)
+# Idempotent; runs before every Yohaku session start (yohaku.service ExecStartPre).
+#   --look  only the look of other apps (GTK, Qt, fontconfig, the dconf layer) from look.env beside
+#           OVERLAY_DIR: the shell runs this after a change in Settings → Fonts or Appearance. Apps opened
+#           after it see the change.
+set -euo pipefail
+
+REPO=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+THEMES=$REPO/themes
+SRC=${YOHAKU_SRC_CONFIG:-$HOME/.config}
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/yohaku
+OV=$STATE/config
+LOOK_ONLY=0
+for a in "$@"; do case $a in --look) LOOK_ONLY=1 ;; *) OV=$a ;; esac; done
+OWN=(gtk-3.0 gtk-4.0 qt6ct kitty fastfetch fontconfig strata)
+# copied once, then the session's own: Settings → Default apps writes here (xdg-mime), and those choices
+# stay in the Yohaku session instead of changing another desktop's
+COPY=(mimeapps.list)
+DC=$(dirname "$OV")/dconf
+
+# what Settings chose for other apps (written by the shell, shell/services/Look.qml); the defaults first
+APP_FONT=Geologica APP_MONO="Geist Mono" APP_DOC=Literata APP_FONT_SIZE=11 TEXT_SCALE=1
+FONT_AA=grayscale FONT_HINT=slight ICON_THEME=Yohaku CURSOR_THEME=phinger-cursors-light CURSOR_SIZE=24 THEME_APPS=1
+LOOK=$(dirname "$OV")/look.env
+# shellcheck disable=SC1090
+[[ -f $LOOK ]] && . "$LOOK"
+
+mkdir -p "$OV"
+is_own() { local x; for x in "${OWN[@]}" "${COPY[@]}"; do [[ $1 == "$x" ]] && return 0; done; return 1; }
+link() { mkdir -p "$(dirname "$2")"; ln -sfn "$1" "$2"; }
+# a themed file with the chosen fonts in place of Yohaku's
+fonts_in() { sed -e "s/\"Geologica\"/\"$APP_FONT\"/g; s/\"Geist Mono\"/\"$APP_MONO\"/g; s/\"Literata\"/\"$APP_DOC\"/g" \
+                 -e "s/font-size: 11pt/font-size: ${APP_FONT_SIZE}pt/" "$1"; }
+shopt -s dotglob nullglob
+
+# ── the look of other apps: GTK, Qt, fontconfig, dconf ──────────────────────────────────────────────
+look() {
+  local v gtk_hint gtk_rgba
+  gtk_hint=hint$FONT_HINT; [[ $FONT_HINT == none ]] && gtk_hint=hintnone
+  gtk_rgba=none; [[ $FONT_AA == rgba ]] && gtk_rgba=rgb
+  for v in 3.0 4.0; do
+    [[ -L $OV/gtk-$v ]] && rm -f "$OV/gtk-$v"      # never write through a link into ~/.config
+    mkdir -p "$OV/gtk-$v"
+    rm -f "$OV/gtk-$v/gtk.css" "$OV/gtk-$v/settings.ini"
+    if [[ $THEME_APPS == 1 ]]; then
+      fonts_in "$THEMES/gtk-$v/gtk.css" > "$OV/gtk-$v/gtk.css"
+    fi
+    sed -e "s/^gtk-font-name=.*/gtk-font-name=$APP_FONT $APP_FONT_SIZE/" \
+        -e "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$ICON_THEME/" \
+        -e "s/^gtk-cursor-theme-name=.*/gtk-cursor-theme-name=$CURSOR_THEME/" \
+        -e "s/^gtk-cursor-theme-size=.*/gtk-cursor-theme-size=$CURSOR_SIZE/" "$THEMES/gtk-$v/settings.ini" > "$OV/gtk-$v/settings.ini"
+    grep -q '^gtk-icon-theme-name=' "$OV/gtk-$v/settings.ini" || echo "gtk-icon-theme-name=$ICON_THEME" >> "$OV/gtk-$v/settings.ini"
+    { echo "gtk-xft-antialias=$([[ $FONT_AA == none ]] && echo 0 || echo 1)"
+      echo "gtk-xft-hinting=$([[ $FONT_HINT == none ]] && echo 0 || echo 1)"
+      echo "gtk-xft-hintstyle=$gtk_hint"; echo "gtk-xft-rgba=$gtk_rgba"; } >> "$OV/gtk-$v/settings.ini"
+    # personal bits pass through (file chooser bookmarks)
+    [[ -e $SRC/gtk-$v/bookmarks ]] && link "$SRC/gtk-$v/bookmarks" "$OV/gtk-$v/bookmarks"
+  done
+
+  [[ -L $OV/qt6ct ]] && rm -f "$OV/qt6ct"
+  mkdir -p "$OV/qt6ct"
+  link "$THEMES/qt6ct/colors" "$OV/qt6ct/colors"
+  link "$THEMES/qt6ct/qss"    "$OV/qt6ct/qss"
+  local qsize=$APP_FONT_SIZE
+  sed -e "s|@QT6CT@|$OV/qt6ct|g" -e "s|^icon_theme=.*|icon_theme=$ICON_THEME|" \
+      -e "s|^general=\"Geologica,11,|general=\"$APP_FONT,$qsize,|" -e "s|^fixed=\"Geist Mono,11,|fixed=\"$APP_MONO,$qsize,|" \
+      "$THEMES/qt6ct/qt6ct.conf.in" > "$OV/qt6ct/qt6ct.conf"
+  [[ $THEME_APPS == 1 ]] || sed -i -e '/^stylesheets=/d' -e 's/^custom_palette=.*/custom_palette=false/' "$OV/qt6ct/qt6ct.conf"
+
+  # fontconfig: the Yohaku fonts (bundled in themes/fonts), the generic families, and how text is drawn.
+  # ~/.config/fontconfig is deliberately not included: your usual desktop's defaults stay its own. Each
+  # generic family falls back to Noto for scripts and symbols ours lack (CJK, emoji).
+  [[ -L $OV/fontconfig ]] && rm -f "$OV/fontconfig"
+  mkdir -p "$OV/fontconfig"
+  local aa=true hint=true rgba=none
+  [[ $FONT_AA == none ]] && aa=false
+  [[ $FONT_AA == rgba ]] && rgba=rgb
+  [[ $FONT_HINT == none ]] && hint=false
+  fam() { local f; for f in "$@"; do printf '<family>%s</family>' "$f"; done; }
+  cat > "$OV/fontconfig/fonts.conf" <<EOF
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<!-- generated by $REPO/session/sync-config-home from Settings → Fonts; edit there -->
+<fontconfig>
+  <dir>$THEMES/fonts</dir>
+
+  <match target="font">
+    <edit name="antialias" mode="assign"><bool>$aa</bool></edit>
+    <edit name="hinting" mode="assign"><bool>$hint</bool></edit>
+    <edit name="hintstyle" mode="assign"><const>hint$FONT_HINT</const></edit>
+    <edit name="rgba" mode="assign"><const>$rgba</const></edit>
+    <edit name="lcdfilter" mode="assign"><const>lcddefault</const></edit>
+    <edit name="embeddedbitmap" mode="assign"><bool>false</bool></edit>
+  </match>
+
+  <alias binding="strong"><family>sans-serif</family><prefer>$(fam "$APP_FONT" Geologica "Noto Sans" "Noto Sans CJK JP" "Noto Sans Symbols" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
+  <alias binding="strong"><family>serif</family><prefer>$(fam "$APP_DOC" Literata "Noto Serif" "Noto Serif CJK JP" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
+  <alias binding="strong"><family>monospace</family><prefer>$(fam "$APP_MONO" "Geist Mono" "Noto Sans Mono CJK JP" "Noto Sans Symbols 2" "Noto Color Emoji")</prefer></alias>
+  <!-- CSS names browsers and Electron ask for -->
+  <alias binding="strong"><family>system-ui</family><prefer>$(fam "$APP_FONT")</prefer></alias>
+  <alias binding="strong"><family>ui-sans-serif</family><prefer>$(fam "$APP_FONT")</prefer></alias>
+  <alias binding="strong"><family>ui-serif</family><prefer>$(fam "$APP_DOC")</prefer></alias>
+  <alias binding="strong"><family>ui-monospace</family><prefer>$(fam "$APP_MONO")</prefer></alias>
+</fontconfig>
+EOF
+
+  # dconf: a read-only layer over your usual dconf with the fonts, rendering, cursor, icons and dark scheme
+  # locked. GTK 3 on Wayland (and Chromium/Electron through it) read those from gsettings, not settings.ini;
+  # the layer exists only for programs that inherit DCONF_PROFILE from the session (yohaku.service).
+  mkdir -p "$DC/src/locks"
+  cp "$THEMES/dconf/locks/00-yohaku" "$DC/src/locks/00-yohaku"
+  sed -e "s/^font-name=.*/font-name='$APP_FONT $APP_FONT_SIZE'/" -e "s/^document-font-name=.*/document-font-name='$APP_DOC 12'/" \
+      -e "s/^monospace-font-name=.*/monospace-font-name='$APP_MONO $APP_FONT_SIZE'/" \
+      -e "s/^font-antialiasing=.*/font-antialiasing='$FONT_AA'/" -e "s/^font-hinting=.*/font-hinting='$FONT_HINT'/" \
+      -e "s/^cursor-theme=.*/cursor-theme='$CURSOR_THEME'/" -e "s/^cursor-size=.*/cursor-size=$CURSOR_SIZE/" \
+      -e "s/^icon-theme=.*/icon-theme='$ICON_THEME'/" "$THEMES/dconf/00-yohaku" > "$DC/src/00-yohaku"
+  printf "text-scaling-factor=%s\n" "$TEXT_SCALE" >> "$DC/src/00-yohaku"
+  echo /org/gnome/desktop/interface/text-scaling-factor >> "$DC/src/locks/00-yohaku"
+  dconf compile "$DC/yohaku.gvdb.new" "$DC/src" && mv -f "$DC/yohaku.gvdb.new" "$DC/yohaku.gvdb"
+  printf 'user-db:user\nfile-db:%s\n' "$DC/yohaku.gvdb" > "$DC/profile"
+}
+
+if [[ $LOOK_ONLY == 1 ]]; then look; echo "yohaku: look updated in $OV"; exit 0; fi
+
+# ── 1. pass-through: one symlink per entry of ~/.config ───────────────────────────────────────────────
+for src in "$SRC"/*; do
+  name=${src##*/}
+  is_own "$name" && continue
+  dst=$OV/$name
+  if [[ -L $dst ]]; then
+    [[ $(readlink "$dst") == "$src" ]] || ln -sfn "$src" "$dst"
+  elif [[ -e $dst ]]; then
+    # An app created this while in the Yohaku session (it did not exist in ~/.config then).
+    echo "yohaku: $dst is a real file/dir made inside the session; ~/.config/$name now exists too — merge by hand" >&2
+  else
+    ln -s "$src" "$dst"
+  fi
+done
+for name in "${COPY[@]}"; do
+  if [[ -L $OV/$name ]]; then cp --remove-destination "$(readlink -f "$OV/$name")" "$OV/$name" 2>/dev/null || rm -f "$OV/$name"
+  elif [[ ! -e $OV/$name && -f $SRC/$name ]]; then cp "$SRC/$name" "$OV/$name"; fi
+done
+for dst in "$OV"/*; do                                     # drop links whose source is gone
+  if [[ -L $dst && ! -e $dst ]]; then rm -f "$dst"; fi
+done
+for dst in "$OV"/*; do                                     # report what apps created only here
+  name=${dst##*/}
+  if [[ ! -L $dst ]] && ! is_own "$name" && [[ ! -e $SRC/$name ]]; then
+    echo "yohaku: $name exists only in the Yohaku session config ($dst)" >&2
+  fi
+done
+
+# ── 2. Yohaku's own entries ───────────────────────────────────────────────────────────────────────
+look
+link "$THEMES/kitty" "$OV/kitty"
+link "$THEMES/fastfetch" "$OV/fastfetch"
+
+# Strata (file manager): its own settings in this session, so your usual desktop keeps its theme. Actions
+# and the other themes pass through; the Yohaku theme and stylesheet come from the repo. settings.toml
+# starts as a copy of yours with the Yohaku look set, then is Strata's to change.
+if [[ -d $SRC/strata || -x $HOME/.local/bin/strata ]] || command -v strata >/dev/null; then
+  [[ -L $OV/strata ]] && rm -f "$OV/strata"
+  mkdir -p "$OV/strata/themes"
+  [[ -e $SRC/strata/actions ]] && link "$SRC/strata/actions" "$OV/strata/actions"
+  for t in "$SRC"/strata/themes/*.toml; do link "$t" "$OV/strata/themes/${t##*/}"; done
+  link "$THEMES/strata/yohaku.toml" "$OV/strata/themes/yohaku.toml"
+  link "$THEMES/strata/style.css"   "$OV/strata/style.css"
+  ST=$OV/strata/settings.toml
+  if [[ ! -e $ST ]]; then
+    if [[ -f $SRC/strata/settings.toml ]]; then cp "$SRC/strata/settings.toml" "$ST"; else : > "$ST"; fi
+    # top-level keys go first: anything after a [table] header would land inside that table
+    for kv in 'theme = "yohaku"' 'mode = "theme"' 'corner_roundness = 0' 'element_glow = false' \
+              'interface_font = "Geologica"' 'file_icon_colors = "theme"'; do
+      k=${kv%% =*}
+      if grep -q "^$k = " "$ST"; then sed -i "s|^$k = .*|$kv|" "$ST"
+      elif [[ -s $ST ]]; then sed -i "1i $kv" "$ST"
+      else echo "$kv" > "$ST"
+      fi
+    done
+  fi
+fi
+
+# applications: a data dir put ahead of /usr/share in the session's XDG_DATA_DIRS (yohaku.service), so an
+# entry here replaces the system one of the same id for the launcher and for links, in this session only.
+# Spotify: Yohaku's own themed copy (themes/spicetify/yohaku-spotify) instead of the usual one.
+APPS=$(dirname "$OV")/data/applications
+mkdir -p "$APPS"
+SP=/usr/share/applications/spotify-launcher.desktop
+if [[ -f $SP ]]; then
+  sed -e "s|^Exec=spotify-launcher|Exec=$THEMES/spicetify/yohaku-spotify|" -e '/^TryExec=/d' "$SP" > "$APPS/spotify-launcher.desktop"
+else
+  rm -f "$APPS/spotify-launcher.desktop"
+fi
+# Files (Nautilus): GTK 4 on Wayland takes its settings from the settings portal, i.e. your usual desktop's
+# icon theme and fonts. GDK_DEBUG=no-portals makes it read settings.ini instead, where the session has the
+# Yohaku ones. Not D-Bus activated, so it starts with this session's environment.
+NA=/usr/share/applications/org.gnome.Nautilus.desktop
+if [[ -f $NA ]]; then
+  sed -e 's|^Exec=nautilus|Exec=env GDK_DEBUG=no-portals nautilus|' -e '/^DBusActivatable=/d' "$NA" > "$APPS/org.gnome.Nautilus.desktop"
+else
+  rm -f "$APPS/org.gnome.Nautilus.desktop"
+fi
+# the Yohaku icon theme (themes/icons): line icons for files and places, seen only in this session
+mkdir -p "$(dirname "$APPS")/icons"
+link "$THEMES/icons/Yohaku" "$(dirname "$APPS")/icons/Yohaku"
+
+echo "yohaku: config home ready at $OV"

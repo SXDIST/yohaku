@@ -1,0 +1,27 @@
+#!/bin/sh
+# yohaku: the shell's one command. It finds the shell next to itself (a symlink in ~/.local/bin is fine),
+# so nothing names the folder Yohaku was cloned into.
+#
+#   yohaku                    start the shell (niri does this at login)
+#   yohaku launcher|control|player|settings [page]|lock|dnd
+#   yohaku pref KEY [JSON]    read or set one setting (yohaku pref gaps 8)
+#   yohaku ipc FN [ARGS…]     any IPC function (yohaku ipc show; qs ipc show lists them)
+#   yohaku dir                where Yohaku is
+self=$(readlink -f "$0")
+YOHAKU=${self%/bin/*}
+SHELL_DIR=$YOHAKU/shell
+call() { exec qs -p "$SHELL_DIR" ipc call yohaku "$@"; }
+case ${1:-} in
+"")       # --log-rules: fuzzysort (launcher) declares helpers after use, valid JS the QML engine lints
+          exec qs -p "$SHELL_DIR" --log-rules "qt.qml.usedbeforedeclared=false" ;;
+launcher) call toggle launcher ;;
+settings) call settings "${2:-}" ;;
+control|player|lock|dnd|close) call "$1" ;;
+pref)     [ $# -ge 2 ] || { echo "yohaku pref KEY [JSON]" >&2; exit 2; }
+          # a leading space: qs ipc would read a value in [ ] as several arguments
+          call pref "$2" "${3:+ $3}" ;;
+ipc)      shift; [ "${1:-}" = show ] && exec qs -p "$SHELL_DIR" ipc show; call "$@" ;;
+dir)      echo "$YOHAKU" ;;
+-h|--help|help) sed -n '2,10s/^# \{0,1\}//p' "$self" ;;
+*)        echo "yohaku: no command '$1' (yohaku help)" >&2; exit 2 ;;
+esac

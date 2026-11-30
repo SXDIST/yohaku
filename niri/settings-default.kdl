@@ -1,0 +1,84 @@
+// Written by Yohaku (Settings). Changes made here are replaced; niri/config.kdl includes this file.
+input {
+    keyboard {
+        xkb {
+            layout "us,ru"
+            options "grp:alt_shift_toggle"
+        }
+        repeat-delay 600
+        repeat-rate 25
+    }
+    touchpad {
+        tap
+        natural-scroll
+        dwt
+        drag true
+        click-method "button-areas"
+        tap-button-map "left-right-middle"
+        scroll-method "two-finger"
+        scroll-factor 1
+        accel-speed 0
+        accel-profile "adaptive"
+    }
+    mouse {
+        accel-speed 0
+        accel-profile "adaptive"
+        scroll-factor 1
+    }
+    trackpoint {
+        accel-speed 0
+    }
+    focus-follows-mouse max-scroll-amount="0%"
+}
+layout {
+    gaps 16
+    center-focused-column "never"
+    default-column-width { proportion 0.33333; }
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+    struts {
+        left 0
+        right 0
+        top 0
+        bottom 0
+    }
+    focus-ring {
+        width 1
+        active-color "#cdc4bab8"
+        inactive-color "#00000000"
+        urgent-color "#c8553d"
+    }
+    border {
+        off
+    }
+    shadow {
+        off
+    }
+}
+overview {
+    zoom 0.5
+}
+gestures {
+    hot-corners {
+        top-left
+    }
+}
+prefer-no-csd
+cursor {
+    xcursor-theme "phinger-cursors-light"
+    xcursor-size 24
+    hide-when-typing
+}
+animations {
+    workspace-switch { spring damping-ratio=1.0 stiffness=900 epsilon=0.0001; }
+    window-open { duration-ms 240; curve "ease-out-expo"; }
+    window-close { duration-ms 160; curve "ease-out-quad"; }
+    horizontal-view-movement { spring damping-ratio=1.0 stiffness=800 epsilon=0.0001; }
+}
+screenshot-path "~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png"
+switch-events {
+    lid-close { spawn "yohaku" "lock"; }
+}
