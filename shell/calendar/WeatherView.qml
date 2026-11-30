@@ -5,12 +5,25 @@ import qs.components
 import qs.services
 
 // Calendar: the weather. Now, the next 24 hours as dots (the spectrum's look), the week.
+// It comes in as the panel drops: the hairlines draw, the hours rise left to right, the week's ranges open
+// from their middles. Then it keeps moving quietly: the sky now (Sky), a ring on today's range where the
+// temperature is now, and the hours flow into a new answer.
 Item {
     id: w
     required property var host
     implicitHeight: Weather.has ? col.implicitHeight : Theme.px(300)
     readonly property var now: Weather.now
     readonly property var today: Weather.days.length ? Weather.days[0] : null
+
+    // the clock of what keeps moving, in seconds: ~30 steps a second is smooth for motion this slow and
+    // half the redraws of 60 (each step redraws the whole panel window). Still with motion off.
+    property real t: 0
+    readonly property real t0: Date.now()
+    Timer {
+        interval: 33; repeat: true
+        running: Theme._m > 0 && Weather.has && w.visible
+        onTriggered: w.t = (Date.now() - w.t0) / 1000
+    }
 
     // nothing yet: one quiet line; a failure says what happened and offers one way out
     Column {
@@ -55,7 +68,12 @@ Item {
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.px(18)
-                Icon { anchors.verticalCenter: parent.verticalCenter; name: w.now ? Weather.icon(w.now.code, w.now.day) : ""; size: Theme.px(38); stroke: 1.2; color: Theme.ink }
+                Sky {
+                    anchors.verticalCenter: parent.verticalCenter
+                    code: w.now ? w.now.code : 0; day: w.now ? w.now.day : true
+                    size: Theme.px(38); stroke: 1.2; color: Theme.ink; t: w.t
+                    Arrive { delay: 40 }
+                }
                 // the temperature types itself (and types again when it changes), then what it is like
                 TypeOn {
                     anchors.verticalCenter: parent.verticalCenter
@@ -97,7 +115,16 @@ Item {
             }
         }
 
-        Rectangle { width: parent.width; height: 1; color: Theme.ink4 }
+        // the hairlines draw from the left
+        Rectangle {
+            width: parent.width; height: 1; color: Theme.ink4
+            transform: Scale { id: rule1; xScale: 0 }
+            SequentialAnimation {
+                running: true
+                PauseAnimation { duration: Math.round(160 * Theme._m) }
+                NumberAnimation { target: rule1; property: "xScale"; to: 1; duration: Theme.mSlow * 2; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
+            }
+        }
 
         // the next 24 hours: temperature as columns of dots, the hour and the degrees every third hour
         Item {
@@ -111,7 +138,7 @@ Item {
             readonly property real hi: list.length ? Math.max(...list.map(h => h.temp)) : 1
             // the temperature across the hours, between their coldest and warmest (Spectrum spreads 64 values
             // over however many columns fit)
-            readonly property var values: {
+            readonly property var goal: {
                 const n = list.length, out = [];
                 if (n < 2) return out;
                 const span = Math.max(hi - lo, 4);
@@ -122,6 +149,34 @@ Item {
                 }
                 return out;
             }
+            // what is drawn: from what was shown (nothing, on open) to the goal, column by column left to right.
+            // `hours` is a new list every minute with the same numbers: only a real change moves anything.
+            property var from: []
+            property var to: []
+            property real p: 1
+            readonly property var shown: {
+                const out = [], n = to.length;
+                for (let c = 0; c < n; c++) {
+                    const k = Math.max(0, Math.min(1, (p - c / 63 * 0.45) / 0.55)), e = 1 - Math.pow(1 - k, 3);
+                    const f = from.length === n ? from[c] : 0;
+                    out.push(f + (to[c] - f) * e);
+                }
+                return out;
+            }
+            function morph() {
+                const g = goal;
+                if (g.length === to.length && g.every((v, i) => Math.abs(v - to[i]) < 1e-4)) return;
+                from = to.length ? shown : [];
+                to = g; p = 0;
+                grow.restart();
+            }
+            onGoalChanged: Qt.callLater(morph)
+            Component.onCompleted: morph()
+            SequentialAnimation {
+                id: grow
+                PauseAnimation { duration: hrs.to.length && !hrs.from.length ? Math.round(240 * Theme._m) : 0 }
+                NumberAnimation { target: hrs; property: "p"; to: 1; duration: Math.round(1100 * Theme._m) }
+            }
             height: Theme.px(16) + sp.height + Theme.px(8) + Theme.px(32)
             TypeOn { label: true; to: "Next 24 hours"; delay: 300; step: 26 }
             Spectrum {
@@ -130,14 +185,16 @@ Item {
                 cols: hrs.cols; rows: 7
                 dotSize: hrs.dot; gap: hrs.gap
                 off: 0.07
-                values: hrs.values
+                values: hrs.shown
             }
             Repeater {
-                model: hrs.list.length > 1 ? hrs.list.filter((h, i) => i % 3 === 0) : []
+                // by count, so the minute's new list does not rebuild (and bring in again) every tick
+                model: hrs.list.length > 1 ? Math.ceil(hrs.list.length / 3) : 0
                 Column {
                     id: tick
-                    required property var modelData
                     required property int index
+                    readonly property var modelData: hrs.list[tick.index * 3] || ({ t: 0, temp: NaN })
+                    Arrive { delay: 300 + tick.index * 65 }
                     readonly property real cx: (tick.index * 3) / (hrs.list.length - 1) * sp.width
                     x: Math.max(0, Math.min(hrs.width - width, cx - width / 2))
                     y: sp.y + sp.height + Theme.px(8)
@@ -156,7 +213,15 @@ Item {
             }
         }
 
-        Rectangle { width: parent.width; height: 1; color: Theme.ink4 }
+        Rectangle {
+            width: parent.width; height: 1; color: Theme.ink4
+            transform: Scale { id: rule2; xScale: 0 }
+            SequentialAnimation {
+                running: true
+                PauseAnimation { duration: Math.round(300 * Theme._m) }
+                NumberAnimation { target: rule2; property: "xScale"; to: 1; duration: Theme.mSlow * 2; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
+            }
+        }
 
         // the week: day, sky, chance of rain, low to high on one scale for the whole week
         Column {
@@ -165,13 +230,20 @@ Item {
             readonly property real lo: Weather.days.length ? Math.min(...Weather.days.map(d => d.lo)) : 0
             readonly property real hi: Weather.days.length ? Math.max(...Weather.days.map(d => d.hi)) : 1
             Repeater {
-                model: Weather.days
+                model: Weather.days.length         // by count: `days` is a new list every minute
                 Item {
                     id: day
-                    required property var modelData
                     required property int index
+                    readonly property var modelData: Weather.days[day.index] || ({ t: 0, code: 0, lo: 0, hi: 0, pop: 0 })
                     width: week.width; height: Theme.px(30)
                     Arrive { delay: 380 + day.index * 40 }
+                    // the range opens from its middle once the row is in
+                    property real g: 0
+                    SequentialAnimation {
+                        running: true
+                        PauseAnimation { duration: Math.round((480 + day.index * 40) * Theme._m) }
+                        NumberAnimation { target: day; property: "g"; to: 1; duration: Math.round(640 * Theme._m); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
+                    }
                     Text {
                         width: Theme.px(92); anchors.verticalCenter: parent.verticalCenter
                         text: day.index === 0 ? "Today" : w.host.loc.toString(new Date(day.modelData.t), "ddd d")
@@ -198,10 +270,32 @@ Item {
                             readonly property real span: Math.max(week.hi - week.lo, 1)
                             Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 1; color: Theme.ink4 }
                             Rectangle {
+                                readonly property real a: (day.modelData.lo - week.lo) / track.span * track.width
+                                readonly property real b: (day.modelData.hi - week.lo) / track.span * track.width
                                 anchors.verticalCenter: parent.verticalCenter
-                                x: (day.modelData.lo - week.lo) / track.span * track.width
-                                width: Math.max(Theme.px(4), (day.modelData.hi - day.modelData.lo) / track.span * track.width)
+                                width: Math.max(Theme.px(4), b - a) * day.g
+                                x: (a + b) / 2 - width / 2
                                 height: Theme.px(3); color: day.index === 0 ? Theme.ink : Theme.ink2
+                            }
+                            // today: a ring where the temperature is now, and a slow ping out of it
+                            Item {
+                                visible: day.index === 0 && !!w.now
+                                x: w.now ? Math.max(0, Math.min(1, (w.now.temp - week.lo) / track.span)) * track.width : 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                readonly property real d: Theme.px(9)
+                                readonly property real k: (w.t % 3.4) / 1.7          // 0..1 the ping, 1..2 rest
+                                Rectangle {
+                                    x: -width / 2; y: -height / 2; width: parent.d; height: width; radius: width / 2
+                                    color: "transparent"; border.width: 1; border.color: Theme.ink
+                                    visible: parent.k < 1
+                                    scale: 1 + 1.4 * (1 - Math.pow(1 - Math.min(1, parent.k), 2))
+                                    opacity: 0.55 * (1 - Math.min(1, parent.k))
+                                }
+                                Rectangle {
+                                    x: -width / 2; y: -height / 2; width: parent.d; height: width; radius: width / 2
+                                    color: Theme.base; border.width: 1.5; border.color: Theme.ink
+                                    scale: Math.max(0, (day.g - 0.55) / 0.45)
+                                }
                             }
                         }
                         Text {

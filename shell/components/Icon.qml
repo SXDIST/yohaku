@@ -3,10 +3,12 @@ import QtQuick.Shapes
 import "icons.js" as Icons
 
 // Lucide icon as a GPU path: crisp at any size, recoloured by a property (no image, no shader pass).
-// Stroke 1.5 on the 24-unit grid = a 1 px hairline at 16 px.
+// Stroke 1.5 on the 24-unit grid = a 1 px hairline at 16 px. `path`: SVG path data on the same grid instead
+// of a named icon (a part of one, to move on its own: calendar/Sky).
 Item {
     id: root
     property string name
+    property string path: ""
     property color color: "white"
     property real size: 16
     property real stroke: 1.5
@@ -26,7 +28,7 @@ Item {
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
-            PathSvg { path: Icons.paths[root.name] || "" }
+            PathSvg { path: root.path || Icons.paths[root.name] || "" }
         }
     }
 }
