@@ -1,0 +1,579 @@
+#!/usr/bin/env python3
+"""Word times for lyrics that only have line times, taken from the song's own sound.
+
+The shell starts this while a track plays whose lyrics are timed by line only. It records that player's
+stream alone (a passive monitor of its sink input: nothing else is heard, nothing about the user's audio
+changes), keeps each piece at its place in the song by the player's MPRIS position, and when the track ends
+it separates the voice (HT-Demucs) and force-aligns every fully heard line to it (the MMS CTC model behind
+ctc-forced-aligner), each line inside its own window around its line time. Lines it is sure of get their
+words' times written into the shell's lyrics cache; the rest keep the estimate. Nothing leaves the machine
+and the recording is never written to disk.
+
+Recording costs a pipe read and one D-Bus call a second; the models load only after the track, for a burst
+of a few seconds on the GPU (falls back to the CPU, slower). Environment: scripts/setup-align.sh.
+
+usage: yohaku-lyrics-align --job JSON | JOB.json      (the shell starts it: see services/Lyrics.qml)
+       yohaku-lyrics-align --file SONG.wav JOB.json   (offline test: the whole song from a 44.1 kHz file)
+job: {out: the cache file, identity: the MPRIS player's, title, length, lrc: the cache's `synced`, scale}
+     or {…, plain: the cache's `plain`} for lyrics with no times (then the song must be heard through)
+"""
+import fcntl, json, math, os, re, select, signal, subprocess, sys, time
+import numpy as np
+
+SR_IN = 44100
+SR = 16000
+FR = 0.02                         # the model's frame, seconds
+MODELS = os.path.expanduser("~/.local/share/yohaku/align-models")
+ONNX = os.path.join(MODELS, "mms-fa.onnx")
+NET = os.path.join(MODELS, "mms-fa-half.pt")
+ONNX_URL = "https://huggingface.co/deskpai/ctc_forced_aligner/resolve/main/04ac86b67129634da93aea76e0147ef3.onnx"
+VOCAB = {c: i for i, c in enumerate("aienoutsrmkldghybpwcvjzf'qx", start=4)}
+STAR = 31                         # matches anything: what is not the line (ad-libs, backing voices) goes there
+MIN_SCORE = -5.0                  # a line's mean log-probability per letter below this: not trusted
+TRIES = 3                         # attempts at one track before giving up on the lines left
+
+
+def log(*a):
+    print("lyrics-align:", *a, file=sys.stderr, flush=True)
+
+
+# ── lyrics ──────────────────────────────────────────────────────────────────────────────────────────────
+
+STAMP = re.compile(r"\[(\d+):(\d+(?:[.:]\d+)?)\]")
+
+
+def parse(lrc, scale):
+    """[(song time, text, raw line or None when it has word times)] in song order"""
+    out = []
+    for raw in lrc.split("\n"):
+        stamps, rest = [], raw
+        while (m := STAMP.match(rest.lstrip())):
+            stamps.append((int(m[1]) * 60 + float(m[2].replace(":", "."))) * scale)
+            rest = rest.lstrip()[m.end():]
+        if not stamps: continue
+        timed = "<" in rest and re.search(r"<\d+:\d+", rest)
+        text = re.sub(r"<\d+:\d+(?:[.:]\d+)?>", "", rest)
+        text = re.sub(r"\s+", " ", text).strip()
+        for t in stamps: out.append([t, text, bool(timed)])
+    out.sort(key=lambda x: x[0])
+    return out
+
+
+def ms(t):
+    t = max(0, round(t * 1000))
+    return f"{t // 60000:02d}:{(t % 60000) / 1000:06.3f}"
+
+
+# ── recording ───────────────────────────────────────────────────────────────────────────────────────────
+
+class Player:
+    """the MPRIS player playing the job's track, over one D-Bus connection"""
+
+    def __init__(self, identity, title):
+        from jeepney import DBusAddress, new_method_call
+        from jeepney.io.blocking import open_dbus_connection
+        self.new, self.Addr = new_method_call, DBusAddress
+        self.bus = open_dbus_connection(bus="SESSION")
+        dbus = DBusAddress("/org/freedesktop/DBus", bus_name="org.freedesktop.DBus", interface="org.freedesktop.DBus")
+        names = self.call(dbus, "ListNames")[0]
+        self.name = None
+        for n in names:
+            if not n.startswith("org.mpris.MediaPlayer2."): continue
+            self.addr = DBusAddress("/org/mpris/MediaPlayer2", bus_name=n, interface="org.freedesktop.DBus.Properties")
+            try:
+                ident = self.get("org.mpris.MediaPlayer2", "Identity")
+                meta = self.get("org.mpris.MediaPlayer2.Player", "Metadata")
+            except Exception:
+                continue
+            if ident == identity and str(meta.get("xesam:title", ("", ""))[1]) == title:
+                self.name = n
+                self.track = meta.get("mpris:trackid", ("", ""))[1]
+                break
+
+    def call(self, addr, method, sig=None, body=()):
+        return self.bus.send_and_get_reply(self.new(addr, method, sig, body), timeout=2).body
+
+    def get(self, iface, prop):
+        return self.call(self.addr, "Get", "ss", (iface, prop))[0][1]
+
+    def state(self):
+        """(position s, playing, same track) or None when the player is gone"""
+        try:
+            meta = self.get("org.mpris.MediaPlayer2.Player", "Metadata")
+            status = self.get("org.mpris.MediaPlayer2.Player", "PlaybackStatus")
+            pos = self.get("org.mpris.MediaPlayer2.Player", "Position") / 1e6
+        except Exception:
+            return None
+        return pos, status == "Playing", meta.get("mpris:trackid", ("", ""))[1] == self.track
+
+
+def sink_input(identity):
+    """the player's own stream: its sink input, by application or node name"""
+    try:
+        items = json.loads(subprocess.run(["pactl", "-f", "json", "list", "sink-inputs"], capture_output=True, text=True, timeout=5).stdout)
+    except Exception:
+        return None
+    want = identity.lower()
+    best = None
+    for s in items:
+        p = s.get("properties", {})
+        names = [str(p.get(k, "")).lower() for k in ("application.name", "node.name", "application.process.binary", "media.name")]
+        if any(n and (n == want or want in n or n in want) for n in names):
+            if best is None or (best.get("corked") and not s.get("corked")): best = s
+    return best and best["index"]
+
+
+def record(job, lines):
+    """the song as heard, at its own time: int16 stereo buffer and a mask of heard 0.1 s pieces"""
+    length = float(job["length"])
+    p = Player(job["identity"], job["title"])
+    if not p.name: log("player not found"); return None
+    idx = sink_input(job["identity"])
+    if idx is None: log("no stream for", job["identity"]); return None
+    n = int((length + 2) * SR_IN)
+    buf = np.zeros((n, 2), np.int16)
+    heard = np.zeros(int(length * 10) + 21, bool)
+    proc = subprocess.Popen(["parec", f"--monitor-stream={idx}", "--format=s16le", f"--rate={SR_IN}", "--channels=2",
+                             "--latency-msec=50", "--raw", "--client-name=Yohaku lyrics", "--stream-name=lyrics align"],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    stop = [False]
+    signal.signal(signal.SIGTERM, lambda *a: stop.__setitem__(0, True))
+    st = p.state()
+    if not st or not st[2]: proc.kill(); return None
+    base_pos, base_wall, playing = st[0], time.monotonic(), st[1]
+    head = None                        # where the next sample goes (song samples), while it runs on unbroken
+    last_poll, pending = base_wall, b""
+    deadline = base_wall + length * 1.5 + 60
+    end_reason = "end"
+    try:
+        while not stop[0]:
+            r, _, _ = select.select([proc.stdout], [], [], 0.5)
+            now = time.monotonic()
+            if r:
+                data = os.read(proc.stdout.fileno(), 65536)
+                if not data: end_reason = "stream closed"; break
+                data = pending + data
+                k = len(data) // 4 * 4
+                pending = data[k:]
+                chunk = np.frombuffer(data[:k], np.int16).reshape(-1, 2)
+                if playing and len(chunk):
+                    # the newest sample left the player about the parec latency ago
+                    end = (base_pos + (now - base_wall) - 0.05) * SR_IN
+                    start = end - len(chunk)
+                    if head is not None and abs(start - head) < 0.06 * SR_IN: start = head   # no seams
+                    a = int(round(start))
+                    if a >= 0 and a + len(chunk) <= n:
+                        buf[a:a + len(chunk)] = chunk
+                        heard[int(math.ceil(a / SR_IN * 10)):int((a + len(chunk)) / SR_IN * 10)] = True
+                    head = a + len(chunk)
+            if now - last_poll >= 1.0:
+                last_poll = now
+                st = p.state()
+                if not st: end_reason = "player gone"; break
+                pos, play, same = st
+                if not same: end_reason = "track changed"; break
+                predicted = base_pos + (now - base_wall) if playing else base_pos
+                if abs(pos - predicted) > 0.3 or play != playing: head = None   # a seek or a pause: start a new run
+                base_pos, base_wall, playing = pos, now, play
+                if pos >= length - 0.7: end_reason = "end"; break
+                if now > deadline: end_reason = "too long"; break
+    finally:
+        proc.kill()
+        proc.wait()
+    log(f"recorded {heard.mean() * 100:.0f}% of the song ({end_reason})")
+    if stop[0]: return None
+    return buf, heard
+
+
+# ── alignment ───────────────────────────────────────────────────────────────────────────────────────────
+
+def device():
+    import torch
+    if torch.cuda.is_available(): return "cuda"
+    torch.set_num_threads(max(1, (os.cpu_count() or 4) // 3))
+    return "cpu"
+
+
+_demucs = None
+
+
+def vocals(pcm, dev):
+    """float32 [N, 2] at 44.1 kHz → the voice, mono at 16 kHz"""
+    global _demucs
+    import torch, julius
+    from demucs.pretrained import get_model
+    from demucs.apply import apply_model
+    if _demucs is None: _demucs = get_model("htdemucs").to(dev).eval()
+    with torch.no_grad():
+        wav = torch.from_numpy(np.ascontiguousarray(pcm.T)).to(dev)[None]
+        ref = wav.mean(1)
+        m, s = ref.mean(), ref.std() + 1e-8
+        out = apply_model(_demucs, (wav - m) / s, device=dev, split=True, overlap=0.1, progress=False)[0]
+        v = (out[_demucs.sources.index("vocals")] * s + m).mean(0)
+        v = julius.resample_frac(v, SR_IN, SR)
+    return v.cpu().numpy().astype(np.float32)
+
+
+def load_net(dev="cpu"):
+    """the MMS aligner as a torch module (it ships as ONNX: converted once, kept in half precision)"""
+    import torch
+    if not os.path.exists(NET):
+        import onnx
+        from onnx2torch import convert
+        os.makedirs(MODELS, exist_ok=True)
+        if not os.path.exists(ONNX):
+            from ctc_forced_aligner import ensure_onnx_model
+            ensure_onnx_model(ONNX, ONNX_URL)
+        torch.save(convert(onnx.load(ONNX)).eval().half(), NET + ".tmp")
+        os.replace(NET + ".tmp", NET)
+        os.unlink(ONNX)
+    return torch.load(NET, weights_only=False, map_location=dev, mmap=True)
+
+
+_net = None
+
+
+def emissions(v, dev):
+    """log-probabilities [frames, 32]; the last column is the star"""
+    global _net
+    import torch
+    win, ctx = 30 * SR, 2 * SR
+    n = len(v)
+    pad = np.pad(v, (ctx, ctx + (-n) % win))
+    outs = []
+    if _net is None:
+        _net = load_net(dev).float().eval()
+    with torch.no_grad():
+        for i in range(0, len(pad) - 2 * ctx, win):
+            x = torch.from_numpy(pad[i:i + win + 2 * ctx][None]).to(dev)
+            outs.append(_net(x)[0].float().cpu().numpy())
+    cf = int(round(2 / FR))
+    em = np.concatenate([o[cf:-cf + 1] for o in outs])[:int(n / SR / FR)]
+    em = em - np.logaddexp.reduce(em, axis=1, keepdims=True)
+    return np.concatenate([em, np.zeros((len(em), 1), np.float32)], 1).astype(np.float32)
+
+
+def letters(word):
+    from unidecode import unidecode
+    return [VOCAB[c] for c in unidecode(word).lower() if c in VOCAB]
+
+
+def viterbi(e, lab):
+    """the best CTC path for targets `lab` through log-probs e [T, C]: its state for every frame"""
+    T = len(e)
+    ext = np.zeros(2 * len(lab) + 1, int)
+    ext[1::2] = lab
+    S = len(ext)
+    em = e[:, ext]
+    skip = np.zeros(S, bool)
+    skip[2:] = (ext[2:] != 0) & (ext[2:] != ext[:-2])
+    dp = np.full(S, -np.inf, np.float32)
+    dp[0], dp[1] = em[0, 0], em[0, 1]
+    back = np.zeros((T, S), np.int8)
+    ninf1, ninf2 = np.full(1, -np.inf, np.float32), np.full(2, -np.inf, np.float32)
+    for t in range(1, T):
+        st = np.stack([dp, np.concatenate([ninf1, dp[:-1]]), np.where(skip, np.concatenate([ninf2, dp[:-2]]), -np.inf)])
+        k = st.argmax(0)
+        back[t] = k
+        dp = st[k, np.arange(S)] + em[t]
+    s = S - 1 if dp[S - 1] >= dp[S - 2] else S - 2
+    if not np.isfinite(dp[s]): return None, None
+    path = np.zeros(T, int)
+    for t in range(T - 1, -1, -1):
+        path[t] = s
+        s -= int(back[t, s])
+    return path, ext
+
+
+def align_line(em, f0, f1, words):
+    """[(first frame, last frame, mean log-prob) or None] for each word, frames counted from 0 of em"""
+    lab, owner = [STAR], [-1]
+    for i, w in enumerate(words):
+        for x in letters(w): lab.append(x); owner.append(i)
+        lab.append(STAR); owner.append(-1)
+    if len(lab) < 3 or len(lab) * 2 + 1 > f1 - f0: return None
+    seg = em[f0:f1]
+    path, ext = viterbi(seg, lab)
+    if path is None: return None
+    res = [None] * len(words)
+    for t, s in enumerate(path):
+        if s % 2 == 0: continue
+        i = owner[(s - 1) // 2]
+        if i < 0: continue
+        sc = float(seg[t, ext[s]])
+        if res[i] is None: res[i] = [f0 + t, f0 + t, sc, 1]
+        else: res[i][1] = f0 + t; res[i][2] += sc; res[i][3] += 1
+    return [None if r is None else (r[0], r[1], r[2] / r[3]) for r in res]
+
+
+def loudness(v):
+    """the voice's level in dB for every frame"""
+    hop = int(SR * FR)
+    k = len(v) // hop
+    x = v[:k * hop].reshape(k, hop)
+    return 20 * np.log10(np.sqrt((x ** 2).mean(1)) + 1e-6)
+
+
+def regions(heard, spans):
+    """the heard stretches (song seconds) that hold whole line windows, merged"""
+    out = []
+    for a, b in spans:
+        ia, ib = max(0, int(a * 10)), min(len(heard), int(math.ceil(b * 10)))
+        if ib <= ia or not heard[ia:ib].all(): continue
+        if out and a <= out[-1][1] + 1: out[-1][1] = max(out[-1][1], b)
+        else: out.append([a, b])
+    return out
+
+
+def place(words, r, a, db, loud, limit):
+    """one line's aligned words → (score, [[word, start s, end s or None]]) or None when it is not sure.
+    `a`: the song time of frame 0, `limit`: the frame the line must end before"""
+    got = [x for x in r or [] if x]
+    if not got: return None
+    n = [len(letters(w)) for w, x in zip(words, r) if x]
+    score = sum(x[2] * k for x, k in zip(got, n)) / max(1, sum(n))
+    # a line under the music with no voice of its own aligns to noise: the voice must be there
+    sung = db[got[0][0]:got[-1][1] + 1]
+    if score < MIN_SCORE or not len(sung) or np.median(sung) < loud - 30: return score, None
+    peak = np.percentile(sung, 90)
+
+    def until(f, stop):
+        """the voice runs on after the last letter's frame: a word ends where it falls quiet (for 0.2 s)"""
+        quiet, f = 0, f + 1
+        while f < stop and quiet < 10:
+            quiet = quiet + 1 if db[f] < peak - 18 else 0
+            f += 1
+        return f - quiet
+    out, last = [], None
+    for j, (w, x) in enumerate(zip(words, r)):
+        if not x: out.append([w, None, None]); continue
+        out.append([w, a + x[0] * FR, None])
+        last = j
+    # words with no letters to align (numbers, signs) sit between their neighbours
+    for j, o in enumerate(out):
+        if o[1] is None:
+            before = next((out[k][1] for k in range(j - 1, -1, -1) if out[k][1] is not None), None)
+            after = next((out[k][1] for k in range(j + 1, len(out)) if out[k][1] is not None), None)
+            o[1] = after - 0.05 if before is None else before + 0.05 if after is None else (before + after) / 2
+    # a pause inside the line: the word before it ends when the voice does
+    for j in range(len(words) - 1):
+        x, y = r[j], r[j + 1]
+        if x and y:
+            e = until(x[1], y[0])
+            if (y[0] - e) * FR >= 0.35: out[j][2] = a + e * FR
+    out[last][2] = a + until(r[last][1], min(len(db), limit, r[last][0] + int(4 / FR))) * FR
+    return score, out
+
+
+def show(t, score, out):
+    log(f"{t:7.2f} {score:5.1f} " + " ".join(f"{w}@{s:.2f}" for w, s, _ in out) + f" ·{out[-1][2] or 0:.2f}")
+
+
+def align(job, lines, buf, heard):
+    """lines timed by line: {line index: words} for the lines it is sure of, each inside its own window"""
+    todo = [i for i, l in enumerate(lines) if not l[2] and l[1] and letters(l[1])]
+    win = {}
+    for i in todo:
+        t = lines[i][0]
+        nxt = lines[i + 1][0] if i + 1 < len(lines) else t + 8
+        win[i] = (max(0.0, t - 0.5), min(nxt, t + 15) + 0.5)
+    regs = regions(heard, [win[i] for i in todo])
+    if not regs: log("no whole line was heard"); return {}
+    t0 = time.time()
+    dev = device()
+    found = {}
+    for a, b in regs:
+        a, b = max(0.0, a - 1), min(len(buf) / SR_IN, b + 1)
+        v = vocals(buf[int(a * SR_IN):int(b * SR_IN)].astype(np.float32) / 32768, dev)
+        em, db = emissions(v, dev), loudness(v)
+        loud = np.percentile(db, 95) if len(db) else 0
+        prev_end = 0
+        for i in todo:
+            wa, wb = win[i]
+            if wa < a or wb > b: continue
+            words = lines[i][1].split(" ")
+            f0 = max(int((wa - a) / FR), prev_end)
+            r = align_line(em, f0, min(len(em), int((wb - a) / FR)), words)
+            nxt = lines[i + 1][0] if i + 1 < len(lines) else lines[i][0] + 8
+            res = place(words, r, a, db, loud, int((nxt - a) / FR) - 2)
+            if not res: continue
+            if not res[1]: log(f"{lines[i][0]:7.2f} unsure ({res[0]:.1f}): {lines[i][1]}"); continue
+            prev_end = max(x[0] for x in r if x)
+            found[i] = res[1]
+            show(lines[i][0], *res)
+    log(f"aligned {len(found)} of {len(todo)} lines in {time.time() - t0:.1f}s on {dev}")
+    return found
+
+
+def align_plain(job, texts, buf, heard):
+    """lyrics with no times at all: the whole song's words through the whole heard song at once (it holds
+    when the song was heard through; lines it is unsure of get times between their neighbours').
+    → [(line start s, words or None)] for every line, or None"""
+    part = heard[:int(float(job["length"]) * 10)].mean()
+    if part < 0.9: log(f"plain lyrics need the whole song, heard {part * 100:.0f}%"); return None
+    t0 = time.time()
+    dev = device()
+    v = vocals(buf.astype(np.float32) / 32768, dev)
+    em, db = emissions(v, dev), loudness(v)
+    loud = np.percentile(db, 95)
+    idx = [i for i, t in enumerate(texts) if t and letters(t)]
+    words, owner = [], []
+    for i in idx:
+        for w in texts[i].split(" "): words.append(w); owner.append(i)
+    r = align_line(em, 0, len(em), words)
+    if not r: log("no fit"); return None
+    per = {}
+    for w, o, x in zip(words, owner, r): per.setdefault(o, []).append((w, x))
+    starts = {i: min((x[0] for _, x in per[i] if x), default=None) for i in idx}
+    out, sure = [None] * len(texts), 0
+    for k, i in enumerate(idx):
+        nxt = next((starts[j] for j in idx[k + 1:] if starts[j] is not None), len(em))
+        ws = [w for w, _ in per[i]]
+        res = place(ws, [x for _, x in per[i]], 0.0, db, loud, nxt - 2)
+        if res and res[1]:
+            out[i] = (res[1][0][1] - 0.05, res[1]); sure += 1
+            show(res[1][0][1], *res)
+        elif starts[i] is not None:
+            out[i] = (starts[i] * FR - 0.05, None)
+    # the rest (unsure, or no letters) between the neighbours that have a time
+    for i in range(len(texts)):
+        if out[i] is None:
+            before = next((out[j][0] for j in range(i - 1, -1, -1) if out[j]), 0.0)
+            after = next((out[j][0] for j in range(i + 1, len(texts)) if out[j]), before + 2)
+            out[i] = ((before + after) / 2, None)
+    log(f"timed {sure} of {len(idx)} plain lines word by word in {time.time() - t0:.1f}s on {dev}")
+    return out if sure >= len(idx) * 0.5 else None
+
+
+# ── the cache ───────────────────────────────────────────────────────────────────────────────────────────
+
+def write(job, lines, found):
+    """put the found words into the cached lyrics, if they are still the ones the job was made for"""
+    try:
+        d = json.load(open(job["out"]))
+    except Exception:
+        log("cache gone"); return
+    if d.get("synced") != job["lrc"]: log("lyrics changed meanwhile"); return
+    k = float(d.get("scale") or 1)
+    out = []
+    for raw in job["lrc"].split("\n"):
+        stamps, rest = [], raw
+        while (m := STAMP.match(rest.lstrip())):
+            stamps.append((int(m[1]) * 60 + float(m[2].replace(":", "."))) * k)
+            rest = rest.lstrip()[m.end():]
+        hit = {s: next((i for i in found if abs(lines[i][0] - s) < 1e-6), None) for s in stamps}
+        if not any(x is not None for x in hit.values()):
+            out.append(raw); continue
+        # a row for several times (a chorus) becomes a row for each, the heard ones with their words
+        for s in stamps:
+            if hit[s] is None: out.append(f"[{ms(s / k)}]{rest}"); continue
+            ws = found[hit[s]]
+            # the line begins when its first word does (sources mark lines by hand, often early or late)
+            row = f"[{ms(max(0, ws[0][1] - 0.05) / k)}]"
+            for w, st, e in ws:
+                row += f"<{ms(st / k)}>{w} "
+                if e is not None: row += f"<{ms(e / k)}>"
+            out.append(row.rstrip())
+    tries = int((d.get("aligned") or {}).get("tries", 0)) + 1
+    d["synced"] = "\n".join(out)
+    d["aligned"] = {"tries": tries, "at": int(time.time())}
+    tmp = job["out"] + ".tmp"
+    with open(tmp, "w") as f: json.dump(d, f, ensure_ascii=False)
+    os.replace(tmp, job["out"])
+    log(f"wrote {len(found)} lines")
+
+
+def write_plain(job, timed):
+    """plain lyrics become synced ones: a stamp for every line, word stamps where it is sure"""
+    try:
+        d = json.load(open(job["out"]))
+    except Exception:
+        log("cache gone"); return
+    if d.get("synced") or d.get("plain") != job["plain"]: log("lyrics changed meanwhile"); return
+    rows = []
+    for text, (t, ws) in zip(job["plain"].split("\n"), timed):
+        if not text.strip(): continue           # a stanza break: no line of its own
+        if not ws: rows.append(f"[{ms(t)}]{text.strip()}"); continue
+        row = f"[{ms(t)}]"
+        for w, st, e in ws:
+            row += f"<{ms(st)}>{w} "
+            if e is not None: row += f"<{ms(e)}>"
+        rows.append(row.rstrip())
+    d["synced"], d["scale"] = "\n".join(rows), 1
+    d["aligned"] = {"tries": int((d.get("aligned") or {}).get("tries", 0)) + 1, "at": int(time.time()), "plain": True}
+    tmp = job["out"] + ".tmp"
+    with open(tmp, "w") as f: json.dump(d, f, ensure_ascii=False)
+    os.replace(tmp, job["out"])
+    log(f"wrote {len(rows)} lines")
+
+
+def give_up(job):
+    """count a try that found nothing, so the shell stops asking after a few"""
+    try:
+        d = json.load(open(job["out"]))
+        if job.get("plain") is not None:
+            if d.get("synced") or d.get("plain") != job["plain"]: return
+        elif d.get("synced") != job["lrc"]: return
+        a = d.get("aligned") or {}
+        a["tries"] = int(a.get("tries", 0)) + 1
+        d["aligned"] = a
+        tmp = job["out"] + ".tmp"
+        with open(tmp, "w") as f: json.dump(d, f, ensure_ascii=False)
+        os.replace(tmp, job["out"])
+    except Exception:
+        pass
+
+
+def main():
+    if os.path.isdir(os.path.expanduser("~/.cache/huggingface/hub/models--adefossez--HTDemucs")):
+        os.environ["HF_HUB_OFFLINE"] = "1"          # no request home at every song
+    args = sys.argv[1:]
+    song = None
+    if args and args[0] == "--file": song, args = args[1], args[2:]
+    job = json.loads(args[1]) if args[0] == "--job" else json.load(open(args[0]))
+    if song is None:
+        # started detached by the shell: what it says goes to a short log beside the cache
+        path = os.path.join(os.path.dirname(job["out"]), "lyrics-align.log")
+        try:
+            if os.path.getsize(path) > 200_000: os.replace(path, path + ".old")
+        except OSError:
+            pass
+        sys.stderr = open(path, "a", buffering=1)
+        log(time.strftime("%F %T"), job["identity"], "·", job["title"])
+    # one helper a track
+    lock = open(job["out"] + ".lock", "w")
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: log("already running for this track"); return
+    plain = job.get("plain") is not None
+    lines = [] if plain else parse(job["lrc"], float(job.get("scale") or 1))
+    if song:
+        import soundfile
+        a, sr = soundfile.read(song, dtype="int16", always_2d=True)
+        if sr != SR_IN:
+            log("the file must be 44.1 kHz"); return
+        n = int((float(job["length"]) + 2) * SR_IN)
+        buf = np.zeros((n, 2), np.int16)
+        off = int(float(job.get("at", 0)) * SR_IN)
+        a = a[:n - off, :2] if a.shape[1] >= 2 else np.repeat(a[:n - off], 2, 1)
+        buf[off:off + len(a)] = a
+        heard = np.zeros(int(float(job["length"]) * 10) + 21, bool)
+        heard[int(math.ceil(off / SR_IN * 10)):int((off + len(a)) / SR_IN * 10)] = True
+        got = (buf, heard)
+    else:
+        os.nice(10)
+        got = record(job, lines)
+    if not got: return
+    if plain:
+        timed = align_plain(job, [t.strip() for t in job["plain"].split("\n")], *got)
+        if timed: write_plain(job, timed)
+        else: give_up(job)
+    else:
+        found = align(job, lines, *got)
+        if found: write(job, lines, found)
+        else: give_up(job)
+    try: os.unlink(job["out"] + ".lock")
+    except OSError: pass
+
+
+if __name__ == "__main__":
+    main()

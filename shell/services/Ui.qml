@@ -1,0 +1,68 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+
+// Shell-wide UI state: which popup is open, whether the session is locked, where popups appear.
+Singleton {
+    id: root
+    readonly property bool dev: Quickshell.env("YOHAKU_DEV") === "1"
+    // The dev stand shares this machine's PipeWire, BlueZ, NetworkManager and Easy Effects. There, changes
+    // to them are logged instead of done, unless YOHAKU_LIVE=1.
+    readonly property bool live: !dev || Quickshell.env("YOHAKU_LIVE") === "1"
+    function act(what, fn) {
+        if (live) fn();
+        else console.log("dev, not done: " + what);
+    }
+
+    property string open: ""            // the one popup that is open: "launcher", "control", "player"
+    property string page: ""            // drill-in page of the control centre: "network", "bluetooth", "sound"
+    property bool locked: false
+    // the Settings window: a window of its own, open beside the popups
+    property bool settings: false
+    property string settingsPage: "appearance"
+    property string settingsQuery: ""   // "/words" instead of a page: open with that search
+    signal settingsSearch(string q)
+    function showSettings(page) {       // never closes it
+        if (page && page[0] === "/") { settingsQuery = page.slice(1); settingsSearch(settingsQuery); page = ""; }
+        if (page) settingsPage = page;
+        open = ""; settings = true;
+    }
+    function settingsAt(page) {
+        if (page && page[0] === "/") { showSettings(page); return; }
+        if (settings && (!page || page === settingsPage)) { settings = false; return; }
+        if (page) settingsPage = page;
+        open = ""; settings = true;
+    }
+    onOpenChanged: if (open !== "control") page = ""
+
+    function toggle(name) { open = open === name ? "" : name; }
+    function show(name) { open = name; }
+    function close() { open = ""; }
+    // byIdle: the idle timer locked it; then Settings → Lock screen's grace lets any key back in for a while
+    property real lockedAt: 0
+    property bool lockedByIdle: false
+    function lock(byIdle) { open = ""; lockedAt = Date.now(); lockedByIdle = !!byIdle; locked = true; }
+    // Settings → Power → Stay awake now: the idle timers wait until it is turned off (not kept across restarts)
+    property bool awake: false
+    // sleep, locked first when Settings → Lock & power says so: the lock gets half a second to cover the
+    // screens, so waking never shows the desktop for a frame
+    function suspend() {
+        if (Prefs.lockOnSleep && !locked) lock();
+        if (dev) { console.log("dev, not done: systemctl suspend"); return; }   // never, even with YOHAKU_LIVE
+        _suspend.restart();
+    }
+    property Timer _suspend: Timer { interval: 500; onTriggered: Quickshell.execDetached(["systemctl", "suspend"]) }
+
+    // the main screen: the one Settings → Displays marks, else the first one
+    readonly property string mainScreen: {
+        const outs = Prefs.outputs || {}, all = Quickshell.screens;
+        for (const n in outs) if (outs[n].primary) for (let i = 0; i < all.length; i++) if (all[i].name === n) return n;
+        return all.length ? all[0].name : "";
+    }
+    // popups go to the output niri has focused
+    readonly property var screen: {
+        const name = Niri.focusedOutput, all = Quickshell.screens;
+        for (let i = 0; i < all.length; i++) if (all[i].name === name) return all[i];
+        return all.length ? all[0] : null;
+    }
+}

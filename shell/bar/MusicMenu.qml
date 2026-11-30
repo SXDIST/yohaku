@@ -1,0 +1,106 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import qs
+import qs.components
+import qs.services
+
+// Right-click on the bar's track: what the bar shows (the same switches will live in Settings → Bar),
+// then pause, next, and the app itself. An xdg popup with a grab (a click opened it), so a click
+// anywhere else closes it.
+Lazy {
+    id: lazy
+    required property var bar
+    required property Item from        // the indicator it drops from
+    property bool open: false
+    want: open
+    exitMs: Theme.mFast
+
+    PopupWindow {
+        id: win
+        anchor.window: lazy.bar
+        anchor.rect.x: Math.round(lazy.from.mapToItem(null, 0, 0).x) - Theme.s4
+        anchor.rect.y: Theme.barBottom ? -implicitHeight : Theme.barH
+        implicitWidth: Theme.px(360) + Theme.s2 * 2
+        implicitHeight: panel.height + Theme.s2 * 2
+        color: "transparent"
+        grabFocus: true
+        visible: true
+        onVisibleChanged: if (!visible) lazy.open = false
+
+        Panel {
+            id: panel
+            x: Theme.s2; y: Theme.s2
+            width: Theme.px(360); height: col.implicitHeight
+            opacity: lazy.shown ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.mFast } }
+            focus: true
+            Keys.onEscapePressed: lazy.open = false
+
+            Column {
+                id: col
+                width: parent.width
+                topPadding: Theme.px(6); bottomPadding: Theme.px(6)
+                Label { x: Theme.px(18); topPadding: Theme.px(12); bottomPadding: Theme.px(10); text: "Show in bar" }
+                Repeater {
+                    model: [
+                        { t: "Text", key: "barText", opts: [{ value: "title", text: "Title" }, { value: "lyrics", text: "Lyrics" }, { value: "none", text: "None" }] },
+                        { t: "Visualizer", key: "barViz", opts: [{ value: "small", text: "Small" }, { value: "wide", text: "Wide" }, { value: "off", text: "Off" }] }
+                    ]
+                    Item {
+                        id: mr
+                        required property var modelData
+                        width: col.width; height: Theme.px(40)
+                        Text { x: Theme.px(18); anchors.verticalCenter: parent.verticalCenter; text: mr.modelData.t; color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(13) }
+                        Seg {
+                            anchors { right: parent.right; rightMargin: Theme.px(18); verticalCenter: parent.verticalCenter }
+                            options: mr.modelData.opts
+                            value: Prefs[mr.modelData.key]
+                            onPicked: v => Prefs[mr.modelData.key] = v
+                        }
+                    }
+                }
+                Item {
+                    width: col.width; height: Theme.px(40)
+                    Text { x: Theme.px(18); anchors.verticalCenter: parent.verticalCenter; text: "Bar edge"; color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(13) }
+                    Switch {
+                        anchors { right: parent.right; rightMargin: Theme.px(18); verticalCenter: parent.verticalCenter }
+                        checked: Prefs.barEdge
+                        onToggled: on => Prefs.barEdge = on
+                    }
+                }
+                Item {
+                    width: col.width; height: Theme.px(40)
+                    Text { x: Theme.px(18); anchors.verticalCenter: parent.verticalCenter; text: "Time lyrics from the audio"; color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(13) }
+                    Switch {
+                        anchors { right: parent.right; rightMargin: Theme.px(18); verticalCenter: parent.verticalCenter }
+                        checked: Prefs.lyricsAlign
+                        onToggled: on => Prefs.lyricsAlign = on
+                    }
+                }
+                Item { width: col.width; height: Theme.px(13); Rectangle { y: Theme.px(6); width: parent.width; height: 1; color: Theme.ink4 } }
+                Repeater {
+                    model: [
+                        { icon: Media.playing ? "pause" : "play", t: Media.playing ? "Pause" : "Play", f: () => Media.toggle() },
+                        { icon: "skip-forward", t: "Next", f: () => Media.next() },
+                        { icon: "external-link", t: "Open " + (Media.source || "player"), f: () => Media.raise() },
+                        { icon: "settings", t: "More settings", f: () => Ui.showSettings("music") }
+                    ]
+                    Item {
+                        id: mi
+                        required property var modelData
+                        width: col.width; height: Theme.px(36)
+                        Rectangle { anchors.fill: parent; color: Theme.hover; opacity: mh.containsMouse ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Theme.mFast } } }
+                        Row {
+                            x: Theme.px(18); anchors.verticalCenter: parent.verticalCenter
+                            spacing: Theme.px(12)
+                            Icon { anchors.verticalCenter: parent.verticalCenter; name: mi.modelData.icon; size: 15; color: mh.containsMouse ? Theme.ink : Theme.ink3 }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: mi.modelData.t; color: mh.containsMouse ? Theme.ink : Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(13) }
+                        }
+                        MouseArea { id: mh; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { mi.modelData.f(); lazy.open = false; } }
+                    }
+                }
+            }
+        }
+    }
+}

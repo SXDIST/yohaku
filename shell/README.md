@@ -1,0 +1,260 @@
+# Yohaku shell
+
+Quickshell config for the Yohaku session: one `qs` process with every window inside it.
+The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
+
+## What is always there and what is not
+
+| Part | Lives | Cost |
+|---|---|---|
+| Wallpaper, bar (per output) | always | ~155 MB Pss for the whole process at idle |
+| Launcher | while open | +29 MB while open; ~+12 MB stays after the first close (compiled QML, icons). The app list is read at idle 2 s after start (no measurable cost), so the first open takes one frame (~65 ms), not ~0.5 s |
+| OSD | ~1.5 s after a change | +7 MB while visible |
+| Notification cards | while a card is shown | one small window |
+| Lock screen | while locked | destroyed on unlock |
+| Control centre | while open | +25 MB while open; ~+10 MB stays after the first open |
+| Player | while open | +30 MB while open (60 fps spectrum, ~7 % CPU while music plays) |
+| Settings | while open (a normal window) | +34 MB open on one page, up to +80 MB after visiting all 16; ~+37 MB RSS stays after the first close, flat over further open/close cycles; 0 % CPU of its own while idle |
+| Music in the bar | while a track exists | +0 MB; ~2.4 % CPU while playing (cava + one bar redraw per frame, 20 fps) |
+
+`components/Lazy.qml` is the pattern: a window is created when wanted, kept for its exit animation, then
+destroyed. Services that poll or run a process (`Media` position, `Cava`, `Lyrics`, `Eq`, `Sys`)
+do it only while something on screen asks for them: `watch()` / `unwatch()`. `qs ipc call yohaku state`
+shows who is watching what. Child processes get `setpriv --pdeathsig`, so none outlive the shell. Measured on the dev stand (`dev/nested.sh`), NVIDIA, 2560×1440. The `QSG_ATLAS_*` pragmas in
+`shell.qml` matter: −34 MB.
+
+## Layout
+
+```
+shell.qml            outputs → Wallpaper + Bar (+ its Control centre, Player, music menu); Launcher, Osd,
+                     Popups, Lock; IPC
+Theme.qml            tokens: colour, type, space, motion
+services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon), Ui (open popup, lock),
+                     Launches (launcher counts), Prefs (state/prefs.json), Media (MPRIS), Cava (spectrum),
+                     Lyrics (LRCLIB, NetEase…), Eq (Easy Effects presets), Sys (stats),
+                     Net (NetworkManager), NightLight (wlsunset), Alerts (what the bar raises: offline,
+                     recording, microphone, disk, updates, battery), PrefsData (every setting and its default)
+components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label, Icon (+ icons.js, generated),
+                     IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
+                     icon in bone, or as dots)
+shaders/             spectrum.frag (dot-matrix spectrum, one quad), cover.frag, icon.frag (app icons), fade.frag; .qsb built by
+                     scripts/build-shaders.sh
+services/NiriConf    what niri gets from Settings → ~/.local/state/yohaku/niri.kdl (see Settings below)
+services/binds.js    the shortcuts Settings can change, as niri/config.kdl binds them
+settings/            the Settings window: pages.js (every page and row), SetRow / SetGroup / PageView, Edits (undo),
+                     ChoiceList (a choice's list, drawn over the window), BarPreview (the Bar page's live bar),
+                     pictures of what rows do: WindowsPreview, IdlePreview, NightPreview, NotifPreview,
+                     ClockPreview, RepeatTry; rows of their own: AppRow, PowerRow, NotifActions, ActionRow,
+                     custom parts: WallpaperPage, DisplaysPage, LayoutsRow, CursorRow, BindKeys, AboutPage, AlignState
+bar/Bar.qml          the bar's window; what it draws is bar/BarBody.qml (also drawn, scaled down, in Settings → Bar)
+bar/ wallpaper/ launcher/ osd/ notifications/ lock/ control/ player/
+```
+
+## Settings
+
+Mod+Comma, the gear in the control centre, or "More settings" in the bar's music menu. One floating window
+(niri's window rule for `org.quickshell` / `Settings…`), created when opened and destroyed when closed.
+28 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
+(battery, touchpad, tablet, lid, Wi-Fi) is left out, as `Probe` finds it. Every row is in `settings/pages.js`;
+search (/ or Ctrl F) reads the same list, so every row, shortcut included, is findable and works in the results.
+Changes apply at once; Ctrl Z takes them back (newest first; a dragged slider is one step). ↑↓ or Ctrl PgUp/PgDn
+change page, PgUp/PgDn/Home/End scroll, Esc leaves the search.
+
+The whole row answers the pointer: it lifts (`Theme.hover`, ink at 5 % — `Theme.raised` alone disappears on the
+grain), a click anywhere on it flips a switch, opens a choice's list (↑↓ ↵ Esc there too), starts typing or
+listening. A value that is not its default has a small mark before its name; hovering the row shows ↺, which says
+the default and goes back to it (defaults: `services/PrefsData.qml`, kept untouched as `Prefs.defaults`). A row
+that cannot apply here says why and greys out ("No battery on this machine"). A segmented control too wide for
+its column goes under the name instead of squeezing it. Under the last group, "Reset this page" (asks for a
+second click; one Ctrl Z step) puts the page's own keys back to their defaults. Search also reads a query typed
+with the Russian layout on ("ифк" finds the Bar page).
+
+Pictures beside the rows, all following the settings as they change (they exist only while their page does):
+the Windows page draws niri's strip at the screen's proportions (gaps, column width, focus ring at its real
+width, where "Centre focus" scrolls; click a column), Lock & power a line of time (last input → dims, locks →
+screen off → sleeps), Night light the day with its warm hours in the colour bone takes at that warmth,
+Notifications the screen with its cards in their corner (click a corner to move them), the timer running out
+and the OSD blinking, Appearance the bar's clock, Keyboard a line to hold a key down in.
+
+Where things go: everything is `Prefs` (`~/.local/state/quickshell/by-shell/<id>/prefs.json`). What belongs to
+niri (keyboard, pointer, outputs, layout knobs, cursor, animations, screenshot folder, changed shortcuts) is
+turned by `services/NiriConf.qml` into `~/.local/state/yohaku/niri.kdl`, which `niri/config.kdl` includes last;
+niri reloads it by itself. Besides the obvious knobs it owns `prefer-no-csd` (Windows → Apps without title bars) and
+`preset-column-widths` (Windows → Mod R steps through); the touchpad's click method, tap-and-drag,
+`disabled-on-external-mouse` and both scroll factors (Mouse & touchpad). niri flags cannot be switched off by a later file (`tap false` is an error), so
+those settings live **only** in the generated file; `niri/settings-default.kdl` seeds it on a first start
+(`yohaku.service`, `dev/nested.sh`). It is written only when its text changes, then checked with
+`niri validate`; a complaint shows on the About and Displays pages. A changed shortcut binds the new key and
+rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one).
+
+- **Displays**: from `niri msg -j outputs`. Resolution, refresh rate, scale, rotation and turning an output off
+  ask "Keep these display settings?" and go back after 15 s without an answer.
+- **Shortcuts**: click, press the keys. While it listens a Wayland shortcuts inhibitor lets niri's own binds
+  through, so Super Q can be taken. Esc cancels, Backspace clears; a key another action had moves here (that
+  one is left without a key). Letters and digits are named by their place, so a Russian layout or Shift gives
+  `Mod+Shift+1`, as niri wants. Media keys only show.
+- **Wallpaper**: a picture (zenity file chooser), drawn as dots, letters or the photo itself; placement, ink,
+  negative. Any change remakes it with `scripts/yohaku-wall` half a second later (`--grid`: dots stay at the
+  dot grid, 640×360, ~11 KB). A photo is decoded at screen size. The lock screen uses the same.
+- **Bar**: a live preview of the bar on top (the real `BarBody`, laid out at 1100 px and scaled, no cava of its
+  own). Position top or bottom: panels, menus and the tray's menus then open upward. "When it matters" items
+  show only while true: offline (after 4 s), REC with the time (niri screencasts), the app using the microphone
+  (PipeWire capture streams, visualizers left out), a local disk ≥ 90 % full (`df` every 10 min), updates
+  (`checkupdates` + Flatpak, daily; off by default; a click runs them in a terminal), battery when low.
+- **Notifications**: the corner (`notifPos`), "Send a test" (only to Yohaku's own daemon; on the stand only
+  after `reload --private-bus`), "Clear the list".
+- **Lock & power**: dim 20 s before the lock (`dimFirst`, a black layer per screen, any input stops it), lock
+  before sleep (`lockOnSleep`: idle sleep and the power menu go through `Ui.suspend()`, which gives the lock
+  half a second), the power profile (power-profiles-daemon through `PowerProfiles`; the system's, not ours).
+- **Launcher & apps**: terminal, browser and file manager are chosen among installed apps of that .desktop
+  category; the command is what is stored, so a hand-written one still shows.
+- **Keyboard**: layouts as chips (the first is the default), added from xkb's list (`evdev.lst`), up to four.
+
+How a page reaches the system:
+- `settings/Probe.qml` asks the computer once, when a page first needs it: devices (touchpad, tablet, lid,
+  backlight, battery), installed tools, fonts, time zones, locales, icon and cursor themes, the host. A page
+  hides what is missing instead of showing a dead switch.
+- `settings/Run.qml` runs what changes the system (`timedatectl`, `localectl`, `hostnamectl`, `nmcli`,
+  `xdg-mime`, `ddcutil`, `pkexec` …). On a test stand it only logs `dev, not done: …` unless the shell was
+  started with `YOHAKU_LIVE=1` (`dev/nested.sh window --live`). `YOHAKU_FAKE_HW=laptop` makes Probe pretend a
+  touchpad, tablet, touch screen, lid, battery and backlight, to see those pages on a desktop.
+- `services/NiriConf.qml` writes niri's part; `services/Look.qml` writes `look.env` (fonts, icons, cursor for
+  apps) and re-runs `session/sync-config-home --look`, only inside the Yohaku session.
+
+From a script: `yohaku pref <key> [json]` (`bin/yohaku`, i.e. `qs -p <clone>/shell ipc call yohaku pref …`) reads or sets one setting
+(through the same undo list), `settings <page>` opens a page, `settings "/words"` opens it searching.
+After changing `PrefsData.qml` or `NiriConf.qml`, `node dev/gen-niri-default.js shell > niri/settings-default.kdl`
+regenerates the seed (and `niri validate` it: KDL proportions must be floats, `1.0`, never `1`).
+
+## Keys and IPC
+
+niri binds call `yohaku <fn>` (`bin/yohaku`, on the session's `PATH`; it runs `qs -p <clone>/shell ipc call yohaku …`):
+
+| Bind | Call |
+|---|---|
+| Mod+Space | `launcher` |
+| Mod+Comma | `settings` (Settings; `settings <page>`, `settings "/words"`) |
+| Mod+Alt+L | `lock` |
+| Mod+N | `dnd` (Do not disturb) |
+| Mod+S | `control` (control centre; also a click on the bar's right cluster) |
+| Mod+M | `player` (also a click on the track in the bar; right-click: what the bar shows) |
+| volume / mute / mic keys | `wpctl …`; the OSD follows PipeWire by itself |
+
+Also `pref <key> [json]` (read or set one setting), `close`, `page <sound|bluetooth|network>` (control centre on that page), `state` (what is open, who
+watches which service), and `osd <volume|output|mic|layout|dnd>` to show an OSD without changing anything.
+
+Launcher: ↵ open · ⇥ actions of the selected row · ↑↓ move · Ctrl+Tab apps/windows · Esc close. Rows show
+the app's icon in bone; the right side previews the selected item: its icon as a halftone of dots (they
+switch on in Bayer order when the selection moves), what it is, where it is open, how often and when you
+last opened it, and its actions.
+With no match, ↵ searches the web (the engine and the browser: Settings → Launcher & apps; off makes ↵ run it)
+and Shift+↵ runs the query in the chosen terminal. Arithmetic in the query line
+(`2*(3+4)`) gives a result row; ↵ copies it.
+
+Control centre and player: Esc closes (or goes back from a page); a click anywhere off the panel closes.
+Player: ⇥ lyrics ⇄ equalizer · Space play/pause · ←→ seek 5 s (the step and the opening tab: Settings → Music). On the equalizer: drag a knob (frequency
+and gain), scroll on it to nudge the gain, double-click empty space to add a band, right-click to remove.
+
+## Control centre and player
+
+Both are full-screen transparent layers under the bar with exclusive keyboard, created on open: an xdg
+popup grab needs a fresh click (Mod+S could not open one), and niri's focus-follows-mouse takes focus
+from an on-demand surface as soon as the pointer rests on a window.
+
+- **Lyrics** (`services/lyrics.js`, tested from node with `dev/test-lyrics.js`): the player's own text
+  (`xesam:asText`), then LRCLIB, NetEase, Kugou, lrc.cx, and lyrics.ovh for plain text, asked one at a time
+  and stopping at the first fit. The name the player gives is cleaned first (video noise, "Artist - Song"
+  titles in browsers, feat.), then a found song must agree in title, artist and length. Of those, the one
+  taken is the same version (slowed, super slowed, sped up, remix, tiktok… from title and album), names all
+  the artists, has the closest length, and carries the words most of the found ones agree on (LRCLIB holds
+  uploads from many players, now and then another song's words under the same name). Another version is
+  only kept in reserve while the other sources are asked; a sped up / slowed track gets the original's
+  lyrics with their times stretched only when no source has its own — and then rather than plain text. The
+  stores' slowed / sped up releases often carry no lyrics of their own: NetEase and Kugou are asked down
+  their list of fitting songs (up to four) instead of giving up on the first; instrumental releases are
+  never taken for a sung track. Credit lines (also NetEase's JSON rows) and a "Title - Artist" header in the first seconds are dropped. `dev/test-lyrics.js` holds the hard cases. A second round tries the plain name and the
+  first artist. Found lyrics are cached per track, "none" for a day; "Search again" skips the cache; plain text
+  without times is looked for again after a week. Those
+  services receive title, artist, album and length only; the client header names the shell, nothing about you.
+  Every line carries word times: the song's own where a source has them (LRCLIB's `lyricsfile`, NetEase's
+  YRC with each word's length, enhanced-LRC stamps; lyrics found with line times only are upgraded from
+  NetEase when it has the words), else estimated (syllables at the pace the song is sung around that line —
+  a line before an instrumental break is not stretched over the break). The player says which: "Word by word" or "Synced".
+  Lines that only have line times, and plain text, are timed from the song itself, once: `scripts/yohaku-lyrics-align`
+  (environment: `scripts/setup-align.sh`, ~6.7 GB; off in the music menu, "Time lyrics from the audio")
+  records only that player's stream while the track plays (a passive monitor of its sink input, held in
+  memory, placed by the MPRIS position, seeks and pauses handled), and after the track separates the voice
+  (HT-Demucs) and force-aligns each fully heard line inside its own window (MMS CTC model, Cyrillic through
+  unidecode). Lines it is unsure of keep the estimate; a word ends where the voice falls quiet. The times go
+  into the lyrics cache, so the next play is exact ("· timed from the audio"); a partly heard song fills in
+  over later plays (three tries). Plain text is aligned through the whole song at once, so it needs the
+  song heard from the start to the end; it then becomes synced lyrics. Cost: while recording a pipe read and one D-Bus call a second (~60 MB);
+  after the track ~7 s on the GPU (peak 2.3 GB RAM, freed on exit). Measured against hand-made word times
+  (Кино, «Группа крови»): words within a line 0.11 s off on average (83% under 0.2 s), against 0.33 s for the
+  estimate. Its log: `lyrics-align.log` beside the cache. Nothing is sent anywhere. The player runs its own clock between position polls, frame by frame only
+  while the lyrics are shown: the view follows a monotone cubic through the moments the lines begin, so
+  the drift has no seams in place or speed; lines keep a fixed layout (the sung one is enlarged by a scale,
+  nothing below it moves). One fill runs through the sung line (in letters, each word spread over its time
+  — a word lasts until the next starts, the last one is held a little longer — then a critically damped
+  spring), so no source's times or clock correction can snap it. The word being sung fills left to right
+  with a soft front (`shaders/wipe.frag`),
+  glows (a blurred copy) and lifts, then settles; only the word in progress has a layer. The bar
+  needs no frames: a timer wakes it when the next word is due, and the word rises into place.
+- **Covers**: drawn as the spectrum's dot matrix by one shader: square dots with the picture's shading,
+  black left as the faint unlit grid; a new cover replaces the old one dot by dot (Bayer order, 700 ms).
+  2 px dots with a 1 px gap (112 across in the player): the image is decoded at one pixel per dot (112²,
+  ≈ 50 KB), sharpened against neighbouring dots and set on an S-curve so faces and lettering stay legible.
+- **Equalizer**: Easy Effects output presets. Edits go to a working copy `<preset> · edited` that Easy
+  Effects loads, so each change is heard on release; SAVE backs the original up to
+  `<cache>/eq-backup/` and replaces it, REVERT drops the copy. Any band type is drawn (RBJ biquads at
+  48 kHz), not only a 10-band graphic EQ.
+- **Night light**: wlsunset on a schedule (Prefs: from 21:00 to 07:00, 3400 K). Needs a compositor with
+  gamma control: niri on a TTY has it; the nested stand does not ("Unavailable here").
+- **Power**: lock acts at once; suspend, log out, restart and power off ask for a second click.
+
+## Lock and idle
+
+`WlSessionLock` + PAM (`/etc/pam.d/login`). Idle (Settings → Lock & power): lock after 10 min, monitors
+off a minute after, no suspend by default (`systemctl suspend` when set; it locks first); apps that inhibit
+idle are respected. If the shell dies while locked, niri stays locked (by design).
+
+## Dev stand
+
+```sh
+dev/nested.sh start                         # headless weston → nested niri → this shell
+dev/nested.sh reload                        # restart the shell only
+dev/nested.sh reload --private-bus          # own D-Bus: the shell owns the notification name there
+dev/nested.sh notify -a App "Title" "Body"  # notify-send to that bus
+YOHAKU_ENV="YOHAKU_LOCK_TEST=permit" dev/nested.sh reload   # lock accepts any password (dev/pam)
+YOHAKU_ENV="YOHAKU_LOCK_TEST=deny"   dev/nested.sh reload   # lock rejects every password
+dev/nested.sh shot name                     # screenshot (works while locked, via grim)
+dev/nested.sh window [--live]               # the same in a window on your desktop, to try by hand
+dev/nested.sh window stop
+```
+
+The window is a nested niri with the Yohaku session's own config home (kitty, fastfetch, GTK, Qt), built
+in the run dir. Inside it Mod is Alt: Alt+D launcher (the host desktop may keep Alt+Space for itself),
+Alt+S control centre, Alt+M player, Alt+Return kitty. The window and the headless stand can run together:
+`qs ipc` only sees the shell on its own display (`dev/nested.sh ipc …` calls the stand's). Without
+`--live`, sound, Bluetooth and network changes are only logged.
+
+`YOHAKU_DEV=1` (set by the stand): no notification daemon on the real bus, idle off, no power actions, and
+changes to PipeWire, Bluetooth, NetworkManager and Easy Effects are logged instead of done (the stand
+shares them with your session) unless `YOHAKU_LIVE=1`. `YOHAKU_LOCK_TEST` works only together with it.
+
+```sh
+dev/nested.sh reload --private-bus
+dev/nested.sh player "Artist" "Title" "Album" 287 art.png 60   # silent MPRIS player on that bus (dev/fake-player.py)
+YOHAKU_ENV="YOHAKU_EE_DIR=/tmp/ee" dev/nested.sh reload        # equalizer edits a copy of the presets
+YOHAKU_ENV="YOHAKU_CAVA_FIFO=/path/fifo" …                      # cava reads s16 stereo 44.1 kHz from a pipe
+```
+
+Typing into the stand: `WAYLAND_DISPLAY=wayland-2 wtype …` (the first key after a focus change can arrive
+as Esc; `wlrctl keyboard type` does not have that problem). Pointer: `wlrctl pointer move|click|scroll`;
+keep it off the top-left hot corner.
+
+## Third-party code
+
+`launcher/fuzzysort.js`: fuzzysort 3.1.0 (MIT), see `launcher/fuzzysort.LICENSE`. Icons: Lucide (ISC).
+Runtime tools (not bundled): cava, wlsunset, easyeffects, nvidia-smi (optional), setpriv
+(util-linux).

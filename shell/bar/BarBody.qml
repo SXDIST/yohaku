@@ -1,0 +1,154 @@
+import QtQuick
+import qs
+import qs.components
+import qs.services
+
+// What the bar draws: mark, workspaces, window title · track and clock · alerts, tray, layout, volume,
+// notifications. The bar's window (Bar.qml) holds one; Settings → Bar holds another as its live preview
+// (`preview`: nothing in it reacts to the pointer and it starts no spectrum of its own).
+Item {
+    id: root
+    property var win: null                  // the bar's PanelWindow; null in the preview
+    property bool preview: false
+    readonly property Item musicItem: music
+    signal menu()                           // right-click on the track
+    clip: root.preview          // the window clips itself; the preview needs its own edge
+
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.base
+        Grain {}
+        // the hairline on the side that faces the desktop
+        Rectangle { width: parent.width; y: Theme.barBottom ? 0 : parent.height - 1; height: 1; color: Theme.ink4; visible: !edge.visible }
+    }
+
+    // music: the spectrum runs while a visualizer (or the edge) is shown and something plays
+    readonly property bool wantsCava: !root.preview && Media.playing && (music.visible && Prefs.barViz !== "off" || Prefs.barEdge)
+    onWantsCavaChanged: wantsCava ? Cava.watch(false) : Cava.unwatch(false)
+    Component.onDestruction: if (wantsCava) Cava.unwatch(false)
+
+    // edge: the bottom hairline becomes the spectrum, edge to edge, while music plays
+    Spectrum {
+        id: edge
+        visible: Prefs.barEdge && Media.playing
+        y: Theme.barBottom ? 0 : parent.height - height
+        // grows away from the desktop either way (mirrored up/down only: low notes stay on the left)
+        transform: Scale { yScale: Theme.barBottom ? -1 : 1; origin.y: edge.height / 2 }
+        cols: Math.floor((root.width + 1) / 3); rows: 3
+        dotSize: 2; gap: 1; off: 0.10
+        values: visible ? Cava.values.map(v => Math.min(1, v * 1.3)) : []
+    }
+
+    // left
+    Row {
+        id: left
+        anchors { left: parent.left; leftMargin: Theme.s4; top: parent.top; bottom: parent.bottom }
+        spacing: Theme.s5
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "余"
+            color: Theme.ink
+            font.family: Theme.fCjk
+            font.pixelSize: Theme.px(17)
+        }
+        Workspaces { output: root.win && root.win.screen ? root.win.screen.name : ""; height: parent.height }
+        WindowTitle {
+            visible: Prefs.barTitle
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, Theme.px(root.preview ? 220 : 560))
+        }
+    }
+
+    // centre: the clock on the screen's centre line; while a track is on, the track and the clock are
+    // centred together
+    Row {
+        anchors.centerIn: parent
+        spacing: Theme.s3
+        Music {
+            id: music
+            squeeze: root.preview ? 0.45 : 1
+            visible: Media.has
+            anchors.verticalCenter: parent.verticalCenter
+            open: !!root.win && Ui.open === "player" && Ui.screen === root.win.screen
+            onClicked: { if (Ui.screen !== root.win.screen) Ui.show("player"); else Ui.toggle("player"); }
+            onMenu: root.menu()
+        }
+        Rectangle { visible: music.visible; width: 1; height: Theme.px(14); color: Theme.ink4; anchors.verticalCenter: parent.verticalCenter }
+        Text {
+            anchors.baseline: day.baseline
+            text: Time.bar
+            color: Theme.ink
+            font.family: Theme.fMono
+            font.pixelSize: Theme.px(13)
+            font.weight: Font.Medium
+            font.letterSpacing: Theme.px(13) * 0.04
+            renderType: Text.NativeRendering
+        }
+        Label { id: day; anchors.verticalCenter: parent.verticalCenter; text: Time.day; visible: !!text }
+    }
+
+    // right: the tray, then the system cluster. A click on the cluster opens the control centre (an
+    // underline marks it open); scrolling over it changes the volume.
+    Row {
+        anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+        spacing: Theme.px(18)
+        AlertRow { id: alerts; preview: root.preview; anchors.verticalCenter: parent.verticalCenter; visible: any }
+        Tray { id: tray; visible: Prefs.barTray; barWindow: root.win; anchors.verticalCenter: parent.verticalCenter }
+        Rectangle { width: 1; height: Theme.px(14); color: Theme.ink4; anchors.verticalCenter: parent.verticalCenter; visible: tray.any && tray.visible }
+        Item {
+            id: sys
+            anchors.verticalCenter: parent.verticalCenter
+            width: cluster.implicitWidth; height: Theme.barH
+            readonly property bool open: !!root.win && Ui.open === "control" && Ui.screen === root.win.screen
+            MouseArea {
+                anchors.fill: parent; anchors.leftMargin: -Theme.s2; anchors.rightMargin: -Theme.s2
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { if (Ui.screen !== root.win.screen) Ui.show("control"); else Ui.toggle("control"); }
+                onWheel: ev => Audio.setVolume(Math.min(Prefs.volMax / 100, Audio.volume + (ev.angleDelta.y > 0 ? 1 : -1) * Prefs.volStep / 100))
+            }
+            Rectangle {
+                y: Theme.barBottom ? 0 : parent.height - 1; x: -Theme.s2
+                width: parent.width + Theme.s2 * 2; height: 1; color: Theme.ink
+                opacity: sys.open ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.mBase } }
+            }
+            Row {
+                id: cluster
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.px(18)
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: Prefs.barLayout === "always" ? Niri.layouts.length > 0 : Prefs.barLayout === "several" && Niri.layouts.length > 1
+                    text: Niri.layoutShort
+                    color: sys.open ? Theme.ink : Theme.ink2
+                    font.family: Theme.fMono
+                    font.pixelSize: Theme.px(11.5)
+                    font.weight: Font.Medium
+                    font.letterSpacing: Theme.px(11.5) * 0.06
+                    renderType: Text.NativeRendering
+                }
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: Prefs.barVolume || Audio.muted       // muted shows either way
+                    name: Audio.muted ? "volume-x" : "volume-2"
+                    color: Audio.muted ? Theme.ink3 : sys.open ? Theme.ink : Theme.ink2
+                }
+                // the mic shows only while muted: a reminder, not an alarm
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: Audio.micMuted
+                    name: "mic-off"; color: Theme.ink3
+                }
+                // bell: crossed under Do not disturb, dotted when something was held
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: Notifs.dnd ? (Notifs.held > 0 ? "bell-dot" : "bell-off") : "bell"
+                    color: Notifs.dnd || sys.open ? Theme.ink : Theme.ink2
+                }
+            }
+        }
+    }
+
+    // the preview only shows
+    MouseArea { anchors.fill: parent; enabled: root.preview; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onWheel: ev => ev.accepted = true }
+}

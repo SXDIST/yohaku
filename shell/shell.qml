@@ -1,0 +1,90 @@
+//@ pragma UseQApplication
+// Memory: Qt Quick gives every window a 2048² texture atlas (16 MB each) for small images. Ours are tray
+// icons and a few tiles, so a 256² atlas is plenty: −34 MB measured with the bar and wallpaper.
+//@ pragma Env QSG_ATLAS_WIDTH=256
+//@ pragma Env QSG_ATLAS_HEIGHT=256
+// The threaded render loop stays: QSG_RENDER_LOOP=basic saves ~27 MB more, but frames lose vsync pacing
+// and animation costs twice the CPU. Set it in session/yohaku.env if memory matters more than motion.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.bar
+import qs.launcher
+import qs.lock
+import qs.notifications
+import qs.osd
+import qs.services
+import qs.settings
+import qs.wallpaper
+
+// Always present: wallpaper and bar on each output. Everything else is created when it is needed and
+// destroyed when it is done (components/Lazy.qml).
+ShellRoot {
+    // services that act without anything on screen asking for them
+    readonly property bool _nightLight: NightLight.on       // wlsunset follows the preference from login
+    readonly property string _niri: NiriConf.path           // niri's part of the settings is written from the start
+
+    // Settings → Appearance and Bar reach the design tokens here (Theme is below the services)
+    Binding { target: Theme; property: "scale"; value: Prefs.uiScale }
+    Binding { target: Theme; property: "motion"; value: Prefs.motion }
+    Binding { target: Theme; property: "grain"; value: Prefs.grain }
+    Binding { target: Theme; property: "barSize"; value: Prefs.barHeight }
+    Binding { target: Theme; property: "barBottom"; value: Prefs.barPosition === "bottom" }
+    Binding { target: Theme; property: "contrast"; value: Prefs.data.highContrast }
+    Binding { target: Theme; property: "chosenUi"; value: Prefs.data.fontUi }
+    Binding { target: Theme; property: "chosenDisplay"; value: Prefs.data.fontDisplay }
+    Binding { target: Theme; property: "chosenMono"; value: Prefs.data.fontMono }
+    // the look of other apps (fonts, text, icons) follows Settings → Fonts and Appearance
+    readonly property string _look: Look.text
+
+    Variants {
+        model: Quickshell.screens
+        Scope {
+            id: perScreen
+            required property var modelData
+            Wallpaper { screen: perScreen.modelData }
+            // Settings → Bar → On every screen, or only on the main one (Displays → Main screen, else the first)
+            LazyLoader {
+                active: Prefs.data.barScreensAll || perScreen.modelData.name === Ui.mainScreen
+                Bar { screen: perScreen.modelData }
+            }
+        }
+    }
+
+    Launcher {}
+    // the launcher opens at once: the desktop entries are scanned at idle after start, not on first open
+    Timer { interval: 2000; running: true; onTriggered: DesktopEntries.applications.values.length }
+    Osd { id: osd }
+    Popups {}
+    Lock {}
+    Settings {}
+
+    // qs -p <shell> ipc call yohaku <function> [arg]   (niri binds call these)
+    IpcHandler {
+        target: "yohaku"
+        function toggle(name: string): void { Ui.toggle(name); }
+        function close(): void { Ui.close(); }
+        function lock(): void { Ui.lock(); }
+        function dnd(): void { Prefs.dnd = !Prefs.dnd; }
+        function osd(kind: string): void { osd.show(kind); }    // show without changing anything (tests)
+        function control(): void { Ui.toggle("control"); }
+        function page(name: string): void { Ui.show("control"); Ui.page = name; }
+        function player(): void { Ui.toggle("player"); }
+        // Settings, at a page ("" = the last one; "bar", "keyboard"…); a second call closes it.
+        // "/words" opens it searching for them
+        function settings(page: string): void { Ui.settingsAt(page); }
+        // one setting, as Settings stores it: pref gaps 8 · pref kbLayouts '"us,de"' (the value is JSON;
+        // a bare word is taken as text). An empty value prints the current one.
+        function pref(key: string, value: string): string {
+            if (!(key in Prefs.data) || typeof Prefs.data[key] === "function") return "no such setting: " + key;
+            if (value !== "") { let v; try { v = JSON.parse(value); } catch (e) { v = value; } Edits.set(key, v, key); }
+            return JSON.stringify(Prefs.data[key]);
+        }
+        // what is open and who keeps which service awake (tests, and "why is this using CPU")
+        function state(): string {
+            return JSON.stringify({ open: Ui.open, page: Ui.page, locked: Ui.locked, settings: Ui.settings ? Ui.settingsPage : "",
+                watchers: { media: Media.watchers, cava: Cava.watchers, cavaFast: Cava.fastWatchers,
+                            lyrics: Lyrics.watchers, eq: Eq.watchers, sys: Sys.watchers } });
+        }
+    }
+}

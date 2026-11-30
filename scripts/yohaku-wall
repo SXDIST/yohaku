@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""yohaku-wall: turn any image into a Yohaku wallpaper (bone ink on black).
+
+Modes
+  dots   halftone: ImageMagick ordered-dither h4x4a on a downscaled grayscale, point-upscaled
+  ascii  chafa picks ASCII glyphs by shape (--symbols ascii -c none --font-ratio 1/2); each glyph
+         is drawn in Geist Mono and toned by the brightness of its cell
+
+Examples
+  yohaku-wall photo.jpg wall.png                       dots, subject on the right, empty margin left
+  yohaku-wall -m ascii -s 8 photo.jpg wall.png         ascii with 8 px character cells
+  yohaku-wall -p fill --focus north photo.jpg wall.png full-bleed, keep the top
+  yohaku-wall --lock photo.jpg lock.png                dimmed for the lock screen
+  yohaku-wall --invert on --ink .4 snow.jpg wall.png   force negative, quieter ink
+  yohaku-wall --grid -s 4 --grain 0 photo.jpg wall.png 640×360, as the shell stores it (Settings → Wallpaper)
+
+Needs: ImageMagick (magick), python-pillow, python-numpy; chafa for ascii
+(system `chafa`, or CHAFA=/path/to/chafa; LD_LIBRARY_PATH is honoured).
+"""
+import argparse, os, re, shutil, subprocess, sys, tempfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageFont, ImageDraw, ImageOps
+
+BONE = np.array([0xcd, 0xc4, 0xba], dtype=np.float32)
+GRAVITY = {"center": (.5, .5), "north": (.5, 0), "south": (.5, 1), "east": (1, .5), "west": (0, .5),
+           "northeast": (1, 0), "northwest": (0, 0), "southeast": (1, 1), "southwest": (0, 1)}
+
+
+def die(msg):
+    sys.exit(f"yohaku-wall: {msg}")
+
+
+def find_font():
+    env = os.environ.get("YOHAKU_FONT")
+    if env:
+        return env
+    here = Path(__file__).resolve().parent
+    for p in (here.parent / "mockup/fonts/GeistMono[wght].ttf",
+              Path.home() / ".local/share/fonts/GeistMono[wght].ttf"):
+        if p.exists():
+            return str(p)
+    try:
+        out = subprocess.run(["fc-match", "-f", "%{file}", "Geist Mono"], capture_output=True, text=True).stdout
+        if "Geist" in out:
+            return out
+    except FileNotFoundError:
+        pass
+    die("Geist Mono not found; set YOHAKU_FONT=/path/to/GeistMono.ttf")
+
+
+def find_chafa():
+    c = os.environ.get("CHAFA") or shutil.which("chafa")
+    if not c:
+        die("ascii mode needs chafa:  sudo pacman -S chafa   (or CHAFA=/path/to/chafa)")
+    return c
+
+
+def energy_focus(g):
+    """Where the detail is: centroid of edge energy, used by --focus auto."""
+    small = np.asarray(Image.fromarray((g * 255).astype(np.uint8)).resize((160, 160)), dtype=np.float32) / 255
+    e = np.hypot(*np.gradient(small))
+    e = e ** 2
+    ys, xs = np.mgrid[0:160, 0:160]
+    s = e.sum() or 1
+    return float((xs * e).sum() / s / 159), float((ys * e).sum() / s / 159)
+
+
+def sigmoid(x, c, mid=.5):
+    if c <= 0:
+        return x
+    f = lambda v: 1 / (1 + np.exp(c * (mid - v)))
+    return (f(x) - f(0)) / (f(1) - f(0))
+
+
+def plate(args):
+    """Grayscale plate W×H in 0..1: inverted if needed, contrasted, placed, faded into the margin."""
+    W, H = args.width, args.height
+    src = ImageOps.exif_transpose(Image.open(args.input)).convert("L")
+    g = np.asarray(src, dtype=np.float32) / 255
+    mean = float(g.mean())
+    inv = args.invert == "on" or (args.invert == "auto" and mean > .5)
+    if inv:
+        g = 1 - g
+    lo_p, hi_p = np.percentile(g, [.5, 99.5])           # auto-level: use the full range, whatever the source
+    if hi_p - lo_p > .05:
+        g = np.clip((g - lo_p) / (hi_p - lo_p), 0, 1)
+    g = sigmoid(g, args.contrast)
+    lo = args.black
+    g = np.clip((g - lo) / (1 - lo), 0, 1)
+    img = Image.fromarray((g * 255).astype(np.uint8))
+
+    if args.focus == "auto":
+        focus = energy_focus(g)
+    elif "," in args.focus:
+        focus = tuple(float(v) for v in args.focus.split(","))
+    else:
+        focus = GRAVITY[args.focus]
+
+    canvas = np.zeros((H, W), dtype=np.float32)
+    if args.place == "fill":
+        canvas = np.asarray(ImageOps.fit(img, (W, H), Image.LANCZOS, centering=focus), dtype=np.float32) / 255
+    elif args.place == "fit":
+        c = np.asarray(ImageOps.contain(img, (W, H), Image.LANCZOS), dtype=np.float32) / 255
+        y0, x0 = (H - c.shape[0]) // 2, (W - c.shape[1]) // 2
+        canvas[y0:y0 + c.shape[0], x0:x0 + c.shape[1]] = c
+    else:  # right / left: the image takes `span` of the width, the rest is empty margin
+        bw = int(W * args.span)
+        box = np.asarray(ImageOps.fit(img, (bw, H), Image.LANCZOS, centering=focus), dtype=np.float32) / 255
+        fade = int(bw * args.fade)
+        ramp = np.ones(bw, dtype=np.float32)
+        if fade:
+            t = np.linspace(0, 1, fade, dtype=np.float32)
+            ramp[:fade] = t * t * (3 - 2 * t)          # smoothstep into the margin
+        if args.place == "left":
+            ramp = ramp[::-1]
+            canvas[:, :bw] = box * ramp
+        else:
+            canvas[:, W - bw:] = box * ramp
+    return canvas, inv, mean
+
+
+def dots(p, args, tmp):
+    W, H, s = args.width, args.height, args.size
+    small = Image.fromarray((p * 255).astype(np.uint8)).resize((W // s, H // s), Image.BOX)
+    a, b = tmp / "plate.png", tmp / "dots.png"
+    small.save(a)
+    # --grid: keep it at the dot grid; the shell scales it up on the GPU with nearest filtering (~16× less memory)
+    up = [] if args.grid else ["-filter", "point", "-resize", f"{W}x{H}!"]
+    subprocess.run(["magick", str(a), "-ordered-dither", "h4x4a", *up, str(b)], check=True)
+    return np.asarray(Image.open(b).convert("L"), dtype=np.float32) / 255
+
+
+def ascii_(p, args, tmp):
+    W, H, cw = args.width, args.height, args.size
+    ch = cw * 2
+    cols, rows = W // cw, H // ch
+    a = tmp / "plate.png"
+    Image.fromarray((np.clip(p * args.density, 0, 1) * 255).astype(np.uint8)).save(a)
+    # -c none thresholds at 50 %; diffusion dither makes glyph density follow the tone instead
+    out = subprocess.run([find_chafa(), "--format", "symbols", "--symbols", args.symbols, "-c", "none",
+                          "--dither", "diffusion", "--dither-grain", "1x1", "-p", "off",
+                          "--size", f"{cols}x{rows}", "--stretch", "--font-ratio", "1/2", str(a)],
+                         capture_output=True, text=True, check=True).stdout
+    lines = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", out).split("\n")[:rows]
+
+    # tone per cell: brightest glyphs where the image is brightest
+    cells = np.asarray(Image.fromarray((p * 255).astype(np.uint8)).resize((cols, rows), Image.BOX),
+                       dtype=np.float32) / 255
+    f = args.floor
+    tone = np.clip((cells - f) / (1 - f), 0, 1) ** .6      # dark cells drop out, so black stays black
+
+    font = ImageFont.truetype(find_font(), 100)
+    try:
+        font.set_variation_by_axes([args.weight])
+    except Exception:
+        pass
+    size = 100 * cw / font.getlength("M")
+    font = ImageFont.truetype(find_font(), round(size * 4) / 4)
+    try:
+        font.set_variation_by_axes([args.weight])
+    except Exception:
+        pass
+    asc, desc = font.getmetrics()
+    dy = (ch - (asc + desc)) / 2
+    im = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(im)
+    for r, line in enumerate(lines):
+        for c, chr_ in enumerate(line[:cols]):
+            if chr_ != " ":
+                d.text((c * cw, r * ch + dy), chr_, font=font, fill=int(255 * tone[r, c]))
+    return np.asarray(im, dtype=np.float32) / 255
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="yohaku-wall", description=__doc__.split("\n")[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 epilog="\n".join(__doc__.split("\n")[2:]))
+    ap.add_argument("input"); ap.add_argument("output")
+    ap.add_argument("-m", "--mode", choices=["dots", "ascii"], default="dots")
+    ap.add_argument("-p", "--place", choices=["right", "left", "fill", "fit"], default="right",
+                    help="right/left: image on that side, empty margin on the other (default right)")
+    ap.add_argument("--span", type=float, default=.58, help="width share of the image for right/left (default .58)")
+    ap.add_argument("--fade", type=float, default=.35, help="share of the image that fades into the margin (default .35)")
+    ap.add_argument("--focus", default="center",
+                    help="crop anchor: center|north|south|east|west|…, x,y in 0..1, or auto (edge energy)")
+    ap.add_argument("-s", "--size", type=int, default=None,
+                    help="dots: grid scale in px (default 3 → 12 px cells); ascii: char width in px (default 12)")
+    ap.add_argument("--ink", type=float, default=None, help="ink brightness vs bone #cdc4ba, 0..1 (dots .48, ascii .9)")
+    ap.add_argument("--invert", choices=["auto", "on", "off"], default="auto",
+                    help="auto inverts mostly-bright images so black stays dominant")
+    ap.add_argument("--contrast", type=float, default=5, help="sigmoidal contrast (default 5, 0 = off)")
+    ap.add_argument("--black", type=float, default=.12, help="tones below this become black (default .12)")
+    ap.add_argument("--grain", type=float, default=.045, help="film grain strength (default .045)")
+    ap.add_argument("--weight", type=int, default=400, help="ascii: Geist Mono weight (default 400)")
+    ap.add_argument("--density", type=float, default=.85,
+                    help="ascii: tone gain before glyph picking; lower = sparser glyphs (default .85)")
+    ap.add_argument("--floor", type=float, default=.06, help="ascii: cells darker than this stay empty (default .06)")
+    ap.add_argument("--symbols", default="ascii-[_=]",
+                    help="ascii: chafa symbol set (default ascii-[_=]: no underscores/equals, they stripe the rows)")
+    ap.add_argument("--lock", action="store_true", help="dim for the lock screen (ink ×.55)")
+    ap.add_argument("--grid", action="store_true", help="dots: save at the dot grid (W/size × H/size), not upscaled")
+    ap.add_argument("-W", "--width", type=int, default=2560); ap.add_argument("-H", "--height", type=int, default=1440)
+    args = ap.parse_args()
+    if args.size is None:
+        args.size = 3 if args.mode == "dots" else 12
+    if args.ink is None:
+        args.ink = .48 if args.mode == "dots" else .9
+    if args.lock:
+        args.ink *= .55
+    if args.mode == "dots" and not shutil.which("magick"):
+        die("dots mode needs ImageMagick (magick)")
+
+    with tempfile.TemporaryDirectory(prefix="yohaku-wall.") as t:
+        p, inv, mean = plate(args)
+        v = dots(p, args, Path(t)) if args.mode == "dots" else ascii_(p, args, Path(t))
+
+    rgb = v[..., None] * BONE * args.ink
+    if args.grain:
+        rng = np.random.default_rng(7)
+        rgb = rgb + rng.random((*v.shape[:2], 1), dtype=np.float32) * 255 * args.grain
+    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB").save(args.output, optimize=True)
+    print(f"{args.output}  {v.shape[1]}×{v.shape[0]}  mode={args.mode} place={args.place} "
+          f"invert={'yes' if inv else 'no'} (source mean {mean:.2f})")
+
+
+if __name__ == "__main__":
+    main()

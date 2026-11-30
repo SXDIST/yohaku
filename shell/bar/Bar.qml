@@ -1,0 +1,24 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs
+import qs.control
+import qs.player
+
+// The bar. Left: mark, workspaces, window title. Centre: clock. Right: tray, layout, volume, notifications.
+// Only what matters right now; no "LABEL value" pairs.
+PanelWindow {
+    id: bar
+    anchors { top: !Theme.barBottom; bottom: Theme.barBottom; left: true; right: true }
+    implicitHeight: Theme.barH
+    exclusiveZone: Theme.barH
+    color: "transparent"
+    WlrLayershell.namespace: "yohaku-bar"
+    WlrLayershell.layer: WlrLayer.Top
+
+    BarBody { id: body; anchors.fill: parent; win: bar; onMenu: menu.open = !menu.open }
+
+    Control { bar: bar }
+    Player { bar: bar }
+    MusicMenu { id: menu; bar: bar; from: body.musicItem }
+}

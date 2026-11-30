@@ -1,0 +1,168 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// niri over its IPC socket. One long-lived EventStream connection, no polling, no `niri msg` processes.
+// State is kept in plain JS objects; only the few values the UI binds to are properties, and each one is
+// reassigned only when it actually changed, so a chatty terminal title never re-evaluates the workspaces.
+Singleton {
+    id: root
+
+    readonly property string socket: Quickshell.env("NIRI_SOCKET")
+    readonly property bool available: socket !== ""
+
+    // ── what the UI binds to ────────────────────────────────────────────
+    property var workspaces: []          // [{id, idx, output, active, focused, urgent, occupied}] sorted by output, idx
+    property int focusedWindowId: -1
+    property string focusedTitle: ""
+    property string focusedAppId: ""
+    property var layouts: []             // ["English (US)", "Russian"]
+    property int layoutIdx: 0
+    readonly property string layoutShort: shortName(layouts[layoutIdx] || "")
+    property bool overview: false
+    property string focusedOutput: ""
+
+    function workspacesOn(output) { return workspaces.filter(w => w.output === output); }
+
+    // ── actions ──────────────────────────────────────────────────────────
+    function action(name, args) { request({ "Action": { [name]: args || {} } }); }
+    function focusWorkspace(id) { action("FocusWorkspace", { "reference": { "Id": id } }); }
+    function switchLayout(next) { action("SwitchLayout", { "layout": next ? "Next" : "Prev" }); }
+    function focusWindow(id) { action("FocusWindow", { "id": id }); }
+    // Apps start as children of niri, not of the shell: they get the session's environment, not ours,
+    // and survive a shell restart.
+    function spawn(argv) { action("Spawn", { "command": argv }); }
+
+    // Windows on demand (the launcher reads this when it opens; nothing binds to it, so title churn is free).
+    function windowList() {
+        const out = [];
+        for (const id in _win) {
+            const w = _win[id], ws = _ws[w.workspace_id];
+            out.push({ id: w.id, title: w.title || "", appId: w.app_id || "", ws: ws ? ws.idx : 0, focused: !!w.is_focused });
+        }
+        return out.sort((a, b) => a.ws - b.ws || a.id - b.id);
+    }
+
+    // ── internals ─────────────────────────────────────────────────────────
+    property var _ws: ({})       // id → workspace from niri
+    property var _win: ({})      // id → window from niri
+
+    function shortName(name) {
+        const known = { "English": "en", "Russian": "ru", "Ukrainian": "ua", "German": "de", "French": "fr" };
+        for (const k in known) if (name.startsWith(k)) return known[k];
+        return name.slice(0, 2).toLowerCase();
+    }
+
+    function _publishWorkspaces() {
+        const occupied = {};
+        for (const id in _win) { const w = _win[id]; if (w.workspace_id !== null) occupied[w.workspace_id] = true; }
+        const list = Object.values(_ws).map(w => ({
+            id: w.id, idx: w.idx, output: w.output || "", active: w.is_active, focused: w.is_focused,
+            urgent: !!w.is_urgent, occupied: !!occupied[w.id]
+        })).sort((a, b) => a.output === b.output ? a.idx - b.idx : (a.output < b.output ? -1 : 1));
+        if (JSON.stringify(list) !== JSON.stringify(workspaces)) workspaces = list;
+        const f = list.find(w => w.focused);
+        if (f && f.output !== focusedOutput) focusedOutput = f.output;
+    }
+
+    function _publishFocus() {
+        const w = _win[focusedWindowId];
+        const title = w ? (w.title || "") : "", app = w ? (w.app_id || "") : "";
+        if (title !== focusedTitle) focusedTitle = title;
+        if (app !== focusedAppId) focusedAppId = app;
+    }
+
+    property var _casts: ({})
+    property var casts: []                 // active screencasts [{stream_id, target, pid, …}]
+    function _publishCasts() { const l = []; for (const id in _casts) if (_casts[id].is_active !== false) l.push(_casts[id]); casts = l; }
+
+    function _handle(line) {
+        let ev;
+        try { ev = JSON.parse(line); } catch (e) { return; }
+        if (ev.Ok !== undefined || ev.Err !== undefined) return;
+        const kind = Object.keys(ev)[0], d = ev[kind];
+        switch (kind) {
+        case "WorkspacesChanged":
+            _ws = {}; for (const w of d.workspaces) _ws[w.id] = w;
+            _publishWorkspaces(); break;
+        case "WorkspaceActivated": {
+            const t = _ws[d.id]; if (!t) break;
+            for (const id in _ws) {
+                const w = _ws[id];
+                if (w.output === t.output) w.is_active = w.id === d.id;
+                if (d.focused) w.is_focused = w.id === d.id;
+            }
+            _publishWorkspaces(); break;
+        }
+        case "WorkspaceUrgencyChanged":
+            if (_ws[d.id]) { _ws[d.id].is_urgent = d.urgent; _publishWorkspaces(); } break;
+        case "WindowsChanged": {
+            _win = {}; let f = -1;
+            for (const w of d.windows) { _win[w.id] = w; if (w.is_focused) f = w.id; }
+            focusedWindowId = f; _publishWorkspaces(); _publishFocus(); break;
+        }
+        case "WindowOpenedOrChanged": {
+            const w = d.window, old = _win[w.id];
+            _win[w.id] = w;
+            if (w.is_focused) { for (const id in _win) if (+id !== w.id) _win[id].is_focused = false; focusedWindowId = w.id; }
+            if (!old || old.workspace_id !== w.workspace_id) _publishWorkspaces();
+            if (w.id === focusedWindowId) _publishFocus();
+            break;
+        }
+        case "WindowClosed":
+            delete _win[d.id];
+            if (d.id === focusedWindowId) focusedWindowId = -1;
+            _publishWorkspaces(); _publishFocus(); break;
+        case "WindowFocusChanged":
+            focusedWindowId = d.id === null ? -1 : d.id; _publishFocus(); break;
+        case "WindowUrgencyChanged":
+            if (_win[d.id]) _win[d.id].is_urgent = d.urgent; break;
+        case "KeyboardLayoutsChanged":
+            layouts = d.keyboard_layouts.names; layoutIdx = d.keyboard_layouts.current_idx; break;
+        case "KeyboardLayoutSwitched":
+            layoutIdx = d.idx; break;
+        case "OverviewOpenedOrClosed":
+            overview = d.is_open; break;
+        // screencasts (portal and wlr-screencopy): the bar's REC
+        case "CastsChanged":
+            _casts = {}; for (const c of d.casts || []) _casts[c.stream_id] = c;
+            _publishCasts(); break;
+        case "CastStartedOrChanged":
+            _casts[d.cast.stream_id] = d.cast; _publishCasts(); break;
+        case "CastStopped":
+            delete _casts[d.stream_id]; _publishCasts(); break;
+        }
+    }
+
+    Socket {
+        id: events
+        path: root.socket
+        connected: root.available
+        onConnectedChanged: {
+            if (connected) { write('"EventStream"\n'); flush(); }
+            else if (root.available) retry.start();
+        }
+        parser: SplitParser { onRead: line => root._handle(line) }
+    }
+    Timer { id: retry; interval: 1000; onTriggered: events.connected = true }
+
+    // one request per connection: niri replies once and closes
+    property var _queue: []
+    property bool _busy: false
+    function request(obj) { _queue.push(JSON.stringify(obj)); _pump(); }
+    function _pump() {
+        if (_busy || !_queue.length || !available) return;
+        _busy = true; req.connected = true;
+    }
+    Socket {
+        id: req
+        path: root.socket
+        onConnectedChanged: {
+            if (connected) { write(root._queue.shift() + "\n"); flush(); }
+            else { root._busy = false; Qt.callLater(root._pump); }
+        }
+        parser: SplitParser { onRead: line => { if (line.includes('"Err"')) console.warn("niri:", line); req.connected = false; } }
+    }
+}
