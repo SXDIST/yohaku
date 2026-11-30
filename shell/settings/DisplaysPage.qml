@@ -119,6 +119,20 @@ Column {
         }
     }
 
+    // scales for a mode: N/120 (all the fractional-scale protocol can carry) that split the mode into whole
+    // logical pixels, as GNOME offers them; a scale that leaves a fraction makes niri round the logical size and
+    // edges blur. A mode with few such divisors (1366×768) also gets the quarter steps. Each keeps a logical
+    // area of at least 800×480, niri's own floor.
+    function scalesFor(mode) {
+        const m = String(mode).match(/^(\d+)x(\d+)/);
+        const pw = m ? +m[1] : 1920, ph = m ? +m[2] : 1080;
+        const fits = n => pw * ph * 14400 / (n * n) >= 800 * 480;
+        const ns = [];
+        for (let n = 120; n <= 360; n++) if ((pw * 120) % n === 0 && (ph * 120) % n === 0 && fits(n)) ns.push(n);
+        if (ns.length < 4) for (let n = 150; n <= 360; n += 30) if (fits(n) && ns.indexOf(n) < 0) ns.push(n);
+        return ns.sort((a, b) => a - b).map(n => n / 120);
+    }
+    function nearest(list, v) { return list.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a, list[0]); }
     function hz(v) { return (Math.abs(v - Math.round(v)) < 0.02 ? Math.round(v) : v.toFixed(2)) + " Hz"; }
     function groupFor(o) {
         const name = o.name, w = () => root.want(name);
@@ -130,17 +144,28 @@ Column {
         const best = res => o.modes.filter(m => m.w + "x" + m.h === res).sort((a, b) => b.hz - a.hz)[0];
         const turn = t => String(t).replace(/^flipped-?/, "") || "normal";
         const flipped = t => /^flipped/.test(String(t));
-        const scales = [[1, "100%"], [1.25, "125%"], [1.5, "150%"], [1.75, "175%"], [2, "200%"], [2.5, "250%"], [3, "300%"]];
+        const scales = () => root.scalesFor(w().mode);
+        // the scale as one of the list when it is one (niri reports it as N/120, Prefs may hold it rounded)
+        const scaleNow = () => { const s = w().scale, n = root.nearest(scales(), s); return Math.abs(n - s) < 0.001 ? n : s; };
         const rows = [
             { t: "choice", title: "Resolution", sub: o.make || o.model ? (o.make + " " + o.model).trim() : "",
               opts: sizes.map(s => [s.w + "x" + s.h, s.w + " × " + s.h + (s.preferred ? "  ·  native" : "")]),
-              get: () => size(w().mode), set: v => { const m = best(v); if (m) root.setOut(name, { mode: m.mode }, true); } },
+              get: () => size(w().mode),
+              set: v => {     // a scale that leaves a fraction on the new size moves to the nearest whole one
+                  const m = best(v); if (!m) return;
+                  const s = w().scale, n = root.nearest(root.scalesFor(m.mode), s);
+                  root.setOut(name, Math.abs(n - s) < 0.001 ? { mode: m.mode } : { mode: m.mode, scale: n }, true);
+              } },
             { t: "choice", title: "Refresh rate",
               opts: o.modes.filter(m => m.w + "x" + m.h === size(w().mode)).sort((a, b) => b.hz - a.hz).map(m => [m.mode, root.hz(m.hz)]),
               get: () => w().mode, set: v => root.setOut(name, { mode: v }, true) },
-            { t: "choice", title: "Scale", sub: "Larger makes everything bigger and less fits",
-              opts: scales.some(s => Math.abs(s[0] - w().scale) < 0.001) ? scales : scales.concat([[w().scale, Math.round(w().scale * 100) + "%"]]),
-              get: () => w().scale, set: v => root.setOut(name, { scale: +v }, true) },
+            { t: "choice", title: "Scale", sub: "Larger makes everything bigger and less fits. Only steps that split this resolution into whole pixels",
+              opts: (() => {
+                  const list = scales(), now = scaleNow(), opts = list.map(s => [s, Math.round(s * 100) + "%"]);
+                  if (list.indexOf(now) < 0) opts.push([now, Math.round(now * 100) + "%  ·  uneven, edges blur"]);
+                  return opts;
+              })(),
+              get: scaleNow, set: v => root.setOut(name, { scale: +v }, true) },
             { t: "seg", title: "Rotation",
               opts: [["normal", "None"], ["90", "90°"], ["180", "180°"], ["270", "270°"]],
               get: () => turn(w().transform),
