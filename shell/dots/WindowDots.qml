@@ -36,13 +36,19 @@ PanelWindow {
     // the layer starts below a bar at the top: niri's positions are the output's
     readonly property real offY: !Theme.barBottom && screen ? screen.height - height : 0
 
-    // the look, from Settings
-    readonly property bool bone: Prefs.data.inactiveDotsTone === "bone"
+    // the look, from Settings: dots of 2 px with 1 px between, like the covers and the dot wallpaper.
+    // "matrix": dark gaps and lightly dimmed dots, so the window shows as a dot matrix of itself (How many
+    // dots = how dim); "bone" / "dark": a screen of such dots over it (How many dots = how many).
+    readonly property string tone: Prefs.data.inactiveDotsTone
     readonly property bool even: Prefs.data.inactiveDots === "even"
     readonly property real amount: Prefs.data.inactiveDotsAmount
-    readonly property real cell: Math.max(1, Math.round(2 * dpr)) / dpr
-    readonly property real alpha: bone ? 0.32 : 0.85
-    readonly property color tint: bone ? Qt.rgba(0.804 * alpha, 0.769 * alpha, 0.729 * alpha, alpha) : Qt.rgba(0, 0, 0, alpha)
+    readonly property real dot: Math.max(1, Math.round(2 * dpr)) / dpr
+    readonly property real gap: Math.max(1, Math.round(dpr)) / dpr
+    function _pm(r, g, b, a) { return Qt.rgba(r * a, g * a, b * a, a); }   // premultiplied
+    readonly property color dotColor: tone === "bone" ? _pm(0.804, 0.769, 0.729, 0.42)
+                                    : tone === "dark" ? _pm(0, 0, 0, 0.85) : _pm(0, 0, 0, 0.12 + 0.5 * amount)
+    readonly property color gapColor: tone === "matrix" ? _pm(0, 0, 0, 0.92) : "transparent"
+    readonly property real coverage: tone === "matrix" ? 1 : amount
     // niri's clock: "reduced" runs at half length, Duration stretches it; "off" stops every animation
     readonly property real slowdown: Prefs.motion === "reduced" ? 0.5 * (Prefs.data.motionSpeed || 1) : (Prefs.data.motionSpeed || 1)
     readonly property bool still: Prefs.motion === "off"
@@ -103,7 +109,9 @@ PanelWindow {
             const cw = cols[a].w;
             let off;
             if (centre) off = centred(0, xs[a], cw);
-            else if (!v) off = fit(xs[a] - gaps - ax, xs[a], cw);        // never seen: as if it had just opened
+            // never seen (a shell start): as if the view began at the first column and niri moved it as little
+            // as it does, which is where columns opened one after another end up
+            else if (!v) off = fit(-gaps - ax, xs[a], cw);
             else if (v.win === activeWin) {
                 off = v.off;                                               // same column: niri keeps the offset…
                 const pos = xs[a] + off;
@@ -154,7 +162,11 @@ PanelWindow {
     // keyed rows: a window keeps its delegate (and its spring) while it moves; a Repeater over a fresh JS
     // array would rebuild them all
     ListModel { id: rows }
+    // the layer has its size from niri only after its first configure (before that Qt says 500×500): a
+    // layout from that would be remembered as where the view is
+    readonly property bool sized: !!screen && width === screen.width && height > 0 && height <= screen.height
     function sync() {
+        if (!sized) return;
         const fresh = shownWs !== wsId;
         if (fresh) { rows.clear(); shownWs = wsId; }
         const want = layout(), seen = {};
@@ -264,14 +276,16 @@ PanelWindow {
                     // what lags behind niri while it moves fast is faded out
                     opacity: 1 / (1 + Math.pow(d.speed / 600, 2))
                     readonly property size size: Qt.size(width, height)
-                    readonly property real cell: w.cell
-                    readonly property real density: w.even ? w.amount * 0.75 : w.amount
+                    readonly property real dotSize: w.dot
+                    readonly property real gapSize: w.gap
+                    readonly property real density: w.coverage
                     readonly property real even: w.even ? 1 : 0
                     readonly property real progress: d.prog
                     readonly property real radius: Prefs.data.corners
-                    readonly property color color: w.tint
+                    readonly property color dotColor: w.dotColor
+                    readonly property color gapColor: w.gapColor
                     readonly property rect hole: Qt.rect(d.hx, d.hy, d.hw, d.hh)
-                    fragmentShader: Qt.resolvedUrl("../shaders/dots.frag.qsb")
+                    fragmentShader: Qt.resolvedUrl("../shaders/windowdots.frag.qsb")
                 }
             }
         }

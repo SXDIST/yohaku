@@ -145,8 +145,8 @@ JsonAdapter {
     property string columnDisplay: "normal"  // "normal" · "tabbed": a new column shows its windows as tabs
     property real inactiveOpacity: 1
     property string inactiveDots: "off"      // dots over windows without focus (dots/WindowDots): "off" · "edges" · "even"
-    property string inactiveDotsTone: "dark" // "dark" · "bone"
-    property real inactiveDotsAmount: 0.66   // share of the cells with a dot
+    property string inactiveDotsTone: "matrix" // "matrix" (the window as dots of itself) · "bone" · "dark"
+    property real inactiveDotsAmount: 0.66   // matrix: how dim; bone, dark: share of the cells with a dot
     property real overviewZoom: 0.5
     property string hotCorner: "top-left"    // "top-left" · "top-right" · "bottom-left" · "bottom-right" · "off"
     property bool backForth: false           // Mod 2 on workspace 2 goes back to the one before

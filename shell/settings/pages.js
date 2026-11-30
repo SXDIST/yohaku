@@ -338,8 +338,8 @@ const PAGES = [
         { t: "switch", key: "shadows", title: "Shadows", sub: "Soft, under every window" },
         { t: "slider", key: "inactiveOpacity", title: "Windows without focus", sub: "See-through a little, so the focused one stands out", min: 0.6, max: 1, step: 0.05, fmt: pct, kw: "opacity transparent dim inactive" },
         { t: "seg", key: "inactiveDots", title: "Dots over the others", sub: "Windows without focus fade into a dot screen, like the covers and wallpaper", opts: [["off", "Off"], ["edges", "At the edges"], ["even", "All over"]], kw: "dim dither halftone inactive unfocused pattern" },
-        { t: "seg", key: "inactiveDotsTone", title: "Dots", sub: "Dark sinks the window, bone veils it", opts: [["dark", "Dark"], ["bone", "Bone"]], when: (P, S) => P.data.inactiveDots !== "off", kw: "dim colour color" },
-        { t: "slider", key: "inactiveDotsAmount", title: "How many dots", min: 0.25, max: 1, step: 0.05, fmt: pct, when: (P, S) => P.data.inactiveDots !== "off", kw: "dim density strength" },
+        { t: "seg", key: "inactiveDotsTone", title: "Dots", sub: "Matrix turns the window into dots of itself, like the covers; bone and dark lay a dot screen over it", opts: [["matrix", "Matrix"], ["bone", "Bone"], ["dark", "Dark"]], when: P => P.data.inactiveDots !== "off", kw: "dim colour color matrix" },
+        { t: "slider", key: "inactiveDotsAmount", title: "Strength", sub: "Matrix: how dim the dots are. Bone and dark: how many", min: 0.25, max: 1, step: 0.05, fmt: pct, when: P => P.data.inactiveDots !== "off", kw: "dim density how many dots" },
     ] },
     { title: "Behaviour", rows: [
         { t: "choice", key: "hotCorner", title: "Hot corner", sub: "Pushing the pointer into it opens the overview", opts: [["top-left", "Top left"], ["top-right", "Top right"], ["bottom-left", "Bottom left"], ["bottom-right", "Bottom right"], ["off", "Off"]] },
