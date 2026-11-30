@@ -1,11 +1,8 @@
 #!/bin/sh
-# Print Yohaku's Vesktop theme as one file: yohaku.css with midnight.css in place of its "@midnight" line, and
-# the shell's film grain (shell/assets/grain.png) put in as a data URL where yohaku.css says url("@grain").
-# sync-config-home writes it to the session's Vesktop themes folder; on the stand, inject it over DevTools.
-# One rule of midnight's is dropped on the way: ":is(div, span, code, a)::selection" made Chromium style a
-# selection pseudo-element for each of those (~20 ms per restyle burst); yohaku.css sets ::selection instead.
+# make-theme: one CSS file for Vesktop (stdout): yohaku.css with colours.css put in at its "@colours" line and the
+# shell's grain tile inlined where it says url("@grain"). session/sync-config-home runs it.
 here=$(dirname "$(readlink -f "$0")")
 grain=$(base64 -w0 "$here/../../shell/assets/grain.png")
-awk -v m="$here/midnight.css" -v g="data:image/png;base64,$grain" '
-  /^\/\* @midnight:/ { while ((getline l < m) > 0) { if (l ~ /^ *:is\(div, span, code, a\)::selection,$/) continue; print l } next }
+awk -v c="$here/colours.css" -v g="data:image/png;base64,$grain" '
+  /^\/\* @colours:/ { while ((getline l < c) > 0) print l; next }
   { gsub(/url\("@grain"\)/, "url(\"" g "\")"); print }' "$here/yohaku.css"

@@ -41,7 +41,7 @@ fonts_in() { sed -e "s/\"Inter\"/\"$APP_FONT\"/g; s/\"JetBrains Mono\"/\"$APP_MO
                  -e "s/font-size: 11pt/font-size: ${APP_FONT_SIZE}pt/" "$1"; }
 shopt -s dotglob nullglob
 
-# Vesktop: the Yohaku theme (themes/vesktop, midnight-discord underneath) with the chosen fonts, into the
+# Vesktop: the Yohaku theme (themes/vesktop: colours.css + yohaku.css) with the chosen fonts, into the
 # session's own Vesktop themes folder (set up in part 2); Vencord reloads a theme file when it changes
 vesktop_theme() {
   local d=$OV/vesktop/themes
