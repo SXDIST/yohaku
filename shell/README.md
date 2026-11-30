@@ -19,7 +19,7 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | Settings | while open (a normal window) | +34 MB open on one page, up to +80 MB after visiting all 16; ~+37 MB RSS stays after the first close, flat over further open/close cycles; 0 % CPU of its own while idle |
 | Dictation card | while Voxtype listens or writes, and ~1.5 s after | one small window; while it listens `voxtype-audio-bridge` (the mic level, ~100 lines a second, read 25 times a second into a 64-dot line) |
 | Words as you speak | while Voxtype listens, when turned on | `scripts/yohaku-live-text`, its own process: ~25 % of one core and ~130 MB while it listens, nothing after |
-| Music behind a wall | while Voxtype listens, when chosen | `scripts/yohaku-muffle`: one PipeWire filter-chain process (two biquads and a gain), gone when it stops |
+| Music behind a wall | while Voxtype listens, when chosen | `scripts/yohaku-muffle` for a second at each start and stop; a small filter graph (a bass shelf, three low-pass biquads, a crossfade) inside each music stream while the setting is on, idle (dry) between dictations |
 | Music in the bar | while a track exists | +0 MB; ~2.4 % CPU while playing (cava + one bar redraw per frame, 20 fps) |
 
 `components/Lazy.qml` is the pattern: a window is created when wanted, kept for its exit animation, then
@@ -162,8 +162,13 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   it has typed it, so `scripts/yohaku-live-text` hears the default microphone with a streaming sherpa-onnx
   model, Russian or English, from a venv and models in `~/.local/share/yohaku`, installed from the page; the
   card then ends on the last entry of Voxtype's history) and music behind a wall (`dictMuffle`:
-  `scripts/yohaku-muffle` moves the streams playing to the speakers into a low-pass filter-chain of its own,
-  slides it down, and on stop slides back and moves each stream home; Voxtype's own pause is off then).
+  `scripts/yohaku-muffle` gives each music stream a filter graph inside its own node
+  (`audioconvert.filter-graph.5`): the bass raised and everything above ~280 Hz cut, crossfaded in and out
+  with audio-rate gains, so nothing clicks. Nothing is rerouted: EasyEffects takes every app back to its own
+  sink within milliseconds, and changing the default sink made apps stop and the volume OSD jump. A graph put
+  on a playing stream clicks once, so streams get it as they appear (`prep`, ids from the shell's PipeWire
+  view) and keep it, dry, while they live; a reload that kills a run is undone by `--restore` at the start.
+  Voxtype's own pause is off then).
 
 How a page reaches the system:
 - `settings/Probe.qml` asks the computer once, when a page first needs it: devices (touchpad, tablet, lid,

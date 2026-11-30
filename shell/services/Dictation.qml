@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 
 // Dictation through Voxtype (voxtype.io): what its daemon is doing, the microphone's level while it listens,
 // and its settings. Nothing polls: the daemon rewrites small files in its runtime folder
@@ -235,14 +236,36 @@ Singleton {
     }
 
     // ── music behind a wall while it listens (Settings → Dictation → Music while you speak) ──
-    // scripts/yohaku-muffle moves what plays into a low-pass filter of its own and slides it down; on its end
-    // (the Process stopping sends TERM) it slides back and puts every stream back where it was.
+    // scripts/yohaku-muffle: each music stream carries a small filter graph of its own, inside its own node (no
+    // stream moved, no default changed: EasyEffects and the apps never notice), transparent until it listens;
+    // then the stream crossfades into the wall (bass up, the rest cut) and back when it stops, sample-smooth.
+    // Putting the graph on a stream that plays clicks once, so a stream gets it as it appears (`prep`, its
+    // node id from the shell's PipeWire view), and keeps it while it lives. The run is stopped with TERM; a
+    // reload kills it outright, so --restore runs at the start (only when a run left its mark file).
     readonly property bool _wantMuffle: listening && Prefs.data.dictMuffle
     on_WantMuffleChanged: if (_wantMuffle && !Ui.live) console.log("dev, not done: music behind a wall")
     Process {
         running: root._wantMuffle && Ui.live
         command: ["setpriv", "--pdeathsig", "TERM", "--", "python3", "-I", root._scripts + "yohaku-muffle"]
     }
+    Process {
+        running: Ui.live
+        command: ["sh", "-c", '[ -e "${XDG_RUNTIME_DIR:-/tmp}/yohaku-muffle.on" ] && exec python3 -I "$1" --restore; exit 0', "sh", root._scripts + "yohaku-muffle"]
+    }
+    // the streams that play (output streams), watched only while the wall is chosen
+    readonly property bool _prepOn: Prefs.data.dictMuffle && Ui.live && Pipewire.ready
+    readonly property var _playing: _prepOn ? Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio).map(n => n.id) : []
+    property var _seen: null                 // the ids already there; null until the first look
+    on_PlayingChanged: {
+        const fresh = _seen ? _playing.filter(id => !_seen[id]) : [];   // the first look only notes them
+        const s = {};
+        for (const id of _playing) s[id] = true;
+        _seen = _prepOn ? s : null;
+        if (fresh.length) Quickshell.execDetached(["python3", "-I", _scripts + "yohaku-muffle", "prep"].concat(fresh.map(String)));
+    }
+    // chosen (or the shell starting with it): the streams there now get it while they do not play, the ones
+    // playing at the start of a dictation; unchosen: it comes off them
+    on_PrepOnChanged: if (Ui.live && Pipewire.ready) Quickshell.execDetached(["python3", "-I", _scripts + "yohaku-muffle", _prepOn ? "prep" : "unprep"])
     // the music choice is two places: Voxtype's pause (its own), or the wall (Yohaku's); never both
     readonly property string music: cfg["audio.pause_media"] ? "pause" : Prefs.data.dictMuffle ? "muffle" : "play"
     function setMusic(v, setPref) {

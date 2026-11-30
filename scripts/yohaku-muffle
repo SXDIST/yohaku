@@ -1,206 +1,196 @@
 #!/usr/bin/env python3
-"""Music behind a wall while you dictate: quieter, and the highs gone, as from the next room.
+"""Music behind a wall while you dictate: the beat thumps through, the voices and highs are gone.
 
-  yohaku-muffle              muffles what plays now, until stopped (SIGTERM or SIGINT),
-                             then brings it back as it was
-  yohaku-muffle --only IDS   only these sink inputs (comma-separated; a test)
-  yohaku-muffle --sink NAME  treat NAME as the speakers instead of the default sink (a test)
+  yohaku-muffle              muffles what plays now, until stopped (SIGTERM or SIGINT), then brings it back
+  yohaku-muffle prep [IDS]   readies music streams ahead (the given node ids, or every one not playing now)
+  yohaku-muffle unprep       takes the filter off every stream (the setting turned off)
+  yohaku-muffle --restore    brings back what a killed run left muffled
+  yohaku-muffle --only IDS   only these node ids (a test)
 
-It runs a PipeWire filter-chain of its own (two low-pass biquads and a gain: builtin plugins, nothing to
-install), moves the streams playing to the speakers into it, and slides the cut-off down and the gain with
-it so the change is heard as a fade. On stop it slides back, moves each stream back to where it was and
-ends the filter. Sounds that are not music (events, voice calls, Voxtype's own beeps) are left alone.
+Nothing is rerouted: no stream is moved, no default changed (EasyEffects, which takes every app back to its
+own sink within milliseconds, and the apps never notice). Each music stream gets a small filter graph of its
+own, inside its own node (PipeWire's audioconvert.filter-graph, builtin plugins, nothing to install):
+
+  in ─┬─────────────────────────────────────── × dry ─┐
+      └─ bass +10 dB ─ 3 low-pass 280 Hz ─ × wet ─ mixer (wet × 0.55) ─ out
+
+The wall is fixed; going through it is a crossfade. Its two gains are audio-rate signals (a constant from
+`linear`, smoothed by a 6 Hz low-pass), so a step of the control becomes a sample-smooth curve: no zipper, no
+click. Changing the filter itself would click at every step; so does putting a graph on a stream that is
+playing, which is why streams are readied ahead (`prep`, as they appear) and stay readied while they live,
+transparent (dry 1, wet 0).
 """
-import json, os, signal, subprocess, sys, tempfile, time
+import json, os, signal, subprocess, sys, time
 
-NAME = "yohaku-muffle"
-LOW, GAIN = 520.0, 0.42          # behind the wall: the cut-off (Hz) and how loud it stays
-OPEN = 18000.0                   # the filter at rest: nothing cut
-FADE = 0.45                      # seconds, each way
+SLOT = "audioconvert.filter-graph.5"     # a slot of its own: 0 is the one a user's config would take
+TAG = "ywmix:Gain 1"                     # a node with this control has the wall
+SAVED = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "yohaku-muffle.on")
+STEPS, STEP = 10, 0.05                   # the crossfade: 10 steps 50 ms apart, each smoothed (≈ 0.6 s)
 SKIP_ROLES = {"event", "notification", "phone", "communication", "a11y", "alert"}
-SKIP_APPS = {"voxtype"}
+SKIP_APPS = {"voxtype", "easyeffects", "com.github.wwmm.easyeffects"}
+
+GRAPH = """{ nodes = [
+  { type = builtin name = ywsplit label = copy }
+  { type = builtin name = ywbass label = bq_lowshelf control = { "Freq" = 120.0 "Q" = 0.7 "Gain" = 10.0 } }
+  { type = builtin name = ywlp1 label = bq_lowpass control = { "Freq" = 280.0 "Q" = 0.54 } }
+  { type = builtin name = ywlp2 label = bq_lowpass control = { "Freq" = 280.0 "Q" = 0.71 } }
+  { type = builtin name = ywlp3 label = bq_lowpass control = { "Freq" = 280.0 "Q" = 1.3 } }
+  { type = builtin name = ywwetk label = linear control = { "Mult" = 0.0 "Add" = 0.0 } }
+  { type = builtin name = ywdryk label = linear control = { "Mult" = 0.0 "Add" = 1.0 } }
+  { type = builtin name = ywwets label = bq_lowpass control = { "Freq" = 6.0 "Q" = 0.5 } }
+  { type = builtin name = ywdrys label = bq_lowpass control = { "Freq" = 6.0 "Q" = 0.5 } }
+  { type = builtin name = ywwetx label = mult }
+  { type = builtin name = ywdryx label = mult }
+  { type = builtin name = ywmix label = mixer control = { "Gain 1" = 1.0 "Gain 2" = 0.55 } }
+ ]
+ links = [
+  { output = "ywsplit:Out" input = "ywdryx:In 1" }
+  { output = "ywsplit:Out" input = "ywdryk:In" }
+  { output = "ywdryk:Out" input = "ywdrys:In" }
+  { output = "ywdrys:Out" input = "ywdryx:In 2" }
+  { output = "ywsplit:Out" input = "ywwetk:In" }
+  { output = "ywwetk:Out" input = "ywwets:In" }
+  { output = "ywwets:Out" input = "ywwetx:In 2" }
+  { output = "ywsplit:Out" input = "ywbass:In" }
+  { output = "ywbass:Out" input = "ywlp1:In" }
+  { output = "ywlp1:Out" input = "ywlp2:In" }
+  { output = "ywlp2:Out" input = "ywlp3:In" }
+  { output = "ywlp3:Out" input = "ywwetx:In 1" }
+  { output = "ywdryx:Out" input = "ywmix:In 1" }
+  { output = "ywwetx:Out" input = "ywmix:In 2" }
+ ]
+ inputs = [ "ywsplit:In" ] outputs = [ "ywmix:Out" ] }"""
 
 
-def arg(name):
-    a = sys.argv
-    return a[a.index(name) + 1] if name in a and a.index(name) + 1 < len(a) else None
-
-
-def pactl(*a):
-    return subprocess.run(["pactl", *a], capture_output=True, text=True)
-
-
-def conf(target):
-    # one mono graph; filter-chain runs a copy of it per channel
-    return """
-context.properties = { log.level = 0 }
-context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }
-context.modules = [
-  { name = libpipewire-module-rt flags = [ ifexists nofail ] }
-  { name = libpipewire-module-protocol-native }
-  { name = libpipewire-module-client-node }
-  { name = libpipewire-module-adapter }
-  { name = libpipewire-module-filter-chain
-    args = {
-      node.description = "Music behind a wall (Yohaku dictation)"
-      media.name = "Music behind a wall"
-      filter.graph = {
-        nodes = [
-          { type = builtin name = lp1 label = bq_lowpass control = { "Freq" = %(open)f "Q" = 0.6 } }
-          { type = builtin name = lp2 label = bq_lowpass control = { "Freq" = %(open)f "Q" = 0.8 } }
-          { type = builtin name = vol label = linear control = { "Mult" = 1.0 "Add" = 0.0 } }
-        ]
-        links = [
-          { output = "lp1:Out" input = "lp2:In" }
-          { output = "lp2:Out" input = "vol:In" }
-        ]
-      }
-      audio.channels = 2
-      audio.position = [ FL FR ]
-      capture.props = {
-        node.name = "%(name)s"
-        media.class = Audio/Sink
-        node.virtual = true
-        device.class = filter
-      }
-      playback.props = {
-        node.name = "%(name)s.out"
-        node.passive = true
-        target.object = "%(target)s"
-        stream.dont-remix = true
-      }
-    }
-  }
-]
-""" % {"open": OPEN, "name": NAME, "target": target}
-
-
-def node_id():
+def streams():
+    """music streams now: [{id, state, ready}] (ready: it has the wall)"""
     try:
-        dump = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=3).stdout or "[]")
+        dump = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=5).stdout or "[]")
     except Exception:
-        return None
-    for o in dump:
-        p = (o.get("info") or {}).get("props") or {}
-        if o.get("type") == "PipeWire:Interface:Node" and p.get("node.name") == NAME:
-            return o["id"]
-    return None
-
-
-def music(sink_index, only):
-    out = pactl("-f", "json", "list", "sink-inputs").stdout
-    try:
-        inputs = json.loads(out or "[]")
-    except ValueError:
         return []
-    keep = []
-    for s in inputs:
-        p = s.get("properties") or {}
-        if only is not None:
-            if s["index"] in only:
-                keep.append(s)
-            continue
-        if s.get("sink") != sink_index:
+    out = []
+    for o in dump:
+        info = o.get("info") or {}
+        p = info.get("props") or {}
+        if o.get("type") != "PipeWire:Interface:Node" or p.get("media.class") != "Stream/Output/Audio":
             continue
         if (p.get("media.role") or "").lower() in SKIP_ROLES:
             continue
-        if (p.get("application.name") or "").lower() in SKIP_APPS or (p.get("application.process.binary") or "") in SKIP_APPS:
+        app = " ".join(str(p.get(k) or "") for k in ("application.name", "application.id", "application.process.binary")).lower()
+        if any(a in app.split() for a in SKIP_APPS) or str(p.get("node.name") or "").startswith("ee_"):
             continue
-        if p.get("node.name", "").startswith(NAME):
-            continue
-        keep.append(s)
-    return keep
+        ready = any(TAG in (pr.get("params") or []) for pr in (info.get("params") or {}).get("Props") or [])
+        out.append({"id": o["id"], "state": info.get("state"), "ready": ready})
+    return out
 
 
-class Knob:
-    """pw-cli held open, so the fade is a line per step instead of a process"""
-    def __init__(self, nid):
-        self.nid = nid
+class Cli:
+    """pw-cli held open: a line per change instead of a process"""
+    def __init__(self):
         self.p = subprocess.Popen(["pw-cli"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL, text=True)
 
-    def set(self, freq, gain):
-        line = 'set-param %d Props { params = [ "lp1:Freq" %.1f "lp2:Freq" %.1f "vol:Mult" %.3f ] }\n' % (
-            self.nid, freq, freq, gain)
+    def props(self, nid, params):
         try:
-            self.p.stdin.write(line)
+            self.p.stdin.write("set-param %d Props { params = [ %s ] }\n" % (nid, params))
             self.p.stdin.flush()
         except (BrokenPipeError, OSError):
             pass
 
-    def slide(self, down):
-        steps = max(1, int(FADE * 40))
-        for i in range(1, steps + 1):
-            t = i / steps
-            t = t * t * (3 - 2 * t)                       # smoothstep
-            k = t if down else 1 - t
-            # the cut-off moves on a log scale (heard as even), the gain linearly
-            self.set(OPEN * (LOW / OPEN) ** k, 1 + (GAIN - 1) * k)
-            time.sleep(FADE / steps)
+    def attach(self, nid):
+        self.props(nid, '"%s" %s' % (SLOT, json.dumps(" ".join(GRAPH.split()))))
+
+    def detach(self, nid):
+        self.props(nid, '"%s" ""' % SLOT)
+
+    def wall(self, nid, k):
+        self.props(nid, '"ywwetk:Add" %.3f "ywdryk:Add" %.3f' % (k, 1 - k))
 
     def close(self):
+        # pw-cli does not end at the end of its input: it is told to, after the lines before it are done
         try:
+            self.p.stdin.write("quit\n")
+            self.p.stdin.flush()
             self.p.stdin.close()
-            self.p.wait(timeout=1)
+            self.p.wait(timeout=2)
         except Exception:
             self.p.kill()
 
 
+def ids_arg(i):
+    return {int(x) for s in sys.argv[i:] for x in s.split(",") if x.strip().isdigit()}
+
+
+def slide(cli, ids, down):
+    for i in range(1, STEPS + 1):
+        k = i / STEPS if down else 1 - i / STEPS
+        for nid in ids:
+            cli.wall(nid, k)
+        time.sleep(STEP)
+
+
+def restore(cli):
+    if os.path.exists(SAVED):
+        for s in streams():
+            if s["ready"]:
+                cli.wall(s["id"], 0.0)
+        os.unlink(SAVED)
+
+
 def main():
-    only = arg("--only")
-    only = {int(x) for x in only.split(",") if x.strip()} if only else None
-    target = arg("--sink") or pactl("get-default-sink").stdout.strip()
-    sinks = json.loads(pactl("-f", "json", "list", "sinks", "short").stdout or "[]")
-    by_name = {s["name"]: s["index"] for s in sinks}
-    if target not in by_name:
-        print("no sink " + target, file=sys.stderr)
-        return 1
-
-    stop = {"now": False}
-    def quit(*_):
-        stop["now"] = True
-    signal.signal(signal.SIGTERM, quit)
-    signal.signal(signal.SIGINT, quit)
-
-    fd, path = tempfile.mkstemp(prefix="yohaku-muffle-", suffix=".conf")
-    with os.fdopen(fd, "w") as f:
-        f.write(conf(target))
-    pw = subprocess.Popen(["pipewire", "-c", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    moved, knob = [], None
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
+    cli = Cli()
     try:
-        nid = None
-        for _ in range(60):
-            nid = node_id()
-            if nid is not None or pw.poll() is not None:
-                break
-            time.sleep(0.05)
-        if nid is None:
-            print("the filter did not start", file=sys.stderr)
-            return 1
-        knob = Knob(nid)
-        for s in music(by_name[target], only):
-            if pactl("move-sink-input", str(s["index"]), NAME).returncode == 0:
-                moved.append((s["index"], s["sink"]))
-        if not stop["now"]:
-            knob.slide(True)
-        # until stopped (the shell starts this under setpriv --pdeathsig, so its end is a stop too)
-        while not stop["now"] and pw.poll() is None:
+        if cmd == "prep":
+            # the given ones (new: no sound yet), else only those not playing (a graph put on a playing
+            # stream clicks once)
+            want = ids_arg(2)
+            for s in streams():
+                if not s["ready"] and (s["id"] in want if want else s["state"] != "running"):
+                    cli.attach(s["id"])
+            return 0
+        if cmd == "unprep":
+            restore(cli)
+            for s in streams():
+                if s["ready"]:
+                    cli.detach(s["id"])
+            return 0
+        restore(cli)
+        if cmd == "--restore":
+            return 0
+
+        stop = {"now": False}
+        def quit(*_):
+            stop["now"] = True
+        signal.signal(signal.SIGTERM, quit)
+        signal.signal(signal.SIGINT, quit)
+
+        only = ids_arg(2) if cmd == "--only" else None
+        found = [s for s in streams() if only is None or s["id"] in only]
+        ids = [s["id"] for s in found]
+        if not ids:
+            return 0
+        # a stream not readied yet gets the wall now: one click, at the start of the fade
+        late = [s["id"] for s in found if not s["ready"]]
+        for nid in late:
+            cli.attach(nid)
+        if late:
+            time.sleep(0.25)
+        with open(SAVED, "w") as f:
+            f.write(" ".join(map(str, ids)))
+        slide(cli, ids, True)
+        # until stopped (the shell starts this under setpriv --pdeathsig, so its end is a stop too; a reload
+        # kills it outright, and the shell runs --restore as it starts again)
+        while not stop["now"]:
             time.sleep(0.2)
-        if pw.poll() is None:
-            knob.slide(False)
-    finally:
-        names = {s["index"]: s["name"] for s in json.loads(pactl("-f", "json", "list", "sinks", "short").stdout or "[]")}
-        for idx, sink in moved:
-            pactl("move-sink-input", str(idx), names.get(sink, target))
-        if knob:
-            knob.close()
-        pw.terminate()
+        slide(cli, ids, False)
         try:
-            pw.wait(timeout=2)
-        except subprocess.TimeoutExpired:
-            pw.kill()
-        os.unlink(path)
-    return 0
+            os.unlink(SAVED)
+        except OSError:
+            pass
+        return 0
+    finally:
+        cli.close()
 
 
 if __name__ == "__main__":
