@@ -64,6 +64,51 @@ function calc(q) {
     } catch (e) { return null; }
 }
 
+// A query typed in the wrong layout or spelled in the other alphabet still finds the app: "ыеуфь" →
+// steam, "еудупкфь" → telegram, "телеграм" → telegram, "блендер" → blender.
+const EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+const RU = "йцукенгшщзхъфывапролджэячсмитьбюё";
+const RU2LAT = { "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e", "ж": "zh", "з": "z", "и": "i", "й": "j",
+    "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "h",
+    "ц": "c", "ч": "ch", "ш": "sh", "щ": "sch", "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya" };
+const LAT2RU = [["sch", "щ"], ["sh", "ш"], ["ch", "ч"], ["zh", "ж"], ["kh", "х"], ["ts", "ц"], ["yu", "ю"], ["ya", "я"], ["yo", "е"],
+    ["ck", "к"], ["ph", "ф"], ["a", "а"], ["b", "б"], ["c", "к"], ["d", "д"], ["e", "е"], ["f", "ф"], ["g", "г"], ["h", "х"],
+    ["i", "и"], ["j", "й"], ["k", "к"], ["l", "л"], ["m", "м"], ["n", "н"], ["o", "о"], ["p", "п"], ["q", "к"], ["r", "р"],
+    ["s", "с"], ["t", "т"], ["u", "у"], ["v", "в"], ["w", "в"], ["x", "кс"], ["y", "ы"], ["z", "з"]];
+
+function swapLayout(q) {
+    let out = "";
+    for (const ch of q) {
+        let i = EN.indexOf(ch);
+        if (i >= 0) { out += RU[i]; continue; }
+        i = RU.indexOf(ch);
+        out += i >= 0 ? EN[i] : ch;
+    }
+    return out;
+}
+
+function translit(q) {
+    if (/[а-яё]/.test(q)) return Array.from(q, ch => RU2LAT[ch] !== undefined ? RU2LAT[ch] : ch).join("");
+    let out = "";
+    for (let i = 0; i < q.length;) {
+        const p = LAT2RU.find(x => q.startsWith(x[0], i));
+        out += p ? p[1] : q[i];
+        i += p ? p[0].length : 1;
+    }
+    return out;
+}
+
+// [text, penalty]: the query as typed, in the other layout (only when it is all one script), transliterated
+function variants(query) {
+    const q = query.toLowerCase(), out = [[query, 0]];
+    const lat = /[a-z]/.test(q), cyr = /[а-яё]/.test(q);
+    if (lat !== cyr) {
+        out.push([swapLayout(q), 0.05]);
+        out.push([translit(q), 0.08]);
+    }
+    return out.filter((v, i) => v[0].trim() && out.findIndex(w => w[0] === v[0]) === i);
+}
+
 // items: prepared objects; uses: {key: count}. Returns [{item, hl}] best first.
 function run(query, items, uses, limit) {
     const boost = it => Math.log1p(uses[it.key] || 0) * 0.06;
@@ -74,18 +119,24 @@ function run(query, items, uses, limit) {
     }
     // the name counts most; generic name and keywords only help a little, so "te" finds Telegram
     // before every app whose generic name is "Terminal"
-    const res = F.fuzzysort.go(query, items, { keys: ["name", "generic", "kw"], limit: limit * 3, threshold: 0.3 });
-    const q = query.toLowerCase(), out = [];
-    for (let i = 0; i < res.length; i++) {
-        const r = res[i], it = r.obj, name = it.name.toLowerCase();
-        const sName = r[0] ? r[0].score : 0, sGen = r[1] ? r[1].score * 0.7 : 0, sKw = r[2] ? r[2].score * 0.6 : 0;
-        let score = Math.max(sName, sGen, sKw);
-        if (name.startsWith(q)) score += 0.2;
-        else if (name.includes(" " + q)) score += 0.1;
-        const hl = r[0] && sName >= Math.max(sGen, sKw) ? Array.from(r[0].indexes || []) : [];
-        out.push({ item: it, score: score + boost(it), hl: hl });
+    // each variant is searched on its own; an item keeps its best reading (the one as typed wins a tie)
+    const best = {};
+    for (const [text, penalty] of variants(query)) {
+        const res = F.fuzzysort.go(text, items, { keys: ["name", "generic", "kw"], limit: limit * 3, threshold: 0.3 });
+        const q = text.toLowerCase();
+        for (let i = 0; i < res.length; i++) {
+            const r = res[i], it = r.obj, name = it.name.toLowerCase();
+            const sName = r[0] ? r[0].score : 0, sGen = r[1] ? r[1].score * 0.7 : 0, sKw = r[2] ? r[2].score * 0.6 : 0;
+            let score = Math.max(sName, sGen, sKw) - penalty;
+            if (name.startsWith(q)) score += 0.2;
+            else if (name.includes(" " + q)) score += 0.1;
+            const prev = best[it.key];
+            if (prev && prev.score >= score + boost(it)) continue;
+            const hl = r[0] && sName >= Math.max(sGen, sKw) ? Array.from(r[0].indexes || []) : [];
+            best[it.key] = { item: it, score: score + boost(it), hl: hl };
+        }
     }
-    return out.sort((a, b) => b.score - a.score).slice(0, limit);
+    return Object.values(best).sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
 // "2 h ago", for the preview
