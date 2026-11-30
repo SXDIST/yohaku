@@ -1,0 +1,45 @@
+#!/bin/bash
+# Vencord built from source with the YohakuLeave plugin (yohakuLeave.ts beside this script), for the
+# session's Vesktop: Discord takes menus, popouts and tooltips away at once, and only a plugin can keep them
+# for the theme's closing animations. Vesktop's stock Vencord cannot load a plugin of one's own.
+#
+#   themes/vesktop/vencord/build        clone (first time) or reuse ~/.local/share/yohaku/vencord, build it
+#   themes/vesktop/vencord/build --pull also bring Vencord up to date first
+#
+# Then Vesktop has to load it from there: with Vesktop quit, this script tells it so itself (vencordDir in
+# the session's Vesktop state.json); while it runs, Vesktop Settings → Developer Options → Vencord Location
+# → the dist folder printed below, then restart Vesktop. Vencord's own updater (Settings → Updater) keeps
+# such a build current and keeps the plugin; "Reset" in the same place goes back to the stock Vencord.
+# Needs git, node and pnpm (npm i -g --prefix ~/.local pnpm).
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+dir=${XDG_DATA_HOME:-$HOME/.local/share}/yohaku/vencord
+state=${XDG_STATE_HOME:-$HOME/.local/state}/yohaku/config/vesktop/state.json
+
+for c in git node pnpm; do command -v $c >/dev/null || { echo "yohaku: $c is needed to build Vencord" >&2; exit 1; }; done
+if [[ ! -d $dir/.git ]]; then
+  mkdir -p "${dir%/*}"; git clone --quiet https://github.com/Vendicated/Vencord.git "$dir"
+elif [[ ${1:-} == --pull ]]; then
+  git -C "$dir" pull --quiet --ff-only
+fi
+mkdir -p "$dir/src/userplugins"
+cp "$here/yohakuLeave.ts" "$dir/src/userplugins/yohakuLeave.ts"
+( cd "$dir" && pnpm install --silent --frozen-lockfile && pnpm build >/dev/null )
+echo "yohaku: Vencord with YohakuLeave built in $dir/dist"
+
+if [[ -f $state ]] && ! pgrep -x vesktop >/dev/null; then
+  python3 - "$state" "$dir/dist" <<'PY'
+import json, sys
+path, dist = sys.argv[1:]
+with open(path) as f:
+    s = json.load(f)
+s["vencordDir"] = dist
+with open(path, "w") as f:
+    json.dump(s, f, indent=4)
+PY
+  echo "yohaku: Vesktop will load it from its next start"
+elif [[ -f $state ]] && [[ $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("vencordDir", ""))' "$state") == "$dir/dist" ]]; then
+  echo "yohaku: Vesktop already loads it from there; restart Vesktop for this build"
+else
+  echo "yohaku: Vesktop is running: Settings → Developer Options → Vencord Location → $dir/dist, then restart it"
+fi

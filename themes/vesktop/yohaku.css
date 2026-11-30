@@ -166,7 +166,7 @@ li[class*="containerDefault_"] [class*="mainContent_"]::after {
 :is(li[class*="containerDefault_"] > div[class*="wrapper_"], [class*="privateChannels_"] [class*="interactive_"]):hover { transition-duration: var(--yk-mid), var(--yk-fast) !important; }
 :is(li[class*="containerDefault_"] > div[class*="modeSelected_"], [class*="privateChannels_"] [class*="interactiveSelected_"],
     [class*="tabBar_"] [class*="item_"][aria-selected="true"], [class*="itemContainer_"] > [class*="item_"][class*="active_"]) {
-    background-size: 100% 100% !important; animation: yk-wipe var(--yk-mid) var(--yk-emph);
+    background-size: 100% 100% !important;
     transition-timing-function: var(--yk-emph), var(--yk-out) !important;
 }
 /* a menu item under the pointer or the keys: the same stroke, quicker, as the shell's menus answer */
@@ -409,9 +409,9 @@ label:has(> input:checked) > [data-mana-component="switch"] rect { fill: var(--y
 [role="dialog"][class*="root_"] { animation: yk-rise var(--yk-slow) var(--yk-emph) backwards; }
 [class*="tooltip_"][class*="tooltipPrimary_"] { animation: yk-fade var(--yk-fast) var(--yk-out) backwards; }
 /* another channel: the conversation settles in from below */
-main[class*="chatContent_"] { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards; }
+main[class*="chatContent_"] { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards, yk-window 3s linear; }
 /* another server: its channels come in one after another, 18 ms apart, as the shell's lists */
-ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(-n+18) { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards; }
+
 ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(2) { animation-delay: 18ms; }
 ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(3) { animation-delay: 36ms; }
 ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(4) { animation-delay: 54ms; }
@@ -430,21 +430,21 @@ ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(n+11):nth-child
    time: a mask that grows in steps (steps(), not a slide), and the caret, a background line, stepping with
    it, always just after what is typed. Where the face is monospaced (JetBrains Mono labels, dates, the
    masthead) a step is exactly one character, its tracking included; in Literata and Inter it is the width of
-   an average one ("0"). Each element says its step (--yk-step), how many it types at most (--yk-n) and how
-   long a character takes (--yk-pace); a longer line shows its rest at the end. Mask and caret live only in
+   an average one ("0"). Each element says its step (--yk-step), how many it types at most (--yk-n: more than any real
+   text of its kind, so nothing is left to appear at once at the end) and how long a character takes (--yk-pace). Mask and caret live only in
    the keyframes, so the text is plain again after. Only new elements type: a channel's name, a server's, the
    categories and groups of people, the days, a page's title, the field's prompt, tooltips. */
 @keyframes yk-type {
     from {
         -webkit-mask-image: linear-gradient(#000, #000); -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
         -webkit-mask-position: 0 0; -webkit-mask-size: 0 100%;
-        background-image: linear-gradient(var(--yk-ink), var(--yk-ink)); background-repeat: no-repeat; background-origin: content-box;
+        background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
         background-size: 1px var(--yk-caret-h, 1.1em); background-position: -1px 50%;
     }
     to {
         -webkit-mask-image: linear-gradient(#000, #000); -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
         -webkit-mask-position: 0 0; -webkit-mask-size: calc(var(--yk-step) * var(--yk-n)) 100%;
-        background-image: linear-gradient(var(--yk-ink), var(--yk-ink)); background-repeat: no-repeat; background-origin: content-box;
+        background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
         background-size: 1px var(--yk-caret-h, 1.1em); background-position: calc(var(--yk-step) * var(--yk-n) - 1px) 50%;
     }
 }
@@ -457,24 +457,85 @@ ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(n+11):nth-child
 [class*="base_"] > div[class^="bar_"] [class^="title_"] [class*="lineClamp1_"],
 [class*="mainContent_"] > h3[class*="name_"], [class*="membersGroup_"], [class*="divider_"][class*="hasContent_"] > span[class*="content_"],
 [class*="newMessagesBar_"] [class*="span_"], [class*="placeholder_"][class*="slateTextArea_"], [class*="tooltipContent_"] {
-    --yk-step: 1ch; --yk-n: 40; --yk-pace: 45ms; --yk-delay: 0s;
+    --yk-step: 1ch; --yk-n: 120; --yk-pace: 45ms; --yk-delay: 0s;
     animation: yk-type calc(var(--yk-n) * var(--yk-pace)) steps(var(--yk-n), end) var(--yk-delay) backwards;
 }
 /* the caret runs only over the typed line, never over the empty rest of a wide box */
 [class*="membersGroup_"], [class*="placeholder_"][class*="slateTextArea_"], [class*="heading-xxl/"], [class*="heading-xl/"], [class*="heading-lg/"] { width: fit-content; max-width: 100%; }
 /* titles: at the shell's pace */
-[class*="titleWrapper_"] h1 { --yk-n: 36; --yk-caret-h: 20px; }
-[class*="guildDropdown_"] h2 { --yk-n: 30; --yk-caret-h: 18px; }
+[class*="titleWrapper_"] h1 { --yk-n: 100; --yk-caret-h: 20px; }
+[class*="guildDropdown_"] h2 { --yk-n: 100; --yk-caret-h: 18px; }
 /* labels in tracked mono: one step, one character; quicker, as the shortcut sheet's group names */
-[class*="mainContent_"] > h3[class*="name_"], [class*="membersGroup_"] { --yk-step: calc(1ch + .22em); --yk-n: 30; --yk-pace: 26ms; --yk-caret-h: 12px; }
-[class*="divider_"][class*="hasContent_"] > span[class*="content_"] { --yk-step: calc(1ch + .26em); --yk-n: 18; --yk-pace: 30ms; --yk-caret-h: 12px; }
-[class*="base_"] > div[class^="bar_"] [class^="title_"] [class*="lineClamp1_"] { --yk-step: calc(1ch + .26em); --yk-n: 56; --yk-pace: 22ms; --yk-delay: .2s; --yk-caret-h: 12px; }
-[class*="newMessagesBar_"] [class*="span_"] { --yk-step: calc(1ch + .18em); --yk-n: 48; --yk-pace: 18ms; --yk-caret-h: 12px; }
-[class*="tooltipContent_"] { --yk-step: calc(1ch + .06em); --yk-n: 24; --yk-pace: 14ms; --yk-caret-h: 13px; --yk-ink: var(--yk-base); }
+[class*="mainContent_"] > h3[class*="name_"], [class*="membersGroup_"] { --yk-step: calc(1ch + .22em); --yk-n: 100; --yk-pace: 26ms; --yk-caret-h: 12px; }
+[class*="divider_"][class*="hasContent_"] > span[class*="content_"] { --yk-step: calc(1ch + .26em); --yk-n: 40; --yk-pace: 30ms; --yk-caret-h: 12px; }
+[class*="base_"] > div[class^="bar_"] [class^="title_"] [class*="lineClamp1_"] { --yk-step: calc(1ch + .26em); --yk-n: 140; --yk-pace: 22ms; --yk-delay: .2s; --yk-caret-h: 12px; }
+[class*="newMessagesBar_"] [class*="span_"] { --yk-step: calc(1ch + .18em); --yk-n: 120; --yk-pace: 18ms; --yk-caret-h: 12px; }
+[class*="tooltipContent_"] { --yk-step: calc(1ch + .06em); --yk-n: 200; --yk-pace: 14ms; --yk-caret-h: 13px; --yk-caret: var(--yk-base); }
+/* Lists that Discord builds as you scroll (channels, people, the conversation's days) must not type or rise
+   while you scroll: a row made as it scrolls into view would come out of nothing. So their motion runs only in
+   a window when the list itself appears (a server opened, a channel opened): for 3 s the list is marked
+   (--yk-fresh), and the rows' motion sits in a style query on that mark; after, a row made later just is there.
+   (A variable set by an animation cannot name the rows' animations themselves: CSS throws such values away.) */
+@keyframes yk-window { from, to { --yk-fresh: 1; } }
+nav[class*="container_"], [class*="members_"][class*="scrollerBase_"] { animation: yk-window 3s linear; }
+[class*="mainContent_"] > h3[class*="name_"], [class*="membersGroup_"], [class*="divider_"][class*="hasContent_"] > span[class*="content_"] { animation-name: none; }
+@container style(--yk-fresh: 1) {
+    [class*="mainContent_"] > h3[class*="name_"], [class*="membersGroup_"], [class*="divider_"][class*="hasContent_"] > span[class*="content_"] { animation-name: yk-type; }
+    ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(-n+18) { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards; }
+    li[class*="containerDefault_"] [class*="mainContent_"]::after { animation: yk-fade var(--yk-slow) var(--yk-out) .45s backwards; }
+    /* the chosen row drawn in when the list appears; scrolled back into view later, it simply is chosen */
+    :is(li[class*="containerDefault_"] > div[class*="modeSelected_"], [class*="privateChannels_"] [class*="interactiveSelected_"]) { animation: yk-wipe var(--yk-mid) var(--yk-emph); }
+}
+/* menus: as the menu drops open, each item's words type, one item after another down the groups */
+[role="menu"] [role="group"]:nth-child(2) { --yk-g: 50ms; }
+[role="menu"] [role="group"]:nth-child(3) { --yk-g: 100ms; }
+[role="menu"] [role="group"]:nth-child(4) { --yk-g: 150ms; }
+[role="menu"] [role="group"]:nth-child(n+5) { --yk-g: 200ms; }
+[role="menu"] [role="menuitem"]:nth-child(2) { --yk-i: 20ms; }
+[role="menu"] [role="menuitem"]:nth-child(3) { --yk-i: 40ms; }
+[role="menu"] [role="menuitem"]:nth-child(4) { --yk-i: 60ms; }
+[role="menu"] [role="menuitem"]:nth-child(5) { --yk-i: 80ms; }
+[role="menu"] [role="menuitem"]:nth-child(6) { --yk-i: 100ms; }
+[role="menu"] [role="menuitem"]:nth-child(n+7) { --yk-i: 120ms; }
+[role="menu"] [role="menuitem"] [class*="label_"] > * {
+    width: fit-content; max-width: 100%;
+    --yk-step: 1ch; --yk-n: 80; --yk-pace: 12ms; --yk-caret-h: 14px;
+    animation: yk-type calc(var(--yk-n) * var(--yk-pace)) steps(var(--yk-n), end) calc(40ms + var(--yk-g, 0ms) + var(--yk-i, 0ms)) backwards;
+}
+[role="menu"] [role="menuitem"][class*="focused_"] { --yk-caret: var(--yk-inv); }
+
+/* ── on the way out ─────────────────────────────────────────────────────────────────────────────────── */
+/* Discord takes a menu, popout or tooltip away at once. The YohakuLeave plugin (vencord/) puts it straight
+   back as [data-yk-leaving] for the yk-out… animations here, then takes it away; without the plugin
+   nothing here ever matches. Leaving is quicker than arriving: a menu's words erase back to their start
+   behind the caret, then the sheet folds up the way it dropped; popouts sink and fade; tooltips fade. */
+@keyframes yk-out-erase {
+    from {
+        -webkit-mask-image: linear-gradient(#000, #000); -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
+        -webkit-mask-position: 0 0; -webkit-mask-size: 100% 100%;
+        background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
+        background-size: 1px var(--yk-caret-h, 1.1em); background-position: 100% 50%;
+    }
+    to {
+        -webkit-mask-image: linear-gradient(#000, #000); -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
+        -webkit-mask-position: 0 0; -webkit-mask-size: 0 100%;
+        background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
+        background-size: 1px var(--yk-caret-h, 1.1em); background-position: -1px 50%;
+    }
+}
+@keyframes yk-out-fold { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); transform: translateY(-4px); } }
+@keyframes yk-out-sink { to { opacity: 0; transform: translateY(6px); } }
+@keyframes yk-out-fade { to { opacity: 0; } }
+[data-yk-leaving] { pointer-events: none !important; }
+[data-yk-leaving] [role="menu"] { animation: yk-out-fold var(--yk-fast) var(--yk-out) 70ms forwards; }
+[data-yk-leaving] [role="menu"] [role="menuitem"] [class*="label_"] > * { animation: yk-out-erase 100ms steps(6, end) forwards; }
+[data-yk-leaving][class*="clickTrapContainer_"] > [class*="layer_"] > * { animation: yk-out-sink var(--yk-fast) var(--yk-out) forwards; }
+[data-yk-leaving] [class*="tooltipLayer_"] { animation: yk-out-fade 100ms linear forwards; }
+
 /* the field's prompt types once the channel's name is whole, as the shortcut sheet's "Type to filter" */
-[class*="placeholder_"][class*="slateTextArea_"] { --yk-n: 32; --yk-pace: 30ms; --yk-delay: .5s; --yk-caret-h: 18px; }
+[class*="placeholder_"][class*="slateTextArea_"] { --yk-n: 140; --yk-pace: 30ms; --yk-delay: .5s; --yk-caret-h: 18px; }
 /* a category's hairline waits until its name is typed */
-li[class*="containerDefault_"] [class*="mainContent_"]::after { animation: yk-fade var(--yk-slow) var(--yk-out) .45s backwards; }
+
 [class*="peopleColumn_"]::after { animation: yk-type-down .5s steps(2, end) .2s backwards !important; }
 
 /* ── a new message prints itself ───────────────────────────────────────────────────────────────────── */
@@ -485,57 +546,89 @@ li[class*="containerDefault_"] [class*="mainContent_"]::after { animation: yk-fa
    part of the current line typed so far, which grows in steps (a character or so) to the right and then drops
    a line; the caret, a hairline, takes the same steps. A short message types at about the shell's pace, a long
    line rattles off quicker; after a short last line the carriage runs on unseen to the end. The box is as wide
-   as its longest line while it prints. At most 8 lines print; the rest of a longer post comes with the last.
+   as its longest line while it prints. At most 16 lines print; the rest of a longer post comes with the last.
    (keyframes generated: one pair per line) */
 @keyframes yk-print {
     0% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(0 * 1lh); -webkit-mask-size: 100% calc(0 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
-    12.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(0 * 1lh); -webkit-mask-size: 100% calc(0 * 1lh), 100% 1lh; animation-timing-function: linear; }
-    12.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(1 * 1lh); -webkit-mask-size: 100% calc(1 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
-    24.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(1 * 1lh); -webkit-mask-size: 100% calc(1 * 1lh), 100% 1lh; animation-timing-function: linear; }
-    25% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(2 * 1lh); -webkit-mask-size: 100% calc(2 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
-    37.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(2 * 1lh); -webkit-mask-size: 100% calc(2 * 1lh), 100% 1lh; animation-timing-function: linear; }
-    37.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(3 * 1lh); -webkit-mask-size: 100% calc(3 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
-    49.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(3 * 1lh); -webkit-mask-size: 100% calc(3 * 1lh), 100% 1lh; animation-timing-function: linear; }
-    50% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(4 * 1lh); -webkit-mask-size: 100% calc(4 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
-    62.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(4 * 1lh); -webkit-mask-size: 100% calc(4 * 1lh), 100% 1lh; animation-timing-function: linear; }
-    62.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(5 * 1lh); -webkit-mask-size: 100% calc(5 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
-    74.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(5 * 1lh); -webkit-mask-size: 100% calc(5 * 1lh), 100% 1lh; animation-timing-function: linear; }
-    75% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(6 * 1lh); -webkit-mask-size: 100% calc(6 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
-    87.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(6 * 1lh); -webkit-mask-size: 100% calc(6 * 1lh), 100% 1lh; animation-timing-function: linear; }
-    87.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(7 * 1lh); -webkit-mask-size: 100% calc(7 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
-    99.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(7 * 1lh); -webkit-mask-size: 100% calc(7 * 1lh), 100% 1lh; animation-timing-function: linear; }
-    100% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 0; -webkit-mask-size: 100% calc(8 * 1lh), 100% 1lh; }
+    6.24% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(0 * 1lh); -webkit-mask-size: 100% calc(0 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    6.25% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(1 * 1lh); -webkit-mask-size: 100% calc(1 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    12.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(1 * 1lh); -webkit-mask-size: 100% calc(1 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    12.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(2 * 1lh); -webkit-mask-size: 100% calc(2 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    18.74% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(2 * 1lh); -webkit-mask-size: 100% calc(2 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    18.75% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(3 * 1lh); -webkit-mask-size: 100% calc(3 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    24.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(3 * 1lh); -webkit-mask-size: 100% calc(3 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    25% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(4 * 1lh); -webkit-mask-size: 100% calc(4 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    31.24% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(4 * 1lh); -webkit-mask-size: 100% calc(4 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    31.25% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(5 * 1lh); -webkit-mask-size: 100% calc(5 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    37.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(5 * 1lh); -webkit-mask-size: 100% calc(5 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    37.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(6 * 1lh); -webkit-mask-size: 100% calc(6 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    43.74% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(6 * 1lh); -webkit-mask-size: 100% calc(6 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    43.75% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(7 * 1lh); -webkit-mask-size: 100% calc(7 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    49.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(7 * 1lh); -webkit-mask-size: 100% calc(7 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    50% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(8 * 1lh); -webkit-mask-size: 100% calc(8 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    56.24% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(8 * 1lh); -webkit-mask-size: 100% calc(8 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    56.25% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(9 * 1lh); -webkit-mask-size: 100% calc(9 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    62.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(9 * 1lh); -webkit-mask-size: 100% calc(9 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    62.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(10 * 1lh); -webkit-mask-size: 100% calc(10 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    68.74% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(10 * 1lh); -webkit-mask-size: 100% calc(10 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    68.75% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(11 * 1lh); -webkit-mask-size: 100% calc(11 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    74.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(11 * 1lh); -webkit-mask-size: 100% calc(11 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    75% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(12 * 1lh); -webkit-mask-size: 100% calc(12 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    81.24% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(12 * 1lh); -webkit-mask-size: 100% calc(12 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    81.25% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(13 * 1lh); -webkit-mask-size: 100% calc(13 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    87.49% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(13 * 1lh); -webkit-mask-size: 100% calc(13 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    87.5% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(14 * 1lh); -webkit-mask-size: 100% calc(14 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    93.74% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(14 * 1lh); -webkit-mask-size: 100% calc(14 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    93.75% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(15 * 1lh); -webkit-mask-size: 100% calc(15 * 1lh), 0% 1lh; animation-timing-function: steps(28, end); }
+    99.99% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 calc(15 * 1lh); -webkit-mask-size: 100% calc(15 * 1lh), 100% 1lh; animation-timing-function: linear; }
+    100% { -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); -webkit-mask-position: 0 0, 0 0; -webkit-mask-size: 100% calc(16 * 1lh), 100% 1lh; }
 }
 @keyframes yk-print-caret {
     0% { opacity: 1; translate: 0 calc(0 * 1lh); animation-timing-function: steps(28, end); }
-    12.49% { opacity: 1; translate: calc(100% - 1px) calc(0 * 1lh); animation-timing-function: linear; }
-    12.5% { opacity: 1; translate: 0 calc(1 * 1lh); animation-timing-function: steps(28, end); }
-    24.99% { opacity: 1; translate: calc(100% - 1px) calc(1 * 1lh); animation-timing-function: linear; }
-    25% { opacity: 1; translate: 0 calc(2 * 1lh); animation-timing-function: steps(28, end); }
-    37.49% { opacity: 1; translate: calc(100% - 1px) calc(2 * 1lh); animation-timing-function: linear; }
-    37.5% { opacity: 1; translate: 0 calc(3 * 1lh); animation-timing-function: steps(28, end); }
-    49.99% { opacity: 1; translate: calc(100% - 1px) calc(3 * 1lh); animation-timing-function: linear; }
-    50% { opacity: 1; translate: 0 calc(4 * 1lh); animation-timing-function: steps(28, end); }
-    62.49% { opacity: 1; translate: calc(100% - 1px) calc(4 * 1lh); animation-timing-function: linear; }
-    62.5% { opacity: 1; translate: 0 calc(5 * 1lh); animation-timing-function: steps(28, end); }
-    74.99% { opacity: 1; translate: calc(100% - 1px) calc(5 * 1lh); animation-timing-function: linear; }
-    75% { opacity: 1; translate: 0 calc(6 * 1lh); animation-timing-function: steps(28, end); }
-    87.49% { opacity: 1; translate: calc(100% - 1px) calc(6 * 1lh); animation-timing-function: linear; }
-    87.5% { opacity: 1; translate: 0 calc(7 * 1lh); animation-timing-function: steps(28, end); }
-    99.99% { opacity: 1; translate: calc(100% - 1px) calc(7 * 1lh); animation-timing-function: linear; }
-    100% { opacity: 0; translate: 0 calc(8 * 1lh); }
+    6.24% { opacity: 1; translate: calc(100% - 1px) calc(0 * 1lh); animation-timing-function: linear; }
+    6.25% { opacity: 1; translate: 0 calc(1 * 1lh); animation-timing-function: steps(28, end); }
+    12.49% { opacity: 1; translate: calc(100% - 1px) calc(1 * 1lh); animation-timing-function: linear; }
+    12.5% { opacity: 1; translate: 0 calc(2 * 1lh); animation-timing-function: steps(28, end); }
+    18.74% { opacity: 1; translate: calc(100% - 1px) calc(2 * 1lh); animation-timing-function: linear; }
+    18.75% { opacity: 1; translate: 0 calc(3 * 1lh); animation-timing-function: steps(28, end); }
+    24.99% { opacity: 1; translate: calc(100% - 1px) calc(3 * 1lh); animation-timing-function: linear; }
+    25% { opacity: 1; translate: 0 calc(4 * 1lh); animation-timing-function: steps(28, end); }
+    31.24% { opacity: 1; translate: calc(100% - 1px) calc(4 * 1lh); animation-timing-function: linear; }
+    31.25% { opacity: 1; translate: 0 calc(5 * 1lh); animation-timing-function: steps(28, end); }
+    37.49% { opacity: 1; translate: calc(100% - 1px) calc(5 * 1lh); animation-timing-function: linear; }
+    37.5% { opacity: 1; translate: 0 calc(6 * 1lh); animation-timing-function: steps(28, end); }
+    43.74% { opacity: 1; translate: calc(100% - 1px) calc(6 * 1lh); animation-timing-function: linear; }
+    43.75% { opacity: 1; translate: 0 calc(7 * 1lh); animation-timing-function: steps(28, end); }
+    49.99% { opacity: 1; translate: calc(100% - 1px) calc(7 * 1lh); animation-timing-function: linear; }
+    50% { opacity: 1; translate: 0 calc(8 * 1lh); animation-timing-function: steps(28, end); }
+    56.24% { opacity: 1; translate: calc(100% - 1px) calc(8 * 1lh); animation-timing-function: linear; }
+    56.25% { opacity: 1; translate: 0 calc(9 * 1lh); animation-timing-function: steps(28, end); }
+    62.49% { opacity: 1; translate: calc(100% - 1px) calc(9 * 1lh); animation-timing-function: linear; }
+    62.5% { opacity: 1; translate: 0 calc(10 * 1lh); animation-timing-function: steps(28, end); }
+    68.74% { opacity: 1; translate: calc(100% - 1px) calc(10 * 1lh); animation-timing-function: linear; }
+    68.75% { opacity: 1; translate: 0 calc(11 * 1lh); animation-timing-function: steps(28, end); }
+    74.99% { opacity: 1; translate: calc(100% - 1px) calc(11 * 1lh); animation-timing-function: linear; }
+    75% { opacity: 1; translate: 0 calc(12 * 1lh); animation-timing-function: steps(28, end); }
+    81.24% { opacity: 1; translate: calc(100% - 1px) calc(12 * 1lh); animation-timing-function: linear; }
+    81.25% { opacity: 1; translate: 0 calc(13 * 1lh); animation-timing-function: steps(28, end); }
+    87.49% { opacity: 1; translate: calc(100% - 1px) calc(13 * 1lh); animation-timing-function: linear; }
+    87.5% { opacity: 1; translate: 0 calc(14 * 1lh); animation-timing-function: steps(28, end); }
+    93.74% { opacity: 1; translate: calc(100% - 1px) calc(14 * 1lh); animation-timing-function: linear; }
+    93.75% { opacity: 1; translate: 0 calc(15 * 1lh); animation-timing-function: steps(28, end); }
+    99.99% { opacity: 1; translate: calc(100% - 1px) calc(15 * 1lh); animation-timing-function: linear; }
+    100% { opacity: 0; translate: 0 calc(16 * 1lh); }
 }
 @keyframes yk-fit { from { width: fit-content; } to { width: fit-content; } }
 [data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"] {
-    --yk-line: .34s;
+    --yk-line: .28s;
     position: relative; -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
-    animation: yk-print calc(8 * var(--yk-line)) linear .12s backwards, yk-fit calc(8 * var(--yk-line)) linear .12s backwards;
+    animation: yk-print calc(16 * var(--yk-line)) linear .12s backwards, yk-fit calc(16 * var(--yk-line)) linear .12s backwards;
 }
 /* Discord pulls the text box 80 px left under the avatar and pads it back: the caret starts where the text does */
 [data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"]::after {
     content: ""; position: absolute; left: 80px; top: 0; width: calc(100% - 80px); height: 1lh; pointer-events: none; opacity: 0;
     background: linear-gradient(var(--yk-ink), var(--yk-ink)) left center / 1px 1.15em no-repeat;
-    animation: yk-print-caret calc(8 * var(--yk-line)) linear .12s backwards;
+    animation: yk-print-caret calc(16 * var(--yk-line)) linear .12s backwards;
 }
 
 /* Your own message comes twice: Discord shows it at once while it is sending, then draws it anew (a new
