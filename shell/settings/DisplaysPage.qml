@@ -19,7 +19,7 @@ Column {
     spacing: 0
 
     readonly property var live: NiriConf.outputsNow
-    Component.onCompleted: { NiriConf.readOutputs(); Probe.need("has"); }
+    Component.onCompleted: { NiriConf.readOutputs(); Probe.need("has"); findDials(); }
     // niri applies the file a moment after it is written; then read what it really did
     Connections { target: Prefs; function onOutputsChanged() { reread.restart(); } }
     Timer { id: reread; interval: 1200; onTriggered: NiriConf.readOutputs() }
@@ -67,55 +67,95 @@ Column {
     function revert() { if (before !== null) Edits.set("outputs", before, "Display"); keep(); }
     Timer { id: countdown; interval: 1000; repeat: true; onTriggered: { if (--root.secondsLeft <= 0) root.revert(); } }
 
-    // ── brightness: which screens have a dial, and where it is ──────────
-    property var bright: ({})              // {output: {kind: "backlight" | "ddc", dev, value 0..100}}
-    readonly property bool asked: Object.keys(Probe.has).length > 0
-    onAskedChanged: if (asked) findBright()
-    function findBright() {
+    // ── brightness: which screens have a dial, and where each stands ────
+    // The rows depend on the dials only; the levels are values the rows read, so a level that arrives (or a
+    // slider that moves) never builds the rows anew. DDC is never asked just because the page opened: on
+    // NVIDIA each exchange can freeze the whole desktop for a few frames (see NiriConf.dials), so a monitor's
+    // bus and level come from the state dir, and DDC is asked only for screens not seen before.
+    readonly property var dials: NiriConf.dials
+    property var level: Object.assign({}, NiriConf.levels)     // {output: 0..100}
+    // the screens as they are plugged in: connector and model (another monitor on the same port is new)
+    readonly property string screens: live.map(o => o.name + "=" + (o.make + " " + o.model).trim()).join(";")
+    readonly property bool ready: screens !== "" && Object.keys(Probe.has).length > 0
+    property string levelsFor: ""
+    onReadyChanged: findDials()
+    onScreensChanged: findDials()
+    function findDials() {
+        if (!ready) return;
+        if (NiriConf.dialsFor !== screens) { if (detecting !== screens) detectDials(); }
+        else if (levelsFor !== screens) readLevels();
+    }
+    property string detecting: ""
+    function detectDials() {
+        const want = screens, found = {};
+        detecting = want;
+        let left = (Probe.has.brightnessctl ? 1 : 0) + (Probe.has.ddcutil ? 1 : 0);
+        const done = () => {
+            if (--left > 0) return;
+            if (JSON.stringify(found) !== JSON.stringify(NiriConf.dials)) NiriConf.dials = found;
+            NiriConf.dialsFor = want;
+            NiriConf.levels = {};                       // new screens: their levels are read once below
+            NiriConf.keepDials();
+            root.detecting = "";
+            if (root.screens === want) root.readLevels();
+        };
+        if (!left) { left = 1; done(); return; }
         if (Probe.has.brightnessctl)
-            Run.read(["sh", "-c", "for d in /sys/class/backlight/*; do [ -e \"$d\" ] || continue; n=$(basename $d); "
-                                  + "c=$(ls -d $d/device/drm_dp_aux* 2>/dev/null; readlink -f $d/device 2>/dev/null); "
-                                  + "echo \"$n $(brightnessctl -d $n -m g) $(brightnessctl -d $n -m m)\"; done"], (code, out) => {
-                const b = Object.assign({}, root.bright);
-                // a backlight belongs to the built-in panel: eDP / LVDS / DSI
-                const panel = live.find(o => /^(eDP|LVDS|DSI)/.test(o.name));
-                for (const l of out.split("\n").filter(x => x)) {
-                    const [dev, cur, max] = l.split(" ");
-                    if (panel && !b[panel.name]) b[panel.name] = { kind: "backlight", dev: dev, value: Math.round(100 * (+cur) / Math.max(1, +max)) };
-                }
-                root.bright = b;
+            Run.read(["sh", "-c", "ls /sys/class/backlight 2>/dev/null"], (code, out) => {
+                // a backlight belongs to the built-in panel: eDP / LVDS / DSI; it wins over DDC there
+                const panel = root.live.find(o => /^(eDP|LVDS|DSI)/.test(o.name)), dev = out.split("\n").filter(x => x)[0];
+                if (panel && dev) found[panel.name] = { kind: "backlight", dev: dev };
+                done();
             });
         if (Probe.has.ddcutil)
-            Run.read(["sh", "-c", "ddcutil detect --brief 2>/dev/null | awk '/I2C bus:/ {bus=$3} /DRM connector:/ {print bus, $3}' | "
-                                  + "while read bus conn; do n=${bus#/dev/i2c-}; v=$(ddcutil --bus $n getvcp 10 --brief 2>/dev/null | awk '{print $4\"/\"$5}'); echo \"$n ${conn#card*-} $v\"; done"], (code, out) => {
-                const b = Object.assign({}, root.bright);
+            Run.read(["sh", "-c", "ddcutil detect --brief 2>/dev/null | awk '/I2C bus:/ {bus=$3} /DRM connector:/ {print bus, $3}'"], (code, out) => {
                 for (const l of out.split("\n").filter(x => x)) {
-                    const [bus, name, v] = l.split(" ");
-                    const m = (v || "").match(/(\d+)\/(\d+)/);
-                    if (m && !b[name]) b[name] = { kind: "ddc", dev: bus, value: Math.round(100 * (+m[1]) / Math.max(1, +m[2])) };
+                    const [bus, conn] = l.split(" "), name = String(conn).replace(/^card\d+-/, "");
+                    if (!found[name]) found[name] = { kind: "ddc", dev: bus.replace("/dev/i2c-", "") };
                 }
-                root.bright = b;
+                done();
             });
+    }
+    // a backlight is read each time (sysfs, free); a DDC monitor only while its level is not known yet
+    function readLevels() {
+        levelsFor = screens;
+        const ds = NiriConf.dials, ns = Object.keys(ds).filter(n => /^[\w.-]+$/.test(n) && /^[\w.-]+$/.test(ds[n].dev)
+                                                                && (ds[n].kind === "backlight" || NiriConf.levels[n] === undefined));
+        if (!ns.length) return;
+        Run.read(["sh", "-c", ns.map(n => ds[n].kind === "backlight"
+                    ? "echo " + n + " $(brightnessctl -d " + ds[n].dev + " -m g) $(brightnessctl -d " + ds[n].dev + " -m m)"
+                    : "echo " + n + " $(ddcutil --bus " + ds[n].dev + " getvcp 10 --brief 2>/dev/null | awk '{print $4, $5}')").join("; ")], (code, out) => {
+            const lv = Object.assign({}, root.level), kept = Object.assign({}, NiriConf.levels);
+            for (const l of out.split("\n")) {
+                const [n, cur, max] = l.split(" ");
+                if (!n || !(+max > 0)) continue;
+                lv[n] = Math.round(100 * (+cur) / +max);
+                if (ds[n] && ds[n].kind === "ddc") kept[n] = lv[n];
+            }
+            root.level = lv;
+            if (JSON.stringify(kept) !== JSON.stringify(NiriConf.levels)) { NiriConf.levels = kept; NiriConf.keepDials(); }
+        });
     }
     // the dial follows the slider at once; the screen is told after the hand rests (DDC is slow)
     property var pending: ({})
     function setBright(name, v) {
-        const b = Object.assign({}, bright);
-        b[name] = Object.assign({}, b[name], { value: v });
-        bright = b;
+        const lv = Object.assign({}, level); lv[name] = v; level = lv;
         const p = Object.assign({}, pending); p[name] = v; pending = p;
         brightTimer.restart();
     }
     Timer {
         id: brightTimer; interval: 250
         onTriggered: {
+            const kept = Object.assign({}, NiriConf.levels);
+            let ddc = false;
             for (const n in root.pending) {
-                const d = root.bright[n], v = root.pending[n];
+                const d = root.dials[n], v = root.pending[n];
                 if (!d) continue;
                 if (d.kind === "backlight") Run.sys(["brightnessctl", "-q", "-d", d.dev, "set", v + "%"], "Brightness");
-                else Run.sys(["ddcutil", "--bus", d.dev, "--noverify", "setvcp", "10", String(v)], "Brightness");
+                else { Run.sys(["ddcutil", "--bus", d.dev, "--noverify", "setvcp", "10", String(v)], "Brightness"); ddc = true; kept[n] = v; }
             }
             root.pending = {};
+            if (ddc) { NiriConf.levels = kept; NiriConf.keepDials(); }
         }
     }
 
@@ -157,14 +197,15 @@ Column {
                   root.setOut(name, Math.abs(n - s) < 0.001 ? { mode: m.mode } : { mode: m.mode, scale: n }, true);
               } },
             { t: "choice", title: "Refresh rate",
-              opts: o.modes.filter(m => m.w + "x" + m.h === size(w().mode)).sort((a, b) => b.hz - a.hz).map(m => [m.mode, root.hz(m.hz)]),
+              // opts as functions: SetRow reads them in its own binding, so a new mode changes this list, not every row
+              opts: () => o.modes.filter(m => m.w + "x" + m.h === size(w().mode)).sort((a, b) => b.hz - a.hz).map(m => [m.mode, root.hz(m.hz)]),
               get: () => w().mode, set: v => root.setOut(name, { mode: v }, true) },
             { t: "choice", title: "Scale", sub: "Larger makes everything bigger and less fits. Only steps that split this resolution into whole pixels",
-              opts: (() => {
+              opts: () => {
                   const list = scales(), now = scaleNow(), opts = list.map(s => [s, Math.round(s * 100) + "%"]);
                   if (list.indexOf(now) < 0) opts.push([now, Math.round(now * 100) + "%  ·  uneven, edges blur"]);
                   return opts;
-              })(),
+              },
               get: scaleNow, set: v => root.setOut(name, { scale: +v }, true) },
             { t: "seg", title: "Rotation",
               opts: [["normal", "None"], ["90", "90°"], ["180", "180°"], ["270", "270°"]],
@@ -177,9 +218,9 @@ Column {
         if (o.vrrOk) rows.push({ t: "seg", title: "Variable refresh rate", sub: "Fewer tears in games. When asked: only while a game or video wants it (some screens flicker with it on all the time)",
                                  opts: [["off", "Off"], ["auto", "When asked"], ["on", "Always"]],
                                  get: () => w().vrr, set: v => root.setOut(name, { vrr: v }, false) });
-        if (root.bright[name]) rows.push({ t: "slider", title: "Brightness", min: 1, max: 100, step: 1, fmt: v => Math.round(v) + "%",
-                                           sub: root.bright[name].kind === "ddc" ? "The monitor's own, over DDC/CI" : "",
-                                           get: () => root.bright[name] ? root.bright[name].value : 100, set: v => root.setBright(name, Math.round(v)) });
+        if (root.dials[name]) rows.push({ t: "slider", title: "Brightness", min: 1, max: 100, step: 1, fmt: v => Math.round(v) + "%",
+                                           sub: root.dials[name].kind === "ddc" ? "The monitor's own, over DDC/CI" : "",
+                                           get: () => root.level[name] !== undefined ? root.level[name] : 100, set: v => root.setBright(name, Math.round(v)) });
         if (live.length > 1) {
             rows.push({ t: "switch", title: "Main screen", sub: "Where the session starts, the bar when it is on one screen only, and new windows",
                         get: () => w().primary, set: v => { if (v) root.makeMain(name); else root.setOut(name, { primary: false }, false); } });

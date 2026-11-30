@@ -26,8 +26,20 @@ Column {
         }
         return best;
     }
-    readonly property var colA: wide ? groups.slice(0, cut) : groups
-    readonly property var colB: wide ? groups.slice(cut) : []
+    // the columns, set once a change has settled: a new page changes groups, wide and cut one after another, and
+    // each new array made the Repeaters below build every row again (three whole pages per click). Same groups
+    // in the same columns: nothing is rebuilt.
+    property var cols: []
+    readonly property var colA: cols.length ? cols[0] : []
+    function relayout() {
+        const next = wide ? [groups.slice(0, cut), groups.slice(cut)] : [groups];
+        const same = next.length === cols.length && next.every((c, i) => c.length === cols[i].length && c.every((g, j) => g === cols[i][j]));
+        if (!same) cols = next;
+    }
+    onGroupsChanged: Qt.callLater(relayout)
+    onWideChanged: Qt.callLater(relayout)
+    onCutChanged: Qt.callLater(relayout)
+    Component.onCompleted: relayout()
 
     // the row of a key (or a title), for search to scroll to it
     function rowItem(key) {
@@ -77,12 +89,12 @@ Column {
         width: parent.width
         spacing: Theme.px(56)
         Repeater {
-            model: root.wide ? [root.colA, root.colB] : [root.colA]
+            model: root.cols
             Column {
                 id: col
                 required property var modelData
                 required property int index
-                width: root.wide ? (root.width - Theme.px(56)) / 2 : root.width
+                width: root.cols.length > 1 ? (root.width - Theme.px(56)) / 2 : root.width
                 Repeater {
                     model: col.modelData
                     SetGroup {

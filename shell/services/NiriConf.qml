@@ -194,6 +194,27 @@ Singleton {
 
     // ── read from niri, for the Displays page ───────────────────────────
     property var outputsNow: []            // [{name, make, model, modes: [{w, h, hz, mode, preferred}], current, scale, vrr, vrrOk, transform, on, x, y, lw, lh}]
+    property string _outsJson: ""
+    // The screens' brightness dials: {output: {kind: "backlight" | "ddc", dev}}, found for the screens named in
+    // dialsFor (connector and model). On NVIDIA every DDC/CI exchange can hold the compositor for 65–165 ms
+    // (measured 2026-11-30: a frame probe on the desktop, `ddcutil getvcp` 6 times), so DDC is asked only when
+    // these screens are new and when the slider moves: the dials and the last DDC levels stay in the state dir.
+    property var dials: ({})
+    property string dialsFor: ""
+    property var levels: ({})              // {output: 0..100}, a DDC monitor's as last read or set
+    function keepDials() { dialsFile.setText(JSON.stringify({ for: dialsFor, dials: dials, levels: levels })); }
+    FileView {
+        id: dialsFile
+        path: Quickshell.statePath("displays.json")
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            try {
+                const d = JSON.parse(text());
+                root.dials = d.dials || {}; root.dialsFor = d.for || ""; root.levels = d.levels || {};
+            } catch (e) {}
+        }
+    }
     // on the window stand niri has one pretend screen; YOHAKU_HOST_NIRI (dev/nested.sh) is the desktop's own
     // niri, asked (read only) so the Displays page shows the real screens
     readonly property string hostSocket: Ui.dev ? Quickshell.env("YOHAKU_HOST_NIRI") || "" : ""
@@ -219,7 +240,9 @@ Singleton {
                                 lw: o.logical ? o.logical.width : (cur ? cur.w : 1920), lh: o.logical ? o.logical.height : (cur ? cur.h : 1080),
                                 size: o.physical_size || null });
                 }
-                root.outputsNow = list.sort((a, b) => a.name.localeCompare(b.name));
+                // the same answer again (each Displays page asks): no change, or every row of the page is built anew
+                const json = JSON.stringify(list.sort((a, b) => a.name.localeCompare(b.name)));
+                if (json !== root._outsJson) { root._outsJson = json; root.outputsNow = list; }
             }
         }
     }
