@@ -35,6 +35,12 @@ Singleton {
     // and survive a shell restart.
     function spawn(argv) { action("Spawn", { "command": argv }); }
 
+    // Where windows are (dots/WindowDots.qml reads it): bumped when windows open, close, move, resize or
+    // change focus, not on a title change.
+    property int geometry: 0
+    function windowsOn(wsId) { const l = []; for (const id in _win) if (_win[id].workspace_id === wsId) l.push(_win[id]); return l; }
+    function activeWindowOf(wsId) { const w = _ws[wsId]; return w ? w.active_window_id : null; }
+
     // Windows on demand (the launcher reads this when it opens; nothing binds to it, so title churn is free).
     function windowList() {
         const out = [];
@@ -86,7 +92,7 @@ Singleton {
         switch (kind) {
         case "WorkspacesChanged":
             _ws = {}; for (const w of d.workspaces) _ws[w.id] = w;
-            _publishWorkspaces(); break;
+            _publishWorkspaces(); geometry++; break;
         case "WorkspaceActivated": {
             const t = _ws[d.id]; if (!t) break;
             for (const id in _ws) {
@@ -94,14 +100,16 @@ Singleton {
                 if (w.output === t.output) w.is_active = w.id === d.id;
                 if (d.focused) w.is_focused = w.id === d.id;
             }
-            _publishWorkspaces(); break;
+            _publishWorkspaces(); geometry++; break;
         }
+        case "WorkspaceActiveWindowChanged":
+            if (_ws[d.workspace_id]) { _ws[d.workspace_id].active_window_id = d.active_window_id; geometry++; } break;
         case "WorkspaceUrgencyChanged":
             if (_ws[d.id]) { _ws[d.id].is_urgent = d.urgent; _publishWorkspaces(); } break;
         case "WindowsChanged": {
             _win = {}; let f = -1;
             for (const w of d.windows) { _win[w.id] = w; if (w.is_focused) f = w.id; }
-            focusedWindowId = f; _publishWorkspaces(); _publishFocus(); break;
+            focusedWindowId = f; _publishWorkspaces(); _publishFocus(); geometry++; break;
         }
         case "WindowOpenedOrChanged": {
             const w = d.window, old = _win[w.id];
@@ -109,14 +117,21 @@ Singleton {
             if (w.is_focused) { for (const id in _win) if (+id !== w.id) _win[id].is_focused = false; focusedWindowId = w.id; }
             if (!old || old.workspace_id !== w.workspace_id) _publishWorkspaces();
             if (w.id === focusedWindowId) _publishFocus();
+            if (!old || old.workspace_id !== w.workspace_id || old.is_focused !== w.is_focused || old.is_floating !== w.is_floating
+                || JSON.stringify(old.layout) !== JSON.stringify(w.layout)) geometry++;
             break;
         }
         case "WindowClosed":
             delete _win[d.id];
             if (d.id === focusedWindowId) focusedWindowId = -1;
-            _publishWorkspaces(); _publishFocus(); break;
+            _publishWorkspaces(); _publishFocus(); geometry++; break;
         case "WindowFocusChanged":
-            focusedWindowId = d.id === null ? -1 : d.id; _publishFocus(); break;
+            focusedWindowId = d.id === null ? -1 : d.id;
+            for (const id in _win) _win[id].is_focused = +id === focusedWindowId;
+            _publishFocus(); geometry++; break;
+        case "WindowLayoutsChanged":
+            for (const ch of d.changes) if (_win[ch[0]]) _win[ch[0]].layout = ch[1];
+            geometry++; break;
         case "WindowUrgencyChanged":
             if (_win[d.id]) _win[d.id].is_urgent = d.urgent; break;
         case "KeyboardLayoutsChanged":

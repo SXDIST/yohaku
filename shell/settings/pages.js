@@ -337,6 +337,9 @@ const PAGES = [
         { t: "seg", key: "corners", title: "Corners", sub: "Yohaku is square; rounded for those who like them", opts: [[0, "Square"], [4, "4 px"], [8, "8 px"], [12, "12 px"]], kw: "radius rounded" },
         { t: "switch", key: "shadows", title: "Shadows", sub: "Soft, under every window" },
         { t: "slider", key: "inactiveOpacity", title: "Windows without focus", sub: "See-through a little, so the focused one stands out", min: 0.6, max: 1, step: 0.05, fmt: pct, kw: "opacity transparent dim inactive" },
+        { t: "seg", key: "inactiveDots", title: "Dots over the others", sub: "Windows without focus fade into a dot screen, like the covers and wallpaper", opts: [["off", "Off"], ["edges", "At the edges"], ["even", "All over"]], kw: "dim dither halftone inactive unfocused pattern" },
+        { t: "seg", key: "inactiveDotsTone", title: "Dots", sub: "Dark sinks the window, bone veils it", opts: [["dark", "Dark"], ["bone", "Bone"]], when: (P, S) => P.data.inactiveDots !== "off", kw: "dim colour color" },
+        { t: "slider", key: "inactiveDotsAmount", title: "How many dots", min: 0.25, max: 1, step: 0.05, fmt: pct, when: (P, S) => P.data.inactiveDots !== "off", kw: "dim density strength" },
     ] },
     { title: "Behaviour", rows: [
         { t: "choice", key: "hotCorner", title: "Hot corner", sub: "Pushing the pointer into it opens the overview", opts: [["top-left", "Top left"], ["top-right", "Top right"], ["bottom-left", "Bottom left"], ["bottom-right", "Bottom right"], ["off", "Off"]] },

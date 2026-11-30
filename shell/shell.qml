@@ -9,6 +9,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.bar
+import qs.dots
 import qs.capture
 import qs.hotkeys
 import qs.launcher
@@ -45,6 +46,11 @@ ShellRoot {
             id: perScreen
             required property var modelData
             Wallpaper { screen: perScreen.modelData }
+            // Settings → Windows → Dots over the others: a layer over the windows, only while it is on
+            LazyLoader {
+                active: Prefs.data.inactiveDots === "edges" || Prefs.data.inactiveDots === "even"
+                WindowDots { screen: perScreen.modelData }
+            }
             // Settings → Bar → On every screen, or only on the main one (Displays → Main screen, else the first)
             LazyLoader {
                 active: Prefs.data.barScreensAll || perScreen.modelData.name === Ui.mainScreen
