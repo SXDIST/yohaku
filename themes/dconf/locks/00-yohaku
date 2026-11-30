@@ -1,0 +1,10 @@
+/org/gnome/desktop/interface/font-name
+/org/gnome/desktop/interface/document-font-name
+/org/gnome/desktop/interface/monospace-font-name
+/org/gnome/desktop/interface/font-antialiasing
+/org/gnome/desktop/interface/font-hinting
+/org/gnome/desktop/interface/color-scheme
+/org/gnome/desktop/interface/gtk-theme
+/org/gnome/desktop/interface/cursor-theme
+/org/gnome/desktop/interface/cursor-size
+/org/gnome/desktop/interface/icon-theme

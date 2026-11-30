@@ -1,0 +1,162 @@
+/* Yohaku for GTK 4 and libadwaita (1.10). Loaded as the user stylesheet of the Yohaku session only
+   (session/sync-config-home links it into that session's XDG_CONFIG_HOME/gtk-4.0/).
+   Approach: libadwaita's own colour variables (the documented way to recolour it), then a few
+   shape rules: square corners, hairlines, the active state inverted (bone fill, black text). */
+
+:root {
+  --window-bg-color: #0b0a09;
+  --window-fg-color: #cdc4ba;
+  --view-bg-color: #000000;
+  --view-fg-color: #cdc4ba;
+  --headerbar-bg-color: #0b0a09;
+  --headerbar-fg-color: #cdc4ba;
+  --headerbar-border-color: rgb(205 196 186 / 16%);
+  --headerbar-backdrop-color: #0b0a09;
+  --headerbar-shade-color: rgb(205 196 186 / 12%);
+  --headerbar-darker-shade-color: rgb(205 196 186 / 16%);
+  --sidebar-bg-color: #0b0a09;
+  --sidebar-fg-color: #cdc4ba;
+  --sidebar-backdrop-color: #0b0a09;
+  --sidebar-border-color: rgb(205 196 186 / 16%);
+  --sidebar-shade-color: rgb(205 196 186 / 10%);
+  --secondary-sidebar-bg-color: #0b0a09;
+  --secondary-sidebar-fg-color: #cdc4ba;
+  --secondary-sidebar-backdrop-color: #0b0a09;
+  --secondary-sidebar-border-color: rgb(205 196 186 / 16%);
+  --secondary-sidebar-shade-color: rgb(205 196 186 / 10%);
+  --card-bg-color: rgb(205 196 186 / 4%);
+  --card-fg-color: #cdc4ba;
+  --card-shade-color: rgb(205 196 186 / 16%);
+  --dialog-bg-color: #131211;
+  --dialog-fg-color: #cdc4ba;
+  --popover-bg-color: #131211;
+  --popover-fg-color: #cdc4ba;
+  --popover-shade-color: rgb(0 0 0 / 50%);
+  --thumbnail-bg-color: #131211;
+  --thumbnail-fg-color: #cdc4ba;
+  --shade-color: rgb(0 0 0 / 50%);
+  --scrollbar-outline-color: rgb(0 0 0 / 60%);
+  --border-color: rgb(205 196 186 / 16%);
+
+  --accent-bg-color: #cdc4ba;
+  --accent-fg-color: #0b0a09;
+  --accent-color: #cdc4ba;
+  --destructive-bg-color: #c8553d;
+  --destructive-fg-color: #0b0a09;
+  --destructive-color: #d8705a;
+  --success-bg-color: #8a9a7b;
+  --success-fg-color: #0b0a09;
+  --success-color: #a7b39a;
+  --warning-bg-color: #c4b28a;
+  --warning-fg-color: #0b0a09;
+  --warning-color: #d6c49c;
+  --error-bg-color: #c8553d;
+  --error-fg-color: #0b0a09;
+  --error-color: #d8705a;
+
+  --window-radius: 0px;
+  --document-font-family: "Geologica";
+  --monospace-font-family: "Geist Mono";
+}
+
+/* Same colours under the pre-1.6 names, for plain GTK 4 apps and older libadwaita. */
+@define-color window_bg_color #0b0a09;
+@define-color window_fg_color #cdc4ba;
+@define-color view_bg_color #000000;
+@define-color view_fg_color #cdc4ba;
+@define-color headerbar_bg_color #0b0a09;
+@define-color headerbar_fg_color #cdc4ba;
+@define-color headerbar_border_color alpha(#cdc4ba, 0.16);
+@define-color headerbar_backdrop_color #0b0a09;
+@define-color sidebar_bg_color #0b0a09;
+@define-color sidebar_fg_color #cdc4ba;
+@define-color sidebar_backdrop_color #0b0a09;
+@define-color card_bg_color alpha(#cdc4ba, 0.04);
+@define-color card_fg_color #cdc4ba;
+@define-color dialog_bg_color #131211;
+@define-color dialog_fg_color #cdc4ba;
+@define-color popover_bg_color #131211;
+@define-color popover_fg_color #cdc4ba;
+@define-color accent_bg_color #cdc4ba;
+@define-color accent_fg_color #0b0a09;
+@define-color accent_color #cdc4ba;
+@define-color destructive_bg_color #c8553d;
+@define-color destructive_fg_color #0b0a09;
+@define-color destructive_color #d8705a;
+@define-color borders alpha(#cdc4ba, 0.16);
+
+/* type: GTK 4 takes its settings from the portal, which runs outside the session with AngelOS's values
+   (Pixeloid Sans 13.5), above settings.ini and the session's dconf layer. CSS wins over both: family and size here. */
+window, popover, tooltip, dialog { font-family: "Geologica"; font-size: 11pt; }
+textview.monospace, .monospace, terminal { font-family: "Geist Mono"; }
+.title-1, .title-2, .title-3, .large-title { font-family: "Literata"; font-weight: 300; }
+.caption-heading, preferencesgroup label.heading, .navigation-sidebar .heading {
+  font-size: 0.8em; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: rgb(205 196 186 / 46%);
+}
+
+/* shape: square everywhere, no drop shadows on controls */
+* { border-radius: 0; }
+button, entry, spinbutton, dropdown > button, combobox > box > button { box-shadow: none; }
+
+button { background-color: rgb(205 196 186 / 7%); }
+button:hover { background-color: rgb(205 196 186 / 12%); }
+button:active, button:checked { background-color: rgb(205 196 186 / 18%); }
+button.flat, headerbar button, .toolbar button, .linked > button.flat { background-color: transparent; }
+button.flat:hover, headerbar button:hover { background-color: rgb(205 196 186 / 8%); }
+button.suggested-action, button.default {
+  background-color: #cdc4ba; color: #0b0a09;
+}
+button.suggested-action:hover { background-color: #ddd5cc; }
+button.destructive-action { background-color: transparent; color: #d8705a; box-shadow: inset 0 0 0 1px rgb(200 85 61 / 60%); }
+
+entry, spinbutton, .search-entry, searchbar entry {
+  background-color: rgb(205 196 186 / 4%);
+  box-shadow: inset 0 0 0 1px rgb(205 196 186 / 16%);
+}
+entry:focus-within, spinbutton:focus-within { box-shadow: inset 0 0 0 1px #cdc4ba; outline: none; }
+
+/* focus ring: one bone hairline */
+:focus-visible { outline: 1px solid #cdc4ba; outline-offset: 2px; }
+
+/* switch: hairline track, square knob; on = filled bone, black knob */
+switch { background-color: transparent; box-shadow: inset 0 0 0 1px rgb(205 196 186 / 46%); }
+switch > slider { background-color: rgb(205 196 186 / 46%); box-shadow: none; margin: 4px; }
+switch:checked { background-color: #cdc4ba; box-shadow: none; }
+switch:checked > slider { background-color: #0b0a09; }
+
+checkbutton check, checkbutton radio, check, radio {
+  background-color: transparent; box-shadow: inset 0 0 0 1px rgb(205 196 186 / 46%); color: #0b0a09;
+}
+check:checked, radio:checked { background-color: #cdc4ba; box-shadow: none; }
+
+/* scale / progress: 1px rail, 3px fill, tick as the knob */
+scale trough, progressbar trough { min-height: 1px; background-color: rgb(205 196 186 / 16%); }
+scale highlight, progressbar progress { min-height: 3px; background-color: #cdc4ba; }
+scale slider { min-width: 3px; min-height: 14px; margin: -7px 0; background-color: #cdc4ba; box-shadow: none; border: none; }
+
+/* lists and cards: hairline-separated, no floating shadows */
+.boxed-list, .card, list.boxed-list { box-shadow: 0 0 0 1px rgb(205 196 186 / 16%); background-color: rgb(205 196 186 / 3%); }
+/* the shell's lifts: 5 % under the pointer, 9 % for the current one (Theme.hover / Theme.press) */
+row:selected, .navigation-sidebar row:selected { background-color: rgb(205 196 186 / 9%); }
+.navigation-sidebar row:hover:not(:selected) { background-color: rgb(205 196 186 / 5%); }
+.navigation-sidebar row:selected { box-shadow: inset 2px 0 #cdc4ba; }
+
+popover > contents, popover.menu > contents, .osd, toast { box-shadow: 0 0 0 1px rgb(205 196 186 / 16%), 0 8px 24px rgb(0 0 0 / 50%); }
+tooltip { background-color: #131211; color: #cdc4ba; box-shadow: 0 0 0 1px rgb(205 196 186 / 16%); }
+
+tabbar tab:selected, notebook > header tab:checked { box-shadow: inset 0 -1px #cdc4ba; }
+selection, text selection, label selection { background-color: #cdc4ba; color: #0b0a09; }
+
+/* Files (Nautilus 51). Its icons come from the Yohaku icon theme (themes/icons): bone lines, so no drop shadow
+   under them; thumbnails stay pictures. A selected item: the 9 % lift and a hairline box, as in Strata. */
+.nautilus-grid-view gridview > child.activatable:hover,
+.nautilus-list-view columnview > listview > row.activatable:hover { background-color: rgb(205 196 186 / 5%); }
+.nautilus-grid-view gridview > child:selected,
+.nautilus-list-view columnview > listview > row:selected { background-color: rgb(205 196 186 / 9%); }
+.nautilus-grid-view gridview > child:selected { box-shadow: inset 0 0 0 1px rgb(205 196 186 / 58%); }
+.nautilus-list-view columnview > listview > row:selected { box-shadow: inset 2px 0 #cdc4ba; }
+.nautilus-image:not(.file-thumbnail) { filter: none; }
+.nautilus-image.file-thumbnail { box-shadow: 0 0 0 1px rgb(205 196 186 / 16%); }
+.nautilus-list-view .numeric { font-family: "Geist Mono"; font-size: 0.9em; }
+.nautilus-list-view columnview > header > button { font-size: 0.8em; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; }
+.nautilus-path-button.current-dir label { font-weight: 500; }

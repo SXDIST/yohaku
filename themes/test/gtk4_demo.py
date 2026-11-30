@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""A libadwaita window with the usual widgets, for theme previews. NON_UNIQUE: never talks to another instance."""
+import sys, gi
+gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
+from gi.repository import Gtk, Adw, Gio
+
+def build(app):
+    win = Adw.ApplicationWindow(application=app, title="Yohaku · GTK 4 / libadwaita", default_width=1400, default_height=900)
+    tv = Adw.ToolbarView()
+    hb = Adw.HeaderBar(); hb.pack_start(Gtk.Button(icon_name="go-previous-symbolic"))
+    hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic"))
+    tv.add_top_bar(hb)
+    split = Gtk.Paned(position=300)
+    side = Gtk.ListBox(css_classes=["navigation-sidebar"])
+    for t in ["Overview", "Network", "Bluetooth", "Sound", "Appearance"]:
+        side.append(Gtk.Label(label=t, xalign=0, margin_top=8, margin_bottom=8, margin_start=8))
+    side.select_row(side.get_row_at_index(3))
+    split.set_start_child(side)
+    page = Adw.PreferencesPage()
+    title = Gtk.Label(label="Sound", xalign=0, css_classes=["title-1"], margin_start=12)
+    g0 = Adw.PreferencesGroup(); g0.add(title); page.add(g0)
+    g = Adw.PreferencesGroup(title="Output", description="Where the sound goes")
+    sw = Adw.SwitchRow(title="Night light", subtitle="From 21:00"); sw.set_active(True); g.add(sw)
+    g.add(Adw.SwitchRow(title="Do not disturb", subtitle="Off"))
+    g.add(Adw.EntryRow(title="Device name", text="FiiO K7"))
+    combo = Adw.ComboRow(title="Profile", model=Gtk.StringList.new(["Stereo · 24 bit / 96 kHz", "Analog"])); g.add(combo)
+    page.add(g)
+    g2 = Adw.PreferencesGroup(title="Controls")
+    box = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6)
+    box.append(Gtk.Button(label="Apply", css_classes=["suggested-action"]))
+    box.append(Gtk.Button(label="Cancel"))
+    box.append(Gtk.Button(label="Reset", css_classes=["destructive-action"]))
+    box.append(Gtk.Button(label="Flat", css_classes=["flat"]))
+    c1 = Gtk.CheckButton(label="Check", active=True); box.append(c1); box.append(Gtk.CheckButton(label="Off"))
+    r1 = Gtk.CheckButton(label="Radio A", active=True); r2 = Gtk.CheckButton(label="Radio B", group=r1); box.append(r1); box.append(r2)
+    g2.add(box)
+    sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1); sc.set_value(64); sc.set_hexpand(True)
+    g2.add(sc)
+    pb = Gtk.ProgressBar(fraction=0.38, margin_top=12); g2.add(pb)
+    e = Gtk.SearchEntry(placeholder_text="Search…", margin_top=12); g2.add(e)
+    tvw = Gtk.TextView(css_classes=["monospace"], margin_top=12); tvw.get_buffer().set_text("monospace: Geist Mono 0123456789 — кириллица"); g2.add(tvw)
+    page.add(g2)
+    split.set_end_child(page)
+    tv.set_content(split)
+    win.set_content(tv); win.present()
+
+app = Adw.Application(application_id="dev.yohaku.ThemePreview4", flags=Gio.ApplicationFlags.NON_UNIQUE)
+app.connect("activate", build); app.run(sys.argv[:1])

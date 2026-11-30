@@ -1,0 +1,16 @@
+; qt6ct for the Yohaku session. session/sync-config-home writes this to <session XDG_CONFIG_HOME>/qt6ct/qt6ct.conf
+; with @QT6CT@ replaced by that folder (qt6ct only takes absolute paths). colors/ and qss/ there are links
+; to themes/qt6ct/, so the qt6ct GUI lists the Yohaku scheme and sheet.
+[Appearance]
+custom_palette=true
+color_scheme_path=@QT6CT@/colors/yohaku.conf
+icon_theme=Papirus-Dark
+standard_dialogs=xdgdesktopportal
+style=Fusion
+
+[Fonts]
+general="Geologica,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+fixed="Geist Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+
+[Interface]
+stylesheets=@QT6CT@/qss/yohaku.qss

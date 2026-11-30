@@ -1,0 +1,165 @@
+/* Yohaku over Strata. Loaded above every stylesheet Strata ships (upstream docs/themes.md, "User
+   stylesheet"), re-read live when it changes. Colours come from yohaku.toml through the @strata_* names;
+   corner_roundness = 0, element_glow = false and file_icon_colors = "theme" are set in settings.toml by
+   session/sync-config-home. Class names are Strata 1.2's; they are not a stable interface.
+
+   The shell's rules: the pointer lifts a row by 5 % ink, the current one by 9 % with a 2 px bone mark at its
+   left edge; hairlines at 16 %; numbers in Geist Mono; section labels small, tracked, uppercase. */
+
+/* ---- rows under the pointer, selected, on the open path ---------------------------------------- */
+.file-list row:hover:not(:selected),
+.file-list-mode row:hover:not(:selected),
+.sidebar-row:hover,
+.sidebar-device:hover {
+    background: alpha(@strata_text, 0.05);
+}
+.file-list row:selected,
+.file-list-mode row:selected,
+.preview-archive-list row:selected,
+.sidebar-row.active,
+.sidebar-row.active:hover,
+.sidebar-device.active,
+.sidebar-device.active:hover {
+    background: alpha(@strata_text, 0.09);
+    box-shadow: inset 2px 0 0 @strata_accent;
+    color: @strata_text;
+}
+.file-list row:selected:hover,
+.file-list-mode row:selected:hover,
+.directory-column:not(:focus-within) .file-list:not(.context-selection) row:selected:hover,
+.file-list-mode:not(:focus-within):not(.context-selection) row:selected:hover,
+.keyboard-navigation .file-list row:selected:hover,
+.keyboard-navigation .file-list-mode row:selected:hover {
+    background: alpha(@strata_text, 0.12);
+}
+/* a selection in a column that does not have the keyboard: the mark goes faint */
+.directory-column:not(:focus-within) .file-list:not(.context-selection) row:selected,
+.file-list-mode:not(:focus-within):not(.context-selection) row:selected {
+    background: alpha(@strata_text, 0.07);
+    box-shadow: inset 2px 0 0 alpha(@strata_accent, 0.58);
+}
+/* the folders the open one sits in (Columns) */
+.file-list .file-row.active-path,
+.file-list .file-row.active-path.active-parent,
+.file-list row:hover .file-row.active-path.active-parent,
+.directory-column:not(:focus-within) .file-list row:selected .file-row.active-parent,
+.file-list row:selected .file-row.active-path.active-parent,
+.directory-column:not(:focus-within) .file-list:not(.context-selection) row:selected:not(:hover) .file-row.active-path:not(.active-parent),
+.keyboard-navigation .directory-column:not(:focus-within) .file-list:not(.context-selection) row:selected .file-row.active-path:not(.active-parent) {
+    background: transparent;
+}
+.peek-open .file-list .file-row.peek-anchor { background: alpha(@strata_text, 0.05); }
+.drop-destination,
+.file-row.drop-destination,
+.sidebar-row.drop-destination:hover { background: alpha(@strata_text, 0.09); box-shadow: inset 0 0 0 1px @strata_accent; }
+
+/* the keyboard cursor and Enter's target: a hairline box, not a bright ring */
+.keyboard-navigation .file-list:focus-within .file-row.keyboard-cursor:not(.filter-result),
+.file-list row:focus-within .file-row.filter-result,
+.file-row.enter-target,
+.list-row.enter-target,
+.icons-card.enter-target {
+    outline: 1px solid alpha(@strata_text, 0.58);
+    outline-offset: -1px;
+}
+
+/* sidebar icons: faint, bone on the current place */
+.sidebar-row image { color: alpha(@strata_text, 0.58); }
+.sidebar-row:hover image { color: alpha(@strata_text, 0.72); }
+.sidebar-row.active image,
+.sidebar-device.active .sidebar-row image { color: @strata_accent; }
+
+/* ---- numbers in Geist Mono, without the grey pill ------------------------------------------- */
+.file-size,
+.list-metadata-cell,
+.icons-card-details,
+.preview-metadata,
+.preview-media-time,
+.preview-audio-time,
+.preview-video-time,
+.preview-archive-size,
+.preview-archive-count {
+    font-family: "Geist Mono", monospace;
+    font-size: 0.86em;
+}
+.file-list .file-row.active-path .file-size,
+.file-list row:selected .file-size { background: transparent; color: @strata_dim_text; }
+.file-list .file-row.active-path .file-chevron { color: @strata_dim_text; opacity: 0.6; }
+.file-list .file-row.active-path.active-parent .file-chevron,
+.file-list row:selected .file-chevron { color: @strata_text; }
+
+/* ---- section labels ---------------------------------------------------------------------- */
+.sidebar-heading,
+.sidebar-heading-toggle label,
+.preview-details-eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    color: alpha(@strata_text, 0.58);
+}
+
+/* ---- menus: the same lift as rows, a hairline under the keyboard, shortcuts set as keys ------ */
+.actions-context-popover modelbutton:hover,
+.actions-context-popover modelbutton:selected,
+.actions-context-popover modelbutton:focus-visible,
+.actions-context-popover button.model:hover,
+.actions-context-popover button.model:selected,
+.actions-context-popover button.model:focus-visible,
+.item-context-option:hover,
+.item-context-option:focus-visible,
+.folder-context-option:hover,
+.folder-context-option:focus-visible,
+text > popover.menu modelbutton:hover,
+text > popover.menu modelbutton:focus-visible,
+textview > popover.menu modelbutton:hover,
+textview > popover.menu modelbutton:focus-visible {
+    background: alpha(@strata_text, 0.05);
+}
+.actions-context-popover modelbutton:active,
+.actions-context-popover button.model:active,
+.item-context-option:active,
+.folder-context-option:active,
+text > popover.menu modelbutton:active { background: alpha(@strata_text, 0.09); }
+.actions-context-popover modelbutton:focus-visible,
+.actions-context-popover button.model:focus-visible,
+.item-context-option:focus-visible,
+.folder-context-option:focus-visible,
+text > popover.menu modelbutton:focus-visible,
+textview > popover.menu modelbutton:focus-visible {
+    outline: 1px solid alpha(@strata_text, 0.58);
+}
+.actions-context-popover accelerator,
+.item-context-shortcut,
+.folder-context-shortcut,
+text > popover.menu accelerator,
+textview > popover.menu accelerator {
+    font-family: "Geist Mono", monospace;
+    font-size: 0.8em;
+    color: alpha(@strata_text, 0.58);
+}
+.item-context-title { color: @strata_text; font-weight: 500; }
+.actions-context-popover separator,
+.folder-context-menu separator,
+.item-context-menu separator { background: alpha(@strata_text, 0.07); }
+
+/* ---- Icons view: the pointer lifts the picture by 5 %, a selection is 9 % with a hairline box; the
+   selected name stays inverted (bone, black text), the shell's active state --------------------- */
+.file-icons > child .icons-card.content-hover .icons-card-icon-frame { background: alpha(@strata_text, 0.05); }
+.file-icons > child .icons-card.content-hover .icons-card-label { background: transparent; }
+.file-icons > child:selected .icons-card-icon-frame,
+.keyboard-navigation .file-icons > child:selected .icons-card.content-hover .icons-card-icon-frame {
+    background: alpha(@strata_text, 0.09);
+    outline: 1px solid alpha(@strata_text, 0.58);
+}
+.file-icons > child:selected .icons-card.content-hover .icons-card-icon-frame { background: alpha(@strata_text, 0.12); }
+
+/* ---- Settings: the current section marked like the shell's own Settings; a chosen segment inverted */
+.settings-navigation button:hover { background: alpha(@strata_text, 0.05); }
+.settings-navigation button.settings-nav-active,
+.settings-navigation button.settings-nav-active:hover {
+    background: alpha(@strata_text, 0.09);
+    box-shadow: inset 2px 0 0 @strata_accent;
+}
+.segmented-control-option:checked { background: @strata_accent; color: @strata_bg; }
+.segmented-control-option:checked:hover { color: @strata_bg; }
+.segmented-control-option:active { background: alpha(@strata_text, 0.72); }
+.segmented-control-option:focus-visible { outline: 1px solid alpha(@strata_text, 0.58); outline-offset: -1px; }

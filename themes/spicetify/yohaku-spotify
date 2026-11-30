@@ -1,0 +1,19 @@
+#!/bin/sh
+# Spotify for the Yohaku session: the Spicetify-patched copy made by setup.sh, Wayland-native.
+# The session's spotify-launcher.desktop (written by session/sync-config-home) points here, so the
+# launcher, spotify: links and the bar all open this copy; AngelOS keeps its own.
+#
+# First run, and the first run after spotify-launcher has updated Spotify, (re)build the copy (a few
+# seconds); otherwise this costs one stat. Without a usable copy, the normal Spotify starts instead.
+here=$(dirname "$(readlink -f "$0")")
+home=${YOHAKU_SPOTIFY_HOME:-$HOME/.local/share/yohaku/spotify}
+"$here/setup.sh" --if-needed >/dev/null 2>&1 || echo "yohaku-spotify: setup.sh failed; run it by hand to see why" >&2
+if ! [ -x "$home/spotify" ] || ! [ -f "$home/.yohaku-source" ]; then
+  exec spotify-launcher "$@"
+fi
+# a link (the desktop entry's %U) goes to Spotify as --uri=, the way spotify-launcher hands it over
+for a; do
+  shift
+  case $a in spotify:*|https://open.spotify.com/*) set -- "$@" "--uri=$a" ;; *) set -- "$@" "$a" ;; esac
+done
+exec "$home/spotify" --enable-features=UseOzonePlatform,WaylandWindowDecorations --ozone-platform=wayland "$@"

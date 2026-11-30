@@ -1,0 +1,15 @@
+# Yohaku session: values that sit above your normal dconf, read-only and locked (locks/00-yohaku).
+# session/sync-config-home compiles this folder; the session points DCONF_PROFILE at the result, so only
+# apps started in Yohaku see it. Every other key still comes from (and is saved to) your usual dconf.
+
+[org/gnome/desktop/interface]
+font-name='Geologica 11'
+document-font-name='Literata 12'
+monospace-font-name='Geist Mono 11'
+font-antialiasing='grayscale'
+font-hinting='slight'
+color-scheme='prefer-dark'
+gtk-theme='adw-gtk3-dark'
+cursor-theme='phinger-cursors-light'
+cursor-size=24
+icon-theme='Yohaku'

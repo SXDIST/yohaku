@@ -1,0 +1,17 @@
+# Yohaku for Strata (Settings → Appearance → Your themes). The shell's colours: black view, the panel
+# black, bone ink, one signal colour. The shape, glow and the rest are in style.css.
+name = "Yohaku"
+background = "#000000"
+surface = "#0b0a09"
+muted = "#131211"
+highlight = "#cdc4ba17"      # ink at 9 %: the pressed lift
+border = "#cdc4ba29"         # ink at 16 %: hairlines
+text = "#cdc4ba"
+dim_text = "#7d776f"           # ink at 58 % on the panel black
+accent = "#cdc4ba"
+danger = "#c8553d"
+syntax_keyword = "#cdc4ba"
+syntax_string = "#a8a097"
+syntax_constant = "#d8705a"
+syntax_type = "#b9b0a6"
+syntax_preprocessor = "#8c857e"

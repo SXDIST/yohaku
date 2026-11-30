@@ -1,0 +1,76 @@
+/* Yohaku for GTK 3. Theme: adw-gtk3-dark (installed; set with GTK_THEME by the Yohaku session),
+   recoloured through its libadwaita-style named colours, then the same shape rules as gtk-4.0/gtk.css.
+   GTK 3 CSS has no modern rgb() syntax, so alpha() is used. */
+
+@define-color window_bg_color #0b0a09;
+@define-color window_fg_color #cdc4ba;
+@define-color view_bg_color #000000;
+@define-color view_fg_color #cdc4ba;
+@define-color headerbar_bg_color #0b0a09;
+@define-color headerbar_fg_color #cdc4ba;
+@define-color headerbar_border_color alpha(#cdc4ba, 0.16);
+@define-color headerbar_backdrop_color #0b0a09;
+@define-color headerbar_shade_color alpha(#cdc4ba, 0.12);
+@define-color sidebar_bg_color #0b0a09;
+@define-color sidebar_fg_color #cdc4ba;
+@define-color sidebar_backdrop_color #0b0a09;
+@define-color sidebar_shade_color alpha(#cdc4ba, 0.10);
+@define-color card_bg_color alpha(#cdc4ba, 0.04);
+@define-color card_fg_color #cdc4ba;
+@define-color card_shade_color alpha(#cdc4ba, 0.16);
+@define-color dialog_bg_color #131211;
+@define-color dialog_fg_color #cdc4ba;
+@define-color popover_bg_color #131211;
+@define-color popover_fg_color #cdc4ba;
+@define-color shade_color alpha(black, 0.5);
+@define-color scrollbar_outline_color alpha(black, 0.6);
+@define-color accent_bg_color #cdc4ba;
+@define-color accent_fg_color #0b0a09;
+@define-color accent_color #cdc4ba;
+@define-color destructive_bg_color #c8553d;
+@define-color destructive_fg_color #0b0a09;
+@define-color destructive_color #d8705a;
+@define-color success_bg_color #8a9a7b;
+@define-color success_fg_color #0b0a09;
+@define-color success_color #a7b39a;
+@define-color warning_bg_color #c4b28a;
+@define-color warning_fg_color #0b0a09;
+@define-color warning_color #d6c49c;
+@define-color error_bg_color #c8553d;
+@define-color error_fg_color #0b0a09;
+@define-color error_color #d8705a;
+@define-color borders alpha(#cdc4ba, 0.16);
+
+/* type: the session's dconf layer (themes/dconf) already gives GTK 3 Geologica 11; this keeps it if run elsewhere */
+window, menu, popover, tooltip, .csd { font-family: "Geologica"; }
+textview.monospace, .monospace, terminal, vte-terminal { font-family: "Geist Mono"; }
+
+/* shape */
+* { border-radius: 0; }
+button, entry, spinbutton, combobox button { box-shadow: none; }
+button { background-image: none; background-color: alpha(#cdc4ba, 0.07); border-color: transparent; }
+button:hover { background-color: alpha(#cdc4ba, 0.12); }
+button:active, button:checked { background-color: alpha(#cdc4ba, 0.18); }
+button.flat, headerbar button, .titlebar button { background-color: transparent; }
+button.flat:hover, headerbar button:hover { background-color: alpha(#cdc4ba, 0.08); }
+button.suggested-action, button.default { background-color: #cdc4ba; color: #0b0a09; }
+button.destructive-action { background-color: transparent; color: #d8705a; box-shadow: inset 0 0 0 1px alpha(#c8553d, 0.6); }
+
+entry, spinbutton:not(.vertical) { background-color: alpha(#cdc4ba, 0.04); border-color: alpha(#cdc4ba, 0.16); box-shadow: none; }
+entry:focus, spinbutton:focus { border-color: #cdc4ba; box-shadow: none; }
+
+switch { background-color: transparent; border: 1px solid alpha(#cdc4ba, 0.46); }
+switch slider { background-color: alpha(#cdc4ba, 0.46); border: none; box-shadow: none; }
+switch:checked { background-color: #cdc4ba; border-color: #cdc4ba; }
+switch:checked slider { background-color: #0b0a09; }
+
+check, radio { background-image: none; background-color: transparent; border: 1px solid alpha(#cdc4ba, 0.46); box-shadow: none; color: #0b0a09; }
+check:checked, radio:checked { background-color: #cdc4ba; border-color: #cdc4ba; }
+
+scale trough, progressbar trough { min-height: 1px; background-color: alpha(#cdc4ba, 0.16); border: none; }
+scale highlight, progressbar progress { min-height: 3px; background-color: #cdc4ba; border: none; }
+scale slider { min-width: 3px; min-height: 14px; margin: -7px 0; background-color: #cdc4ba; border: none; box-shadow: none; }
+
+list row:selected, treeview:selected, .view:selected { background-color: alpha(#cdc4ba, 0.14); color: #cdc4ba; }
+menu, .menu, popover, tooltip { border: 1px solid alpha(#cdc4ba, 0.16); }
+selection, *:selected selection { background-color: #cdc4ba; color: #0b0a09; }

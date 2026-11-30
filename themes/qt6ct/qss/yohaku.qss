@@ -1,0 +1,49 @@
+/* Yohaku for Qt Widgets (Fusion + this sheet, via qt6ct). Square, hairlines, active = bone fill. */
+* { outline: none; }
+QWidget { selection-background-color: #cdc4ba; selection-color: #0b0a09; }
+
+QPushButton, QToolButton, QComboBox {
+  background: #191714; color: #cdc4ba; border: 1px solid #2a2825; border-radius: 0px; padding: 5px 12px; min-height: 18px;
+}
+QPushButton:hover, QToolButton:hover, QComboBox:hover { background: #24211e; border-color: #3a3632; }
+QPushButton:pressed, QPushButton:checked, QToolButton:checked, QToolButton:pressed { background: #2a2825; }
+QPushButton:default { background: #cdc4ba; color: #0b0a09; border-color: #cdc4ba; }
+QPushButton:disabled, QToolButton:disabled, QComboBox:disabled { color: #635f5a; }
+QPushButton:focus, QToolButton:focus, QComboBox:focus { border-color: #cdc4ba; }
+QToolButton[autoRaise="true"] { background: transparent; border-color: transparent; }
+QComboBox QAbstractItemView { background: #131211; border: 1px solid #2a2825; selection-background-color: #cdc4ba; selection-color: #0b0a09; }
+
+QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox {
+  background: #000000; color: #cdc4ba; border: 1px solid #2a2825; border-radius: 0px; padding: 4px 6px;
+}
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QAbstractSpinBox:focus { border-color: #cdc4ba; }
+
+QCheckBox::indicator, QRadioButton::indicator, QGroupBox::indicator { width: 12px; height: 12px; border: 1px solid #635f5a; background: transparent; border-radius: 0px; }
+QCheckBox::indicator:checked, QRadioButton::indicator:checked, QGroupBox::indicator:checked { background: #cdc4ba; border-color: #cdc4ba; }
+
+QSlider::groove:horizontal { height: 1px; background: #2a2825; }
+QSlider::sub-page:horizontal { height: 3px; background: #cdc4ba; }
+QSlider::handle:horizontal { width: 2px; margin: -7px 0; background: #cdc4ba; }
+QProgressBar { border: none; background: #2a2825; max-height: 3px; text-align: right; color: transparent; }
+QProgressBar::chunk { background: #cdc4ba; }
+
+QMenu, QToolTip { background: #131211; color: #cdc4ba; border: 1px solid #2a2825; padding: 4px 0; }
+QMenu::item { padding: 6px 22px; }
+QMenu::item:selected, QMenuBar::item:selected { background: #24211e; color: #cdc4ba; }
+QMenu::separator { height: 1px; background: #2a2825; margin: 4px 0; }
+
+QTabBar::tab { background: transparent; color: #837d77; padding: 7px 14px; border: none; border-bottom: 1px solid transparent; }
+QTabBar::tab:selected { color: #cdc4ba; border-bottom: 1px solid #cdc4ba; }
+QTabWidget::pane, QGroupBox, QFrame[frameShape="6"] { border: 1px solid #2a2825; border-radius: 0px; }
+QGroupBox { margin-top: 14px; padding-top: 8px; }
+QGroupBox::title { subcontrol-origin: margin; left: 8px; color: #837d77; }
+
+QHeaderView::section { background: #0b0a09; color: #837d77; border: none; border-bottom: 1px solid #2a2825; padding: 5px 8px; }
+QAbstractItemView { background: #000000; alternate-background-color: #080706; border: 1px solid #2a2825; }
+QAbstractItemView::item:selected { background: #24211e; color: #cdc4ba; }
+
+QScrollBar:vertical { width: 8px; background: transparent; margin: 0; }
+QScrollBar:horizontal { height: 8px; background: transparent; margin: 0; }
+QScrollBar::handle { background: #3a3632; min-height: 24px; min-width: 24px; }
+QScrollBar::handle:hover { background: #635f5a; }
+QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { width: 0; height: 0; background: transparent; }
