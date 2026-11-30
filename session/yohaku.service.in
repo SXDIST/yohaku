@@ -1,6 +1,6 @@
 # Yohaku session: niri with the Yohaku config, run by the systemd user manager like niri.service.
-# A template: install.sh writes it to ~/.config/systemd/user/yohaku.service with @YOHAKU@ set to the
-# folder Yohaku lives in. Started by session/yohaku-session (the login-screen entry); never enable it.
+# A template: install.sh writes it to ~/.config/systemd/user/yohaku.service, with the placeholder in the paths
+# below set to the folder Yohaku lives in. Started by session/yohaku-session (the login-screen entry); never enable it.
 [Unit]
 Description=Yohaku (niri + Yohaku shell)
 BindsTo=graphical-session.target
