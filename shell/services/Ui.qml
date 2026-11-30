@@ -9,6 +9,9 @@ Singleton {
     // The dev stand shares this machine's PipeWire, BlueZ, NetworkManager and Easy Effects. There, changes
     // to them are logged instead of done, unless YOHAKU_LIVE=1.
     readonly property bool live: !dev || Quickshell.env("YOHAKU_LIVE") === "1"
+    // YOHAKU_DEMO=1 (stand only): a made-up computer and person in place of this one's, for screenshots
+    // and recordings (dev/nested.sh demo)
+    readonly property bool demo: dev && Quickshell.env("YOHAKU_DEMO") === "1"
     function act(what, fn) {
         if (live) fn();
         else console.log("dev, not done: " + what);

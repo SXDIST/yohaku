@@ -33,6 +33,8 @@ Singleton {
     function unwatch() { watchers = Math.max(0, watchers - 1); }
 
     function refresh() {
+        // demo stand: the presets in dev/demo/easyeffects, "Warm" loaded, no Easy Effects asked
+        if (Ui.demo) { running = true; presets = ["Flat", "Voice", "Warm"]; if (!loaded) loaded = "Warm"; else _read(); return; }
         _run(["sh", "-c", 'pgrep -x easyeffects >/dev/null && echo run; cd "$1" 2>/dev/null && for f in *.json; do [ -e "$f" ] && echo "p:${f%.json}"; done', "sh", dir], out => {
             const lines = out.split("\n");
             running = lines.indexOf("run") >= 0;

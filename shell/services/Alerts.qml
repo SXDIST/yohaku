@@ -46,7 +46,7 @@ Singleton {
 
     // ── disks: under 10 % free on a local disk, checked every 10 minutes ──
     property string diskText: ""            // "Disk 94 %" or "/home 94 %"; "" when fine
-    Timer { running: Prefs.barDisk; triggeredOnStart: true; interval: 600000; repeat: true; onTriggered: df.running = true }
+    Timer { running: Prefs.barDisk && !Ui.demo; triggeredOnStart: true; interval: 600000; repeat: true; onTriggered: df.running = true }
     Process {
         id: df
         command: ["df", "-P", "-l", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs", "-x", "overlay", "-x", "efivarfs", "-x", "vfat"]

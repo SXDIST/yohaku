@@ -25,7 +25,7 @@ Column {
             Image {
                 id: face
                 anchors.fill: parent; anchors.margins: 1
-                source: "file://" + root.home + "/.face?" + root.stamp
+                source: Ui.demo ? "" : "file://" + root.home + "/.face?" + root.stamp
                 sourceSize: Qt.size(width * 2, height * 2)
                 fillMode: Image.PreserveAspectCrop
                 cache: false

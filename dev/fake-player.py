@@ -4,6 +4,9 @@ stand's private bus (dev/nested.sh player …) so the shell's player, lyrics and
 without touching a real player.
 
   fake-player.py ARTIST TITLE ALBUM LENGTH_SECONDS [ART_FILE] [START_SECONDS]
+
+FAKE_LYRICS=file.lrc puts the words in the metadata (xesam:asText), as some players do, so the shell shows
+them without looking them up (dev/demo/ has a public-domain song for recordings).
 """
 import sys, time, os
 from gi.repository import Gio, GLib
@@ -11,6 +14,7 @@ from gi.repository import Gio, GLib
 artist, title, album, length = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
 art = sys.argv[5] if len(sys.argv) > 5 and sys.argv[5] else ""
 start_at = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
+lyrics = open(os.environ["FAKE_LYRICS"]).read() if os.environ.get("FAKE_LYRICS") else ""
 
 XML = """<node>
  <interface name="org.mpris.MediaPlayer2">
@@ -45,12 +49,13 @@ def meta():
     m = {"mpris:trackid": GLib.Variant("o", "/yohaku/track/1"), "mpris:length": GLib.Variant("x", int(length * 1e6)),
          "xesam:title": GLib.Variant("s", title), "xesam:artist": GLib.Variant("as", [artist]),
          "xesam:album": GLib.Variant("s", album)}
+    if lyrics: m["xesam:asText"] = GLib.Variant("s", lyrics)
     if art: m["mpris:artUrl"] = GLib.Variant("s", "file://" + os.path.abspath(art))
     return GLib.Variant("a{sv}", m)
 
 def prop(iface, name):
     if iface == "org.mpris.MediaPlayer2":
-        return {"Identity": GLib.Variant("s", "Test player"), "CanRaise": GLib.Variant("b", False), "CanQuit": GLib.Variant("b", False),
+        return {"Identity": GLib.Variant("s", os.environ.get("FAKE_PLAYER_NAME", "Test player")), "CanRaise": GLib.Variant("b", False), "CanQuit": GLib.Variant("b", False),
                 "HasTrackList": GLib.Variant("b", False), "DesktopEntry": GLib.Variant("s", ""),
                 "SupportedUriSchemes": GLib.Variant("as", []), "SupportedMimeTypes": GLib.Variant("as", [])}[name]
     return {"PlaybackStatus": GLib.Variant("s", "Playing" if state["playing"] else "Paused"), "Metadata": meta(),

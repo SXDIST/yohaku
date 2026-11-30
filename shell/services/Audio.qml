@@ -12,14 +12,14 @@ Singleton {
     readonly property bool ready: !!sink && sink.ready && !!sink.audio
     readonly property real volume: ready ? sink.audio.volume : 0
     readonly property bool muted: ready ? sink.audio.muted : false
-    readonly property string device: sink ? (sink.nickname || sink.description || "") : ""
+    readonly property string device: Ui.demo ? "Speakers" : sink ? (sink.nickname || sink.description || "") : ""
     readonly property bool bluetooth: !!sink && (sink.name || "").startsWith("bluez")
     readonly property bool headphones: bluetooth || /head|phone|buds|airpods|wh-|wf-/i.test(device)
 
     readonly property PwNode source: Pipewire.defaultAudioSource
     readonly property bool micReady: !!source && source.ready && !!source.audio
     readonly property bool micMuted: micReady ? source.audio.muted : false
-    readonly property string micDevice: source ? (source.nickname || source.description || "") : ""
+    readonly property string micDevice: Ui.demo ? "Built-in microphone" : source ? (source.nickname || source.description || "") : ""
 
     function _dry(what) { if (!Ui.live) console.log("dev, not done: " + what); return !Ui.live; }
 

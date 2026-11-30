@@ -43,7 +43,7 @@ Singleton {
                 if (tot > 0) root.mem = 1 - av / tot;
                 root.uptime = parseFloat(l[3]) || 0;
                 const d = (l[4] || "").trim().split(/\s+/);
-                if (d.length >= 5) root.disk = (parseFloat(d[4]) || 0) / 100;
+                if (d.length >= 5) root.disk = Ui.demo ? 0.23 : (parseFloat(d[4]) || 0) / 100;
             }
         }
     }

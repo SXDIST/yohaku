@@ -22,7 +22,7 @@ WlSessionLockSurface {
         command: ["sh", "-c", "getent passwd \"$(id -un)\" | cut -d: -f5 | cut -d, -f1"]
         stdout: StdioCollector { onStreamFinished: surface.realName = text.trim() }
     }
-    readonly property string userName: realName || Quickshell.env("USER") || ""
+    readonly property string userName: Ui.demo ? "Mira Sato" : realName || Quickshell.env("USER") || ""
     // how dark the picture gets behind the clock (Settings: 0…1, 0.45 is the drawn default)
     readonly property real dim: Math.min(2, Math.max(0, Prefs.data.lockDim / 0.45))
 
@@ -129,7 +129,7 @@ WlSessionLockSurface {
                 Image {
                     id: face
                     width: Theme.px(28); height: width
-                    source: "file://" + Quickshell.env("HOME") + "/.face"
+                    source: Ui.demo ? "" : "file://" + Quickshell.env("HOME") + "/.face"
                     sourceSize: Qt.size(width * 2, height * 2)
                     fillMode: Image.PreserveAspectCrop
                     visible: status === Image.Ready

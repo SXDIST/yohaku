@@ -14,6 +14,7 @@
 #   dev/nested.sh ipc FN [ARG]   qs ipc call yohaku … against the stand's shell
 #   dev/nested.sh ptr X Y [click|right|scroll N]   move the stand's pointer there (wlrctl), then click…
 #   dev/nested.sh key …          wtype into the stand (e.g. key -k Escape, key "words")
+#   dev/nested.sh demo           a clean stand for screenshots and recordings: nothing of yours on screen
 #   dev/nested.sh stop
 #   dev/nested.sh window [--live]   the same, but in a window on your desktop to try by hand (see below)
 #   dev/nested.sh window stop
@@ -53,6 +54,8 @@ start)
   # (after the include of the Settings file, so these win over its screenshot-path)
   grep -v '^spawn-at-startup' "$REPO/niri/config.kdl" > "$RUN/config.kdl"
   printf '\nxwayland-satellite { off; }\nscreenshot-path "%s/shots/%%H%%M%%S-%%N.png"\n' "$RUN" >> "$RUN/config.kdl"
+  # last: what `demo` changes for recordings (the cursor hides itself); empty otherwise
+  printf 'include optional=true "%s/demo.kdl"\n' "$RUN" >> "$RUN/config.kdl"
   "$NIRI" validate -c "$RUN/config.kdl" >/dev/null
   # bin/ on PATH: the config's binds call `yohaku`
   env -u NIRI_SOCKET -u DISPLAY WAYLAND_DISPLAY="$SOCK" PATH="$REPO/bin:$PATH" \
@@ -89,6 +92,7 @@ perf)
   awk -v a="$t0" -v b="$t1" -v hz="$hz" -v s="$secs" 'BEGIN{printf "shell CPU: %.2f %% of one core over %ss\n", (b-a)/hz/s*100, s}'
   grep -E 'VmRSS|Threads' /proc/$pid/status | tr -s ' ' ;;
 reload)
+  case "${YOHAKU_ENV:-}" in *YOHAKU_DEMO=1*) ;; *) pkill -f "$RUN/demo/audio.fifo" 2>/dev/null || true; rm -f "$RUN/demo.kdl" ;; esac
   nested_env; old=$(qs_pid || true); [ -n "$old" ] && kill "$old"; sleep 0.3
   cmd="YOHAKU_DEV=1 ${YOHAKU_ENV:-} exec qs -p '$REPO/shell' --log-rules qt.qml.usedbeforedeclared=false >'$RUN/qs.log' 2>&1"
   rm -f "$RUN/bus"
@@ -101,6 +105,34 @@ reload)
 notify) # dev/nested.sh notify [notify-send args…]  (after reload --private-bus)
   [ -f "$RUN/bus" ] || { echo "run: dev/nested.sh reload --private-bus"; exit 1; }
   shift; DBUS_SESSION_BUS_ADDRESS=$(cat "$RUN/bus") notify-send "$@" ;;
+demo) # a clean stand for screenshots and recordings (docs/): nothing of this computer or of you on screen.
+  # Its own bus (no tray, players or notifications of your session), its own state (fresh settings, no
+  # launch counts; your stand settings and niri.kdl stay as they are), a made-up computer and person
+  # (YOHAKU_DEMO), laptop hardware, two neutral terminals and a silent player with a public-domain hymn.
+  nested_env
+  for id in $("$NIRI" msg -j windows | jq -r '.[].id'); do "$NIRI" msg action close-window --id "$id"; done
+  D=$RUN/demo; pkill -f "$D/audio.fifo" 2>/dev/null || true; rm -rf "$D"; mkdir -p "$D/state" "$D/data" "$D/cache"
+  grep -q demo.kdl "$RUN/config.kdl" || printf 'include optional=true "%s/demo.kdl"\n' "$RUN" >> "$RUN/config.kdl"
+  printf 'cursor {\n    hide-after-inactive-ms 400\n}\n' > "$RUN/demo.kdl"
+  # the launcher lists a few well-known apps, not the ones installed here (their icons stay reachable)
+  mkdir -p "$D/share/applications"; ln -s /usr/share/icons /usr/share/pixmaps "$D/share/"
+  for a in org.gnome.Nautilus firefox kitty mpv btop blender org.gnome.Loupe org.kde.ark nvim yazi chromium \
+           spotify-launcher steam org.telegram.desktop gimp org.inkscape.Inkscape org.gnome.Calculator; do
+    [ -f "/usr/share/applications/$a.desktop" ] && cp "/usr/share/applications/$a.desktop" "$D/share/applications/"
+  done
+  # the song, for the spectrum only: synthesised, and piped into cava, never into PipeWire (nobody hears it)
+  python3 "$REPO/dev/demo/song.py" "$D/song.wav" && mkfifo "$D/audio.fifo"
+  setsid sh -c "while :; do ffmpeg -v quiet -re -stream_loop -1 -i '$D/song.wav' -f s16le -ar 44100 -ac 2 -y '$D/audio.fifo'; sleep 0.2; done" \
+    >/dev/null 2>&1 < /dev/null &
+  YOHAKU_ENV="YOHAKU_DEMO=1 YOHAKU_FAKE_HW=laptop YOHAKU_LOCK_TEST=permit YOHAKU_EE_DIR=$REPO/dev/demo/easyeffects YOHAKU_CAVA_FIFO=$D/audio.fifo XDG_DATA_DIRS=$D/share XDG_STATE_HOME=$D/state XDG_DATA_HOME=$D/data XDG_CACHE_HOME=$D/cache ${YOHAKU_ENV:-}" \
+    "$0" reload --private-bus
+  term() { "$NIRI" msg action spawn -- kitty -c "$REPO/themes/kitty/kitty.conf" -o allow_remote_control=no --title "$1" \
+             "$REPO/dev/demo/term.sh" ${2:-} >/dev/null; sleep 0.8; }
+  term "~/yohaku"; term "notes.md" notes
+  "$NIRI" msg action focus-column-left >/dev/null
+  FAKE_LYRICS=$REPO/dev/demo/amazing-grace.lrc FAKE_PLAYER_NAME=Music \
+    "$0" player "The Lantern Choir" "Amazing Grace" "Old Hymns" 92 "$REPO/mockup/assets/art-lg.png" 3 >/dev/null
+  echo "demo stand ready (dev/nested.sh reload brings your own back)" ;;
 player) # silent test player on the private bus (dev/fake-player.py), replaces the previous one
   [ -f "$RUN/bus" ] || { echo "run: dev/nested.sh reload --private-bus"; exit 1; }
   pkill -f "fake-player.py" 2>/dev/null || true
@@ -108,6 +140,7 @@ player) # silent test player on the private bus (dev/fake-player.py), replaces t
   echo "player $!" ;;
 log) grep -v '^$' "$RUN/qs.log" | tail -${2:-40} ;;
 stop)
+  pkill -f "$RUN/demo/audio.fifo" 2>/dev/null || true; pkill -f "fake-player.py" 2>/dev/null || true
   for p in niri weston; do [ -f "$RUN/$p.pid" ] && kill "$(cat "$RUN/$p.pid")" 2>/dev/null || true; done
   sleep 0.5; rm -rf "$RUN"; echo stopped ;;      # the shell goes with its compositor
 window)

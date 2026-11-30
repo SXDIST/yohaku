@@ -14,7 +14,8 @@ import "binds.js" as B
 Singleton {
     id: root
     readonly property string home: Quickshell.env("HOME")
-    readonly property string path: home + "/.local/state/yohaku/niri.kdl"
+    // (a demo stand writes its own copy, which no niri reads: the stand keeps the settings it has)
+    readonly property string path: (Ui.demo ? Quickshell.env("XDG_STATE_HOME") : home + "/.local/state") + "/yohaku/niri.kdl"
     property string error: ""              // niri's complaint about the last file, if any
 
     function q(s) { return JSON.stringify(String(s)); }

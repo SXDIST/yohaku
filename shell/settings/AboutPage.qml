@@ -36,7 +36,9 @@ Column {
             awk '/MemTotal/ {printf "Memory\\t%.0f GB\\n", $2/1048576}' /proc/meminfo
             df -h --output=used,size / | awk 'NR==2 {u=$1; t=$2; sub(/[GMT]$/, " &B", u); sub(/[GMT]$/, " &B", t); printf "Disk\\t%s of %s used\\n", u, t}'
             printf 'Up\t%s\n' "$(uptime -p | sed 's/^up //')"`]
-        stdout: StdioCollector { onStreamFinished: root.machine = text.split("\n").filter(l => l.indexOf("\t") > 0).map(l => l.split("\t")) }
+        stdout: StdioCollector { onStreamFinished: root.machine = Ui.demo ? [["System", "Arch Linux"], ["Kernel", "6.17.8-arch1-1"],
+            ["Processor", "AMD Ryzen 7 7840U · 16 threads"], ["Graphics", "Radeon 780M"], ["Memory", "32 GB"], ["Disk", "214 GB of 953 GB used"], ["Up", "2 hours, 14 minutes"]]
+            : text.split("\n").filter(l => l.indexOf("\t") > 0).map(l => l.split("\t")) }
     }
 
     readonly property string home: Quickshell.env("HOME")

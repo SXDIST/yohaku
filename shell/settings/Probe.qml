@@ -71,7 +71,8 @@ Singleton {
            + "[ -x /usr/lib/accounts-daemon ] || [ -x /usr/libexec/accounts-daemon ] && echo accountsservice; true",
         time: "timedatectl show 2>/dev/null",
         locale: "localectl status 2>/dev/null | sed -n 's/^ *System Locale: //p' | tr ' ' '\\n'; locale 2>/dev/null | sed 's/\"//g'",
-        host: "echo hostname=$(hostnamectl hostname 2>/dev/null || cat /etc/hostname); . /etc/os-release 2>/dev/null; echo os=$PRETTY_NAME; echo kernel=$(uname -r); "
+        host: Ui.demo ? "printf '%s\\n' hostname=yohaku 'os=Arch Linux' kernel=6.17.8-arch1-1 'cpu=AMD Ryzen 7 7840U (16 threads)' 'gpu=Radeon 780M' 'mem=32 GB' 'disk=214G of 953G' 'model=Framework Laptop 13' user=mira 'realname=Mira Sato' face="
+              : "echo hostname=$(hostnamectl hostname 2>/dev/null || cat /etc/hostname); . /etc/os-release 2>/dev/null; echo os=$PRETTY_NAME; echo kernel=$(uname -r); "
             + "echo cpu=$(sed -n 's/^model name\\s*: //p' /proc/cpuinfo | head -1) \"($(nproc) threads)\"; "
             + "echo gpu=$(lspci 2>/dev/null | grep -iE 'vga|3d|display' | sed 's/^[^:]*: //; s/ (rev .*//' | head -2 | paste -sd ';'); "
             + "echo mem=$(awk '/MemTotal/ {printf \"%.1f GB\", $2/1048576}' /proc/meminfo); "
