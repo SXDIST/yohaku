@@ -8,7 +8,9 @@ import qs.services
 
 // A line of the notifications column: an app as a chapter (its icon in the margin, its name, how many; under the
 // pointer "Clear" takes the count's place), or one notification under it: what it says, when, its body, its
-// actions. A click does what the notification offers by default; × throws it away.
+// actions. A click does what the notification offers by default; × throws it away (written away too). `wiping` (Clear, Clear all)
+// writes it away: a caret backspaces its words from the last to the first, what is not a word fades with them,
+// the line keeps its height until the words are gone, then closes; `wiped` then.
 Item {
     id: root
     required property var row                // {kind: "app", app, icon, ids} · {kind: "note", id, n}
@@ -17,6 +19,21 @@ Item {
     signal activated()
     signal hovered()
     signal unhovered()                       // the pointer left it
+    signal cleared()                         // its app's Clear: the column writes those away (wiping)
+    signal thrown()                          // its ×: the column writes it away
+    signal wipeBegan()
+    signal wiped()
+    property bool wiping: false
+    property int wipeDelay: 0                // ms before the caret starts here (the column goes from the bottom up)
+    property real held: 0                    // its height while it is written away
+    onWipingChanged: if (wiping) wipe()
+    Component.onCompleted: if (wiping) wipe()
+    function wipe() {
+        held = height;
+        clearShown = clearShown;             // whichever of the count and Clear shows is the one written away
+        wipeBegan();
+        eraser.start(wipeDelay);
+    }
     readonly property bool chapter: row.kind === "app"
     readonly property real indent: Theme.px(64)
 
@@ -34,7 +51,21 @@ Item {
     readonly property var buttons: n ? Array.from(n.actions).filter(a => a.identifier !== "default") : []
     readonly property bool canOpen: !!n && Array.from(n.actions).some(a => a.identifier === "default")
 
-    implicitHeight: chapter ? Theme.px(row.first ? 40 : 52) : note.implicitHeight + Theme.px(20)
+    implicitHeight: held > 0 ? held : chapter ? Theme.px(row.first ? 40 : 52) : note.implicitHeight + Theme.px(20)
+
+    Unwrite {
+        id: eraser
+        z: 1
+        texts: root.chapter ? [countText, clearApp, appName] : [bodyText, stamp, summary]
+        onDone: fold.start()
+    }
+    // its words gone, the empty line closes, so what is under it moves up instead of jumping when it goes
+    SequentialAnimation {
+        id: fold
+        PropertyAction { target: root; property: "clip"; value: true }
+        NumberAnimation { target: root; property: "held"; to: 0.01; duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
+        ScriptAction { script: root.wiped() }
+    }
 
     function when(t) {
         if (!t) return "";
@@ -50,9 +81,11 @@ Item {
         x: root.indent - Theme.px(40); anchors { bottom: parent.bottom; bottomMargin: Theme.px(8) }
         width: Theme.px(18); height: width
         icon: root.chapter ? root.row.icon || "" : ""
-        opacity: 0.6
+        opacity: root.wiping ? 0 : 0.6
+        Behavior on opacity { NumberAnimation { duration: Math.round(eraser.most * Theme._m); easing.type: Easing.InCubic } }
     }
     Text {
+        id: appName
         visible: root.chapter
         x: root.indent; anchors { baseline: parent.bottom; baselineOffset: -Theme.px(9) }
         width: parent.width - x - Theme.px(100); elide: Text.ElideRight
@@ -60,15 +93,18 @@ Item {
         color: Theme.ink2
         font.family: Theme.fDisplay; font.pixelSize: Theme.px(17); font.italic: true; font.weight: Font.Light
     }
+    // under the pointer Clear takes the count's place (held as it is while the line is written away)
+    property bool clearShown: chapHit.containsMouse
     Text {
-        visible: root.chapter && !chapHit.containsMouse
+        id: countText
+        visible: root.chapter && !root.clearShown
         anchors { right: parent.right; rightMargin: Theme.px(28); baseline: parent.bottom; baselineOffset: -Theme.px(9) }
         text: root.chapter ? root.row.ids.length : ""
         color: Theme.ink3; font.family: Theme.fMono; font.pixelSize: Theme.tLabel
     }
     Text {
         id: clearApp
-        visible: root.chapter && chapHit.containsMouse
+        visible: root.chapter && root.clearShown
         anchors { right: parent.right; rightMargin: Theme.px(28); baseline: parent.bottom; baselineOffset: -Theme.px(9) }
         text: "Clear"
         color: clearHit.containsMouse ? Theme.ink : Theme.ink2
@@ -83,8 +119,9 @@ Item {
         MouseArea {
             id: clearHit
             x: clearApp.x - Theme.px(8); y: clearApp.y - Theme.px(8); width: clearApp.width + Theme.px(16); height: clearApp.height + Theme.px(16)
+            enabled: !root.wiping
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onClicked: { for (const id of root.row.ids.slice()) Notifs.dismiss(id); }
+            onClicked: root.cleared()
         }
     }
 
@@ -98,11 +135,13 @@ Item {
         transform: Scale { origin.y: root.height / 2; yScale: 0.3 + 0.7 * root.glow }
     }
     // critical: a mark in the margin, in the signal colour
-    Rectangle { visible: root.critical; x: root.indent - Theme.px(33); y: Theme.px(16); width: Theme.px(4); height: width; color: Theme.signal }
+    Rectangle { visible: root.critical; opacity: root.wiping ? 0 : 1; Behavior on opacity { NumberAnimation { duration: Theme.mSlow } }
+        x: root.indent - Theme.px(33); y: Theme.px(16); width: Theme.px(4); height: width; color: Theme.signal }
     MouseArea {
         id: hit
         anchors.fill: parent
         visible: !root.chapter
+        enabled: !root.wiping
         hoverEnabled: true
         cursorShape: root.canOpen ? Qt.PointingHandCursor : Qt.ArrowCursor
         onPositionChanged: root.hovered()
@@ -141,10 +180,11 @@ Item {
                 opacity: xHit.containsMouse ? 1 : root.glow
                 text: "×"; color: xHit.containsMouse ? Theme.ink : Theme.ink3
                 font.family: Theme.fMono; font.pixelSize: Theme.px(15)
-                MouseArea { id: xHit; anchors.fill: parent; anchors.margins: -Theme.px(8); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Notifs.dismiss(root.row.id) }
+                MouseArea { id: xHit; anchors.fill: parent; anchors.margins: -Theme.px(8); enabled: !root.wiping; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.thrown() }
             }
         }
         Text {
+            id: bodyText
             visible: text !== ""
             width: parent.width
             text: root.n ? root.n.body.trim() : ""
@@ -157,6 +197,8 @@ Item {
         Flow {
             visible: root.buttons.length > 0
             width: parent.width
+            opacity: root.wiping ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
             topPadding: Theme.px(4)
             spacing: Theme.px(16)
             Repeater {

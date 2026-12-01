@@ -11,6 +11,7 @@ import "../services/binds.js" as B
 // start panel's mirror: on the left what is left of the day, on the right what came in. On top how many and since
 // when, then Do not disturb, then everything the history keeps, by app (the app that spoke last first), newest
 // first. At the foot, the settings and Clear all. Opening it shows everything: the cards go, nothing is held.
+// Clear all, an app's Clear, × and Del write the lines away before they go: a caret backspaces each, bottom up.
 // Lives only while open (see control/Control.qml for why it is a full-screen layer).
 //
 //   ↑↓ move · ↵ open · Del throw away · Esc close
@@ -60,7 +61,10 @@ Lazy {
             return out;
         }
         readonly property int count: Notifs.history.length
-        onRowsChanged: if (sel >= rows.length || (sel >= 0 && rows[sel].kind !== "note")) sel = -1
+        // the chosen one stays chosen when the list changes under it (one went, one came), and goes if it went
+        property int selId: -1
+        onSelChanged: selId = sel >= 0 && sel < rows.length && rows[sel].kind === "note" ? rows[sel].id : -1
+        onRowsChanged: sel = selId >= 0 ? rows.findIndex(r => r.kind === "note" && r.id === selId) : -1
 
         // "Four notifications, / since 9:14."
         readonly property string countLine: {
@@ -84,7 +88,7 @@ Lazy {
         property bool selByPointer: false
         function move(d) {
             let i = sel < 0 ? (d > 0 ? -1 : rows.length) : sel;
-            do { i += d; } while (i >= 0 && i < rows.length && rows[i].kind !== "note");
+            do { i += d; } while (i >= 0 && i < rows.length && (rows[i].kind !== "note" || wiping[rows[i].id]));
             if (i < 0 || i >= rows.length) return;
             sel = i;
             selByPointer = false;
@@ -96,12 +100,61 @@ Lazy {
             const a = Array.from(r.n.actions).find(x => x.identifier === "default");
             if (a) { a.invoke(); Ui.close(); }
         }
+        // × or Del: written away like a Clear; Del's choice moves on to the next one (or the one above)
         function dismiss(r) {
-            if (!r || r.kind !== "note") return;
-            const i = sel;
-            Notifs.dismiss(r.id);
-            Qt.callLater(() => { win.sel = Math.min(i, win.rows.length - 1); if (win.sel >= 0 && win.rows[win.sel].kind !== "note") win.move(1); });
+            if (!r || r.kind !== "note" || wiping[r.id]) return;
+            const keys = sel >= 0 && !selByPointer, i = rows.indexOf(r);
+            wipe([r.id]);
+            if (!keys || i < 0) return;
+            sel = i;
+            move(1);
+            if (sel === i) move(-1);
+            if (sel === i) sel = -1;
         }
+
+        // ── Clear, ×, Del: the lines of `ids` are written away (InboxRow.wiping), the lowest in view first, and the
+        // notifications go together once the last is gone (going one by one would rebuild the list each time)
+        property var wiping: ({})               // id → true
+        property int wipeTop: 0                 // the highest and lowest of its rows in view when it started
+        property int wipeEnd: 0
+        readonly property int wipeStep: 30      // ms between one line's caret and the next one up's
+        function wipe(ids) {
+            ids = ids.filter(id => !wiping[id]);
+            if (!ids.length) return;
+            const w = Object.assign({}, wiping);
+            for (const id of ids) w[id] = true;
+            const fresh = {};
+            for (const id of ids) fresh[id] = true;
+            const top = Math.max(0, list.indexAt(0, list.contentY + list.topMargin));
+            let end = list.indexAt(0, list.contentY + list.height - 1);
+            if (end < 0) end = rows.length - 1;
+            let lo = -1, hi = -1;
+            for (let i = top; i <= end && i < rows.length; i++) {
+                const r = rows[i];
+                if (r.kind === "note" ? fresh[r.id] : r.ids.some(id => fresh[id]) && r.ids.every(id => w[id])) { if (lo < 0) lo = i; hi = i; }
+            }
+            wipeTop = Math.max(0, lo);
+            wipeEnd = Math.max(0, hi);
+            sel = -1;
+            wiping = w;
+            // the rows report back; this only makes sure, should one never get to it
+            wipeAll.interval = Math.round(((wipeEnd - wipeTop) * wipeStep + 600 + Theme.mBase + 400) * Theme._m) + 1;
+            wipeAll.restart();
+        }
+        // below the view the caret starts at once (nobody sees it), above it last
+        function wipeDelay(i) { return (wipeEnd - Math.max(wipeTop, Math.min(wipeEnd, i))) * wipeStep; }
+        property int writing: 0                 // rows whose caret has not finished yet
+        function wiped() { Qt.callLater(() => { if (win.writing <= 0 && Object.keys(win.wiping).length) win.finishWipe(); }); }
+        function finishWipe() {
+            wipeAll.stop();
+            const ids = Object.keys(wiping);
+            wiping = ({});
+            writing = 0;
+            for (const id of ids) Notifs.dismiss(Number(id));
+        }
+        Timer { id: wipeAll; onTriggered: win.finishWipe() }
+        // closed halfway: what was being cleared still goes
+        Component.onDestruction: if (Object.keys(wiping).length) finishWipe()
 
         // ── look ────────────────────────────────────────────────────────
         Panel {
@@ -144,7 +197,7 @@ Lazy {
                     caret: !win.sinceLine; delay: 40; step: 38
                 }
                 TypeOn {
-                    visible: !!win.sinceLine
+                    visible: !!win.sinceLine || typing     // after a Clear it backspaces before it goes
                     to: win.sinceLine
                     font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(26), italic: true, weight: Font.Light, variableAxes: { "wght": 300, "opsz": 36 } })
                     caret: true; delay: 40 + win.countLine.length * 38; step: 38
@@ -203,17 +256,24 @@ Lazy {
                     height: implicitHeight
                     now: win.now
                     current: index === win.sel
+                    wiping: modelData.kind === "app" ? modelData.ids.every(id => !!win.wiping[id]) : !!win.wiping[modelData.id]
+                    wipeDelay: win.wipeDelay(index)
+                    onCleared: win.wipe(modelData.ids)
+                    onThrown: win.dismiss(modelData)
+                    onWipeBegan: win.writing++
+                    onWiped: { win.writing--; win.wiped(); }
                     Arrive { on: !list.settled; delay: 260 + Math.min(index, 24) * 18 }
                     onActivated: win.activate(modelData)
                     onHovered: { win.sel = index; win.selByPointer = true; }
                     onUnhovered: if (win.sel === index && win.selByPointer) win.sel = -1
                 }
             }
-            Text {
-                visible: win.count === 0
+            TypeOn {
                 x: Theme.px(64); y: list.y + Theme.px(22)
-                text: "Whatever comes will wait here."
-                color: Theme.ink3; font.family: Theme.fDisplay; font.italic: true; font.pixelSize: Theme.px(15)
+                to: win.count === 0 ? "Whatever comes will wait here." : ""
+                color: Theme.ink3
+                font: Qt.font({ family: Theme.fDisplay, italic: true, pixelSize: Theme.px(15) })
+                caret: true; delay: 300; step: 30
             }
 
             // ── foot: the settings, the key, Clear all
@@ -260,7 +320,8 @@ Lazy {
                         color: clearHit.containsMouse ? Theme.ink : Theme.ink2
                         font.family: Theme.fUi; font.pixelSize: Theme.tSmall
                         Rectangle { anchors.top: parent.bottom; anchors.topMargin: Theme.px(3); width: parent.width; height: 1; color: Theme.ink3; visible: clearHit.containsMouse }
-                        MouseArea { id: clearHit; anchors.fill: parent; anchors.margins: -Theme.px(8); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Notifs.clear() }
+                        MouseArea { id: clearHit; anchors.fill: parent; anchors.margins: -Theme.px(8); hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: win.wipe(Notifs.history.map(n => n.id)) }
                     }
                 }
             }

@@ -59,7 +59,8 @@ services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon),
 components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label, Icon (+ icons.js, generated),
                      IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
                      icon in bone, or as dots), Scroll / ScrollList (+ SmoothWheel: see Scrolling below), SheetSwap +
-                     SheetDots (Settings, the wallpaper chooser and the shortcuts hand over to each other)
+                     SheetDots (Settings, the wallpaper chooser and the shortcuts hand over to each other), Unwrite
+                     (a caret backspaces any Text away, wrapped or elided: the notifications column's Clear)
 shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), wallswap.frag (the desktop wallpaper changing), sheetdots.frag (a sheet coming in as dots), icon.frag (app icons), fade.frag; .qsb built by
                      scripts/build-shaders.sh
 services/NiriConf    what niri gets from Settings → ~/.local/state/yohaku/niri.kdl (see Settings below)
@@ -250,7 +251,9 @@ include each screen's brightness (`services/Bright.qml`, shared with Settings �
 hand rests on the slider, one exchange at a time, since on NVIDIA each one can hold the desktop for a few frames.
 Notifications column: the start panel's mirror at the right edge: how many and since when, Do not disturb, then the
 history by app (the one that spoke last first), newest first; a click does the notification's default action, its
-actions are words under it, × or Del throws one away, "Clear" beside an app clears that app. ↑↓ move · ↵ open.
+actions are words under it, × or Del throws one away, "Clear" beside an app clears that app. All of these write
+the lines away first: a caret backspaces each one from its end, the lowest in view first, the emptied line closes,
+and they go together once the last word is gone; Del's choice moves on to the next one. ↑↓ move · ↵ open.
 Player: ⇥ lyrics ⇄ equalizer · Space play/pause · ←→ seek 5 s (the step and the opening tab: Settings → Music). On the equalizer: drag a knob (frequency
 and gain), scroll on it to nudge the gain, double-click empty space to add a band, right-click to remove.
 Calendar: ←→ (or the wheel over the month) other months · Home this month · R fetch the weather again.
