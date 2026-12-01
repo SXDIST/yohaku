@@ -11,10 +11,12 @@ Rectangle {
     readonly property Reverse reverse: Reverse { leaving: root.leaving }
     readonly property bool gone: reverse.gone
     readonly property bool out: reverse.out
+    property real grain: 0.06                   // the film grain's strength (a sheet handing over brings it in late)
+    property real ticks: 1                      // the ticks' opacity
 
     color: Theme.base
     border.width: Theme.hair
     border.color: Theme.ink4
-    Grain { opacity: 0.06 }
-    Ticks {}
+    Grain { opacity: root.grain }
+    Ticks { opacity: root.ticks; visible: opacity > 0 }
 }

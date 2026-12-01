@@ -35,7 +35,7 @@ Lazy {
         WlrLayershell.keyboardFocus: body.reverse.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
         mask: body.reverse.leaving ? passThrough : null
         property Region passThrough: Region {}
-        Component.onDestruction: Edits.forget()
+        Component.onDestruction: { Edits.forget(); if (typeof Ui !== "undefined") Ui.dim("settings", false); }
 
         property string niriV: ""
         Process { running: true; command: ["niri", "--version"]; stdout: StdioCollector { onStreamFinished: win.niriV = text.trim().split(" ")[1] || "" } }
@@ -76,32 +76,46 @@ Lazy {
         property bool settled: false
         Timer { running: true; interval: 1400; onTriggered: win.settled = true }
 
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.scrim
-            opacity: body.reverse.gone ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
-            MouseArea { anchors.fill: parent; onClicked: Ui.settings = false }
+        // the sheet's own size: at most 1360 × 900, never past the screen
+        readonly property real restW: Math.min(Theme.px(1360), width - Theme.px(64))
+        readonly property real restH: Math.min(Theme.px(900), height - Theme.px(64))
+        // from the wallpaper chooser or to it, the sheets hand over: the scrim stays, the frame turns into the other's
+        SheetSwap {
+            id: swap
+            name: "settings"
+            open: lazy.shown
+            rest: Qt.rect(Math.round((win.width - win.restW) / 2), Math.round((win.height - win.restH) / 2), win.restW, win.restH)
         }
+        // the scrim is walls/Dim, one for both sheets: this one asks for it while it shows (and while the other
+        // takes its place); a click beside the sheet closes it
+        readonly property bool dimOn: !body.reverse.gone || swap.handing || swap.held
+        onDimOnChanged: Ui.dim("settings", dimOn)
+        MouseArea { anchors.fill: parent; onClicked: Ui.settings = false }
 
-        // the sheet: the Panel's look (hairline, grain, ticks), at most 1360 × 900, never past the screen
+        // the sheet: the Panel's look (hairline, grain, ticks)
         Rectangle {
             id: sheet
-            width: Math.min(Theme.px(1360), parent.width - Theme.px(64))
-            height: Math.min(Theme.px(900), parent.height - Theme.px(64))
-            x: Math.round((parent.width - width) / 2)
-            y: Math.round((parent.height - height) / 2) + (body.reverse.gone ? Theme.px(10) : 0)
-            color: Theme.base
-            border.width: Theme.hair; border.color: Theme.ink4
-            opacity: body.reverse.gone ? 0 : 1
-            Behavior on y { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: body.reverse.out ? Theme.easeOut : Theme.easeEmph } }
-            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
+            width: swap.at.width
+            height: swap.at.height
+            x: swap.at.x
+            y: swap.at.y + (body.reverse.gone && !swap.held && !swap.handing ? Theme.px(10) : 0)
+            color: swap.handing ? "transparent" : Theme.base
+            clip: swap.handing
+            border.width: Theme.hair; border.color: Qt.rgba(Theme.ink4.r, Theme.ink4.g, Theme.ink4.b, Theme.ink4.a * swap.edge)
+            opacity: swap.handing ? 1 : swap.covered ? 0 : swap.held || !body.reverse.gone ? 1 : 0
+            Behavior on y { enabled: !swap.handing; NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: body.reverse.out ? Theme.easeOut : Theme.easeEmph } }
+            // covered by the other sheet's whole ground: gone at once, unseen
+            Behavior on opacity { enabled: !swap.covered; NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
             MouseArea { anchors.fill: parent }   // clicks on the sheet don't reach the scrim
+            SheetDots { swap: swap }
+            Ticks { opacity: swap.edge; visible: opacity > 0 }
 
             Item {
                 id: body
-                anchors.fill: parent
-                anchors.margins: Theme.hair
+                // its own size while the frame grows or shrinks around it (SheetSwap), centred in it
+                width: win.restW - 2 * Theme.hair; height: win.restH - 2 * Theme.hair
+                anchors.centerIn: parent
+                opacity: swap.content
                 focus: true
                 // what the typed words and arriving lines play backwards with (components/Typer, Arrive)
                 readonly property Reverse reverse: Reverse { leaving: !lazy.shown }
@@ -336,7 +350,6 @@ Lazy {
                     height: Theme.px(80)
                     gradient: Gradient { GradientStop { position: 0; color: "transparent" } GradientStop { position: 1; color: Theme.base } }
                 }
-                Ticks {}
             }
         }
     }

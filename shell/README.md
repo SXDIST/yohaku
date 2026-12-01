@@ -58,8 +58,9 @@ services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon),
                      recording, microphone, disk, updates, battery), PrefsData (every setting and its default)
 components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label, Icon (+ icons.js, generated),
                      IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
-                     icon in bone, or as dots), Scroll / ScrollList (+ SmoothWheel: see Scrolling below)
-shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), wallswap.frag (the desktop wallpaper changing), icon.frag (app icons), fade.frag; .qsb built by
+                     icon in bone, or as dots), Scroll / ScrollList (+ SmoothWheel: see Scrolling below), SheetSwap +
+                     SheetDots (Settings and the wallpaper chooser hand over to each other)
+shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), wallswap.frag (the desktop wallpaper changing), sheetdots.frag (a sheet coming in as dots), icon.frag (app icons), fade.frag; .qsb built by
                      scripts/build-shaders.sh
 services/NiriConf    what niri gets from Settings → ~/.local/state/yohaku/niri.kdl (see Settings below)
 services/binds.js    the shortcuts Settings can change, as niri/config.kdl binds them
@@ -102,7 +103,9 @@ A view that never scrolls by hand says so on its line (`ListView {   // wheel: n
 
 Mod+S, the gear in the control centre, or "More settings" in the bar's music menu. One sheet over the dimmed
 screen (an overlay layer, opened as the wallpaper chooser is), created when opened and destroyed when closed;
-it steps aside while a page's file dialog is open.
+it steps aside while a page's file dialog is open. Opened from the wallpaper chooser (or the chooser from
+it), the new sheet comes in over the other in Bayer dots in that one's frame (the two hairlines cross-fade),
+then glides evenly into its own size and only then shows its content; the scrim stays.
 29 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
 (battery, touchpad, tablet, lid, Wi-Fi) is left out, as `Probe` finds it. Every row is in `settings/pages.js`;
 search (/ or Ctrl F) reads the same list, so every row, shortcut included, is findable and works in the results.
