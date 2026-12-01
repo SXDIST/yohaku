@@ -58,7 +58,7 @@ services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon),
 components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label, Icon (+ icons.js, generated),
                      IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
                      icon in bone, or as dots), Scroll / ScrollList (+ SmoothWheel: see Scrolling below)
-shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), icon.frag (app icons), fade.frag; .qsb built by
+shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), wallswap.frag (the desktop wallpaper changing), icon.frag (app icons), fade.frag; .qsb built by
                      scripts/build-shaders.sh
 services/NiriConf    what niri gets from Settings → ~/.local/state/yohaku/niri.kdl (see Settings below)
 services/binds.js    the shortcuts Settings can change, as niri/config.kdl binds them

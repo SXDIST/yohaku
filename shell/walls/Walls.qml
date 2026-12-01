@@ -356,11 +356,12 @@ Lazy {
                         }
 
                         Item { width: 1; height: Theme.px(22) }
-                        // the name types itself: from one picture to the next only what differs
+                        // the name types itself behind a caret: from one picture to the next it backspaces to what
+                        // the two share and types the rest (room for the caret past the last letter)
                         TypeOn {
-                            width: Math.min(implicitWidth, parent.width); clip: true
+                            width: Math.min(implicitWidth + Theme.px(10), parent.width); clip: true
                             to: win.pic ? (win.pic.path ? win.pic.name.replace(/\.[^.]+$/, "") : "Yohaku") : ""
-                            step: 18; delay: 120
+                            step: 30; delay: 120; caret: true
                             color: Theme.ink
                             font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(26), weight: Font.Light })
                         }
