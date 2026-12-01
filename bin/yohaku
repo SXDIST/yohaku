@@ -4,6 +4,7 @@
 #
 #   yohaku                    start the shell (niri does this at login); yohaku restart: start it anew
 #   yohaku launcher|keys|start|control|mixer|notifs|player|calendar|walls|settings [page]|lock|dnd
+#   yohaku close-window       what is in front: a sheet or popup of the shell; with none open, the focused window
 #   yohaku shot [screen|window] a screenshot: pick a region, a window or text; or the whole screen / the window
 #   yohaku shot edit FILE     a picture in the screenshot editor
 #   yohaku record [pause|stop] record the screen (pick what), or stop the recording that runs; pause / go on
@@ -35,6 +36,9 @@ launcher) call toggle launcher ;;
 keys)     call toggle keys ;;
 settings) call settings "${2:-}" ;;
 start|control|mixer|notifs|player|calendar|walls|lock|dnd|close) call "$1" ;;
+close-window) # Mod+Q: niri alone would close the window under an open sheet (Settings, the wallpaper chooser)
+          # or popup. Without the shell (not running, failing to load), niri closes the window as before
+          qs -p "$SHELL_DIR" ipc call yohaku closeFront >/dev/null 2>&1 || exec niri msg action close-window ;;
 shot)     case ${2:-} in
               ""|screen|window) call shot "${2:-}" "" ;;
               edit) [ -f "${3:-}" ] || { echo "yohaku shot edit FILE" >&2; exit 2; }; call shot edit "$(realpath -- "$3")" ;;
@@ -64,6 +68,6 @@ brightness)
           # -e: steps follow the eye (even at the dark end); -n: never all the way to black
           brightnessctl -q -e -n2 set "$step" || exit 0
           call brightness "$(brightnessctl -m | cut -d, -f4 | tr -d %)" ;;
--h|--help|help) sed -n '2,16s/^# \{0,1\}//p' "$self" ;;
+-h|--help|help) sed -n '2,17s/^# \{0,1\}//p' "$self" ;;
 *)        echo "yohaku: no command '$1' (yohaku help)" >&2; exit 2 ;;
 esac

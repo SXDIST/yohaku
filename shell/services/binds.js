@@ -29,7 +29,7 @@ const APPS = ["Apps", [
 ]];
 // arrows move the focus, Shift+arrows the window; up and down go on to the next workspace
 const WINDOWS = ["Windows", [
-    ["close", "Close window", "Mod+Q", "close-window;", true],
+    ["close", "Close window", "Mod+Q", 'spawn "yohaku" "close-window";', true],
     ["overview", "Overview", "Mod+Tab", "toggle-overview;", true],
     ["focus-left", "Focus left", "Mod+Left", "focus-column-left;"],
     ["focus-right", "Focus right", "Mod+Right", "focus-column-right;"],

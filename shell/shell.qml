@@ -30,6 +30,7 @@ ShellRoot {
     readonly property string _niri: NiriConf.path           // niri's part of the settings is written from the start
     readonly property bool _wall: Wall.making               // a changed wallpaper is remade, whoever changed it
     readonly property bool _superTap: SuperTap.wanted       // Super alone opens the start panel
+    readonly property bool _wheel: WheelGlide.wanted        // every app's wheel glides like the shell's lists
 
     // Settings → Appearance and Bar reach the design tokens here (Theme is below the services)
     Binding { target: Theme; property: "scale"; value: Prefs.uiScale }
@@ -88,6 +89,11 @@ ShellRoot {
         target: "yohaku"
         function toggle(name: string): void { Ui.toggle(name); }
         function close(): void { Ui.close(); }
+        // Mod+Q (yohaku close-window): what is in front goes, a sheet or popup of the shell; with none, the focused window
+        function closeFront(): void {
+            if (Ui.open !== "" || Ui.settings) { Ui.close(); Ui.settings = false; }
+            else Niri.action("CloseWindow");
+        }
         function lock(): void { Ui.lock(); }
         function dnd(): void { Prefs.dnd = !Prefs.dnd; }
         function osd(kind: string): void { osd.show(kind); }    // show without changing anything (tests)
