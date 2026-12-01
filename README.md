@@ -99,6 +99,15 @@ there is sound before you take it. A frame round the region has the time, the le
 bar shows REC, and Super+Shift+R again stops. gpu-screen-recorder is used when it is installed, else
 wf-recorder.
 
+### 貼 &nbsp;Clipboard
+
+Super+V lists what you copied, newest first, by day: text, links, colours (as a swatch), paths, code and
+pictures, each with the app it came from. Type to find; Enter pastes the chosen one into the window you were
+in (Shift+Enter only copies it), Ctrl+1…9 the first nine. Tab **pins** an entry: pinned ones stay through the
+limit and through Clear history, and have a tab of their own. Del writes a line away; Clear history writes away
+everything that is not pinned. Passwords a password manager marks as secret are never kept.
+Settings → Clipboard sets how many are kept, pictures or not, and whether choosing pastes or only copies.
+
 ### 声 &nbsp;Dictation
 
 Super+D and speak; Super+D again, and what you said is typed into the window you are in.
@@ -117,7 +126,7 @@ panels. Type to filter.
 
 ### 設 &nbsp;Settings
 
-29 pages, a live preview where a row changes something you can see, search over every row (`/`), and Ctrl+Z
+30 pages, a live preview where a row changes something you can see, search over every row (`/`), and Ctrl+Z
 for the last change. A page whose hardware is missing is left out, not greyed.
 
 <p align="center"><img src="docs/media/settings.webp" alt="Moving through Settings pages, then searching for night light"></p>
@@ -202,7 +211,7 @@ The keys follow three rules, so most of them can be guessed:
 
 - **Super + a letter** opens what starts with it: **S**ettings, **C**ontrol centre, **M**usic, **W**allpaper,
   **N**otifications (do not disturb), **L**ock, **D**ictate, **T**erminal, **B**rowser, files (**E**xplorer),
-  **Q**uit a window, **F**ull size.
+  **Q**uit a window, **F**ull size; and V, as Ctrl+V pastes, the clipboard.
 - **Super + an arrow or a number** goes there; **with Shift** the window goes along. Up and down go past the
   last window to the next workspace.
 - **Shift on a letter** is the bigger version: F maximizes, Shift+F goes fullscreen.
@@ -213,13 +222,14 @@ The keys follow three rules, so most of them can be guessed:
 | Super+/ | every shortcut, on one sheet |
 | Super+S · Super+C · Super+M | Settings · control centre · music player |
 | Super+W | wallpaper: the pictures of a folder in dots, the chosen one as it will be, its style |
+| Super+V | clipboard: what you copied, newest first; Enter pastes, Tab pins so it stays |
 | Super+N · Super+Shift+N · Super+L | notifications · do not disturb · lock |
 | Super+T (or Super+Enter) · Super+B · Super+E | terminal · browser · files |
 | Super+Q · Super+Tab | close the window (over Settings, the wallpaper chooser or the shortcuts: that one) · overview of everything open |
 | Super+← → ↑ ↓ · with Shift | focus there · move the window there |
 | Super+1…5 · with Shift | go to a workspace · send the window there |
 | Super+wheel · Super+Shift+wheel | through the workspaces · through the windows |
-| Super+F · Super+Shift+F · Super+R · Super+V | maximize · fullscreen · next width · float |
+| Super+F · Super+Shift+F · Super+R · Super+Shift+Space | maximize · fullscreen · next width · float (again: back into its column) |
 | Super+Shift+S or Print · Shift+Print · Alt+Print | screenshot: a region, a window or its text · the screen · the window |
 | Super+Shift+R | record the screen (again: stop) |
 | Super+D | dictate: speak, Super+D again, the words are typed where you are (Voxtype) |
@@ -236,7 +246,7 @@ yohaku help
 
 ## Settings
 
-29 pages, in five groups. What a page cannot do on this computer (no battery, no touchpad, no Wi-Fi card)
+30 pages, in five groups. What a page cannot do on this computer (no battery, no touchpad, no Wi-Fi card)
 is left out rather than greyed.
 
 - **Look**: size, motion and its speed, high contrast, film grain; fonts of the shell and of apps (with
@@ -251,7 +261,7 @@ is left out rather than greyed.
 - **Windows**: gaps, columns, focus ring or border, shadows, corners, dots over the windows without focus,
   struts, the overview, the hot corner; named workspaces; window rules (float, maximize, workspace, screen,
   width, opacity, hidden from screen sharing); shortcuts; screenshots.
-- **Apps**: the launcher; default apps for files and links; autostart; music; dictation (Voxtype: the
+- **Apps**: the launcher; the clipboard (how many are kept, pictures, paste or copy); default apps for files and links; autostart; music; dictation (Voxtype: the
   model and language, how the words reach the window, hold-to-talk, the microphone, the card).
 - **System**: date and time, region and language, accessibility, your account (picture, name, password),
   about (computer name, settings import and export, updates).

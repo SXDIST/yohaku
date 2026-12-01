@@ -11,6 +11,7 @@ import Quickshell.Io
 import qs.bar
 import qs.dots
 import qs.capture
+import qs.clipboard
 import qs.hotkeys
 import qs.launcher
 import qs.lock
@@ -30,7 +31,7 @@ ShellRoot {
     readonly property string _niri: NiriConf.path           // niri's part of the settings is written from the start
     readonly property bool _wall: Wall.making               // a changed wallpaper is remade, whoever changed it
     readonly property bool _superTap: SuperTap.wanted       // Super alone opens the start panel
-    readonly property bool _wheel: WheelGlide.wanted        // every app's wheel glides like the shell's lists
+    readonly property bool _clip: Clip.wanted               // what is copied is kept for Super+V (services/Clip)
 
     // Settings → Appearance and Bar reach the design tokens here (Theme is below the services)
     Binding { target: Theme; property: "scale"; value: Prefs.uiScale }
@@ -65,6 +66,7 @@ ShellRoot {
     }
 
     Launcher {}
+    Clipboard {}    // Super+V: what was copied (shell/clipboard)
     Dim {}          // the scrim under the sheets: the wallpaper chooser, Settings, the shortcuts
     Walls {}
     Share {}
@@ -104,6 +106,7 @@ ShellRoot {
         // the Load panel at a page: cpu · gpu · mem · disk (the same page again closes it)
         function load(page: string): void { Ui.toggleLoad(page || Ui.load); }
         function walls(): void { Ui.toggle("walls"); }
+        function clipboard(): void { Ui.toggle("clipboard"); }
         function start(): void { Ui.toggle("start"); }
         // screen sharing (scripts/yohaku-screencast, the session's portal): a request's folder, its thumbnails
         // being ready, the portal giving up on it

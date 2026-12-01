@@ -46,6 +46,12 @@ JsonAdapter {
     property string browser: ""
     property string files: ""
 
+    // the clipboard's history (Super+V, services/Clip)
+    property bool clipHistory: true          // keep what is copied
+    property int clipKeep: 100               // entries besides the pinned ones
+    property bool clipImages: true           // pictures too
+    property bool clipPaste: true            // choosing one pastes it into the window (else it is only copied)
+
     property bool lyricsAlign: true
     property string playerTab: "lyrics"
     property int seekStep: 5

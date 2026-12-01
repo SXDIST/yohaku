@@ -16,6 +16,7 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | Mixer, notifications column | while open | ~+10 MB each while open, nothing stays after it closes; the mixer binds PipeWire's devices and streams only while open |
 | Player | while open | +30 MB while open (60 fps spectrum, ~7 % CPU while music plays) |
 | Calendar | while open | +10 MB while open, nothing stays after it closes |
+| Clipboard | while open | +14 MB while open, nothing stays after it closes; the history (`index.json`) is read only while it is open. Keeping the history: one `wl-paste --watch` (~0.2 MB) and a ~75 ms Python run per copy (`scripts/yohaku-clip`) |
 | Load panel | while open | Sys samples its page's extras only while it shows: processes (one `sh` loop reading `/proc/*/stat` every 2 s, ~10 ms), `nvidia-smi pmon` on the Graphics page, `df` on the Disk page; no CPU change measurable against the panel closed |
 | Weather | while the bar shows it or the calendar is open | one request every 30 minutes; the last answer is cached |
 | Settings | while open (a normal window) | +34 MB open on one page, up to +80 MB after visiting all 16; ~+37 MB RSS stays after the first close, flat over further open/close cycles; 0 % CPU of its own while idle |
@@ -82,6 +83,10 @@ calendar/            the calendar under the clock: Calendar (the window), Month,
 load/                the Load panel under the bar's meters: Load (the window, one page each for processor,
                      graphics, memory, disk), LoadPage; services/Sys samples what it shows (Sys.detail)
 start/               the start panel under 余: Start (the window), DayDots (the day left), IndexRow (a line of its index)
+clipboard/           the clipboard's history on Super+V: Clipboard (the window), ClipRow (a line: a chapter or an entry),
+                     ClipPreview (the chosen entry whole; a picture arrives in dots, shaders/dotreveal.frag), clip.js
+                     (what an entry is: text, link, colour, path, code, picture); services/Clip runs the watcher and
+                     scripts/yohaku-clip keeps the history
 walls/               the wallpaper chooser on Super+W: Walls (the window), Tile (a thumbnail in dots); services/Wall
                      makes the wallpaper and lists the folder (scripts/yohaku-walls: freedesktop thumbnails)
 share/               screen sharing: Share (the chooser an app's request opens), Source (a screen or window as a
@@ -108,7 +113,7 @@ it steps aside while a page's file dialog is open. Opened from the wallpaper cho
 (or either from it), the new sheet comes in over the other in Bayer dots in that one's frame (the two
 hairlines cross-fade), then glides evenly into its own size and only then shows its content; the scrim
 (`walls/Dim`, one for the three) stays.
-29 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
+30 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
 (battery, touchpad, tablet, lid, Wi-Fi) is left out, as `Probe` finds it. Every row is in `settings/pages.js`;
 search (/ or Ctrl F) reads the same list, so every row, shortcut included, is findable and works in the results.
 Changes apply at once; Ctrl Z takes them back (newest first; a dragged slider is one step). ↑↓ or Ctrl PgUp/PgDn
@@ -164,6 +169,12 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
 - **Lock & power**: dim 20 s before the lock (`dimFirst`, a black layer per screen, any input stops it), lock
   before sleep (`lockOnSleep`: idle sleep and the power menu go through `Ui.suspend()`, which gives the lock
   half a second), the power profile (power-profiles-daemon through `PowerProfiles`; the system's, not ours).
+- **Clipboard**: `clipHistory` runs the watcher (`services/Clip`: `wl-paste --watch scripts/yohaku-clip store`, with
+  `setpriv --pdeathsig`); `clipKeep` and `clipImages` reach the script in its environment, so a change starts the
+  watcher anew, which trims at once. The history is a folder: `~/.local/state/yohaku/clipboard` (mode 700;
+  the stand keeps its own in `$XDG_RUNTIME_DIR/yohaku-stand-clipboard`, `YOHAKU_CLIP_DIR` names another),
+  `index.json` newest first and a file per entry, a 256 px thumbnail beside a picture (Pillow).
+  `clipPaste`: choosing pastes (`wl-copy`, then `wtype` Ctrl+V, Ctrl+Shift+V into a terminal) or only copies.
 - **Launcher & apps**: terminal, browser and file manager are chosen among installed apps of that .desktop
   category; the command is what is stored, so a hand-written one still shows.
 - **Keyboard**: layouts as chips (the first is the default), added from xkb's list (`evdev.lst`), up to four.
@@ -220,6 +231,8 @@ niri binds call `yohaku <fn>` (`bin/yohaku`, on the session's `PATH`; it runs `q
 | none (set one in Settings → Shortcuts) | `calendar` (also a click on the clock, date or weather in the bar) |
 | none | `load cpu\|gpu\|mem\|disk` (the Load panel at that page; also a click on a meter in the bar or on a number in the control centre) |
 | Super alone (pressed and let go) | `start` (the start panel; also a click on 余 in the bar). niri cannot bind a bare modifier: `services/SuperTap.qml` runs `scripts/yohaku-supertap`, which reads the keyboards read-only (the `input` group, python-evdev) and the pointers only while Super is held; Settings → Shortcuts → Super alone turns it off. Off on the dev stand unless `YOHAKU_SUPERTAP=1` |
+| Mod+V | `clipboard` (the clipboard's history; see below) |
+| Mod+Shift+Space | niri's `toggle-window-floating` (Mod+V's before the clipboard took it) |
 | Mod+Shift+N | `dnd` (Do not disturb) |
 | Mod+L | `lock` |
 | Mod+/ (and Mod+?) | `toggle keys`: every shortcut on one sheet (`hotkeys/Hotkeys.qml`), changed keys included; typing filters, Esc clears then closes. A sheet like Settings and the wallpaper chooser: the same scrim and hand-over |
@@ -257,6 +270,13 @@ and they go together once the last word is gone; Del's choice moves on to the ne
 Player: ⇥ lyrics ⇄ equalizer · Space play/pause · ←→ seek 5 s (the step and the opening tab: Settings → Music). On the equalizer: drag a knob (frequency
 and gain), scroll on it to nudge the gain, double-click empty space to add a band, right-click to remove.
 Calendar: ←→ (or the wheel over the month) other months · Home this month · R fetch the weather again.
+Clipboard (Super+V): the launcher's frame. Tabs All · Pinned · Text · Pictures (Ctrl+Tab), a query line (every word must
+be in the entry, its app's name or its kind), the list in chapters by day (a query or the Pinned tab drops them; a
+search puts the pinned first), the chosen entry whole on the right with what can be done with it. ↵ paste (or copy,
+Settings → Clipboard) · ⇧↵ the other · ⇥ pin · Del remove · ⇧Del Clear history (asks once more; pinned stay) ·
+Ctrl+1…9 · Ctrl+O open the link, path or picture · Ctrl+E draw on a picture (the screenshot editor) · Esc clears
+the query, then closes. The list follows the history through a ListModel that is inserted into, moved and removed
+from, so a line being written away keeps its delegate; Del and Clear write lines away as the notifications column does.
 Start panel: the page's margin, a column the height of the screen at its left edge. On top "Tuesday morning,
 Arima." beside `~/.face` in dots as a frontispiece (a click: Settings → Account), then what is left of the day
 (one dot per half hour, brighter while the sun is up, from the weather) and the file used last ("Left off at …").

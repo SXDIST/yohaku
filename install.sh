@@ -93,7 +93,7 @@ optional=(
   "py:PIL              python-pillow python3-pillow python3-Pillow python3-pil better text reading on screenshots"
   "py:evdev            python-evdev  python3-evdev  python3-evdev  python3-evdev Super alone opens the start panel (and the input group)"
   "voxtype             -                     -                     -                     -                     dictation, Super D (voxtype.io; Arch: voxtype-bin from the AUR)"
-  "wtype               wtype                 wtype                 wtype                 wtype                 dictation: typing the words into the window"
+  "wtype               wtype                 wtype                 wtype                 wtype                 dictation: typing the words into the window; the clipboard: pasting"
 )
 # Looks: GTK 3 theme the session recolours, and the cursor Yohaku is drawn with. Checked as files.
 looks=(

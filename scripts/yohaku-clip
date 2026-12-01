@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""yohaku-clip: the clipboard's history for the shell (Super+V, shell/clipboard).
+
+  yohaku-clip watch            keep what is copied: runs `wl-paste --watch yohaku-clip store` (the shell runs it)
+  yohaku-clip store            one copy, from wl-paste --watch (reads the clipboard's offer itself)
+  yohaku-clip copy ID          put an entry back on the clipboard
+  yohaku-clip paste ID [term]  … and paste it into the focused window (Ctrl+V; Ctrl+Shift+V in a terminal)
+  yohaku-clip pin ID | unpin ID
+  yohaku-clip delete ID…       throw entries away (pinned ones too, when named)
+  yohaku-clip clear            everything but the pinned ones
+  yohaku-clip trim             down to YOHAKU_CLIP_KEEP unpinned entries
+
+Everything lives in one folder (YOHAKU_CLIP_DIR, else $XDG_STATE_HOME/yohaku/clipboard, mode 700):
+index.json, newest first, and one file per entry: <id>.txt, or <id>.png (any image type) with
+<id>.thumb.png beside it (python-pillow, when installed). The shell reads index.json and watches it.
+
+  {"rev": n, "items": [{"id", "kind": "text"|"image", "at" (ms), "app", "file", "mime", "bytes",
+                        "hash", "pinned", "pinnedAt", text: "text" (the first 4000 characters), "chars",
+                        "lines"; image: "w", "h", "thumb"}]}
+
+The same content copied again moves its entry to the top (pinned stays pinned). Text a password manager
+marks as secret (CLIPBOARD_STATE=sensitive, x-kde-passwordManagerHint) is never kept. Settings come in
+the environment: YOHAKU_CLIP_KEEP (entries kept besides the pinned ones), YOHAKU_CLIP_IMAGES (0: text only).
+"""
+import fcntl, hashlib, json, os, subprocess, sys, time
+
+DIR = os.environ.get("YOHAKU_CLIP_DIR") or os.path.join(
+    os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "yohaku", "clipboard")
+INDEX = os.path.join(DIR, "index.json")
+KEEP = int(os.environ.get("YOHAKU_CLIP_KEEP") or 100)
+IMAGES = os.environ.get("YOHAKU_CLIP_IMAGES", "1") != "0"
+SHORT = 4000                                    # characters of a text kept in the index (for the list, search, preview)
+TEXT_MAX = 8 << 20                              # bigger copies are not kept
+IMAGE_MAX = 48 << 20
+TEXT_TYPES = ("text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT")
+EXT = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/bmp": "bmp",
+       "image/avif": "avif", "image/tiff": "tiff", "image/svg+xml": "svg"}
+
+
+def now_ms():
+    return int(time.time() * 1000)
+
+
+class Store:
+    """index.json under a lock: load, change, save (atomically: the shell watches the file)."""
+
+    def __enter__(self):
+        os.makedirs(DIR, mode=0o700, exist_ok=True)
+        self.lock = open(os.path.join(DIR, ".lock"), "w")
+        fcntl.flock(self.lock, fcntl.LOCK_EX)
+        try:
+            with open(INDEX) as f:
+                self.data = json.load(f)
+        except (OSError, ValueError):
+            self.data = {"rev": 0, "items": []}
+        self.items = self.data.setdefault("items", [])
+        self.changed = False
+        return self
+
+    def __exit__(self, *exc):
+        if self.changed and not exc[0]:
+            self.data["rev"] = self.data.get("rev", 0) + 1
+            tmp = INDEX + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(self.data, f, ensure_ascii=False, separators=(",", ":"))
+            os.replace(tmp, INDEX)
+        self.lock.close()
+
+    def find(self, id_):
+        return next((it for it in self.items if it["id"] == id_), None)
+
+    def drop(self, it):
+        for k in ("file", "thumb"):
+            if it.get(k):
+                try:
+                    os.remove(os.path.join(DIR, it[k]))
+                except OSError:
+                    pass
+        self.items.remove(it)
+        self.changed = True
+
+    def trim(self):
+        loose = [it for it in self.items if not it.get("pinned")]
+        for it in loose[KEEP:]:
+            self.drop(it)
+
+
+def run(argv, data=None, timeout=5):
+    try:
+        return subprocess.run(argv, input=data, capture_output=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return b""
+
+
+def focused_app():
+    """The app the copy came from: niri's focused window (on the stand, the stand's niri)."""
+    try:
+        w = json.loads(run(["niri", "msg", "-j", "focused-window"], timeout=1) or b"null")
+        return (w or {}).get("app_id") or ""
+    except ValueError:
+        return ""
+
+
+def image_size(b):
+    """Width and height of a PNG, GIF, JPEG or WebP from its header (no decoding)."""
+    try:
+        if b[:8] == b"\x89PNG\r\n\x1a\n":
+            return int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
+        if b[:6] in (b"GIF87a", b"GIF89a"):
+            return int.from_bytes(b[6:8], "little"), int.from_bytes(b[8:10], "little")
+        if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+            c = b[12:16]
+            if c == b"VP8X":
+                return 1 + int.from_bytes(b[24:27], "little"), 1 + int.from_bytes(b[27:30], "little")
+            if c == b"VP8 ":
+                return int.from_bytes(b[26:28], "little") & 0x3FFF, int.from_bytes(b[28:30], "little") & 0x3FFF
+            if c == b"VP8L":
+                v = int.from_bytes(b[21:25], "little")
+                return (v & 0x3FFF) + 1, ((v >> 14) & 0x3FFF) + 1
+        if b[:2] == b"\xff\xd8":
+            i = 2
+            while i + 9 < len(b):
+                if b[i] != 0xFF:
+                    i += 1
+                    continue
+                m = b[i + 1]
+                if m in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                    return int.from_bytes(b[i + 7:i + 9], "big"), int.from_bytes(b[i + 5:i + 7], "big")
+                i += 2 + int.from_bytes(b[i + 2:i + 4], "big")
+    except IndexError:
+        pass
+    return 0, 0
+
+
+def thumbnail(src, dst):
+    """A 256 px thumbnail for the list, if Pillow is there; the shell falls back to the picture itself."""
+    try:
+        from PIL import Image
+        with Image.open(src) as im:
+            im.thumbnail((256, 256))
+            if im.mode not in ("RGB", "RGBA", "LA", "L"):
+                im = im.convert("RGBA")
+            im.save(dst, "PNG")
+        return True
+    except Exception:
+        return False
+
+
+def store():
+    """What wl-paste --watch hands over: read the offer's types and take the best one ourselves."""
+    state = os.environ.get("CLIPBOARD_STATE", "data")
+    try:
+        sys.stdin.buffer.read()                 # wl-paste's own pick, drained so it is not cut off
+    except OSError:
+        pass
+    if state != "data":
+        return
+    types = [t.strip() for t in run(["wl-paste", "--list-types"], timeout=2).decode(errors="replace").splitlines() if t.strip()]
+    if not types or "x-kde-passwordManagerHint" in types:
+        return
+    text_type = next((t for t in TEXT_TYPES if t in types), None)
+    image_type = next((t for t in types if t in EXT), None) if IMAGES else None
+    kind = "text" if text_type else "image" if image_type else None
+    if not kind:
+        return
+    data = run(["wl-paste", "--no-newline", "--type", text_type or image_type], timeout=10)
+    if not data:
+        return
+    if kind == "text":
+        if len(data) > TEXT_MAX:
+            return
+        text = data.decode("utf-8", errors="replace")
+        if not text.strip():
+            return
+    elif len(data) > IMAGE_MAX:
+        return
+    digest = hashlib.sha1(data).hexdigest()
+    app = focused_app()
+    with Store() as s:
+        old = next((it for it in s.items if it.get("hash") == digest), None)
+        if old and s.items and s.items[0] is old:
+            return                              # what was there already (the watcher starting) changes nothing
+        if old:                                 # copied again: to the top, as it was
+            s.items.remove(old)
+            old["at"] = now_ms()
+            if app:
+                old["app"] = app
+            s.items.insert(0, old)
+            s.changed = True
+            return
+        id_ = "%d-%s" % (now_ms(), digest[:8])
+        it = {"id": id_, "kind": kind, "at": now_ms(), "app": app, "bytes": len(data), "hash": digest, "pinned": False}
+        if kind == "text":
+            it.update(file=id_ + ".txt", mime="text/plain;charset=utf-8", text=text[:SHORT],
+                      chars=len(text), lines=text.count("\n") + 1)
+        else:
+            w, h = image_size(data)
+            it.update(file=id_ + "." + EXT[image_type], mime=image_type, w=w, h=h)
+        path = os.path.join(DIR, it["file"])
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        if kind == "image" and image_type != "image/svg+xml":
+            th = id_ + ".thumb.png"
+            if thumbnail(path, os.path.join(DIR, th)):
+                it["thumb"] = th
+                if not it["w"]:
+                    try:
+                        from PIL import Image
+                        with Image.open(path) as im:
+                            it["w"], it["h"] = im.size
+                    except Exception:
+                        pass
+        s.items.insert(0, it)
+        s.changed = True
+        s.trim()
+
+
+def copy(id_):
+    with Store() as s:
+        it = s.find(id_)
+        if not it:
+            return False
+        path, mime = os.path.join(DIR, it["file"]), it["mime"]
+    try:
+        with open(path, "rb") as f:
+            # wl-copy stays in the background serving the clipboard; the foreground returns at once
+            subprocess.run(["wl-copy", "--type", mime], stdin=f, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return True
+
+
+def paste(id_, term):
+    if not copy(id_):
+        return
+    # the shell closes the menu as this starts: the window under it gets the keyboard back first
+    time.sleep(0.18)
+    keys = ["-M", "ctrl"] + (["-M", "shift"] if term else []) + ["-k", "v"] + (["-m", "shift"] if term else []) + ["-m", "ctrl"]
+    run(["wtype"] + keys)
+
+
+def main():
+    a = sys.argv[1:]
+    cmd = a[0] if a else ""
+    if cmd == "watch":
+        os.makedirs(DIR, mode=0o700, exist_ok=True)
+        with Store() as s:                      # a lower limit than before applies at once
+            s.trim()
+        os.execvp("wl-paste", ["wl-paste", "--watch", sys.executable, "-I", os.path.abspath(__file__), "store"])
+    elif cmd == "store":
+        store()
+    elif cmd == "copy" and len(a) == 2:
+        copy(a[1])
+    elif cmd == "paste" and len(a) >= 2:
+        paste(a[1], len(a) > 2 and a[2] == "term")
+    elif cmd in ("pin", "unpin") and len(a) == 2:
+        with Store() as s:
+            it = s.find(a[1])
+            if it and bool(it.get("pinned")) != (cmd == "pin"):
+                it["pinned"] = cmd == "pin"
+                it["pinnedAt"] = now_ms() if cmd == "pin" else 0
+                s.changed = True
+                s.trim()
+    elif cmd == "delete" and len(a) >= 2:
+        with Store() as s:
+            for id_ in a[1:]:
+                it = s.find(id_)
+                if it:
+                    s.drop(it)
+    elif cmd == "clear":
+        with Store() as s:
+            for it in [it for it in s.items if not it.get("pinned")]:
+                s.drop(it)
+            s.changed = True
+    elif cmd == "trim":
+        with Store() as s:
+            s.trim()
+    else:
+        sys.stdout.write(__doc__)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

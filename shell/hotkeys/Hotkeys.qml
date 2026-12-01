@@ -38,6 +38,9 @@ Lazy {
             { group: "Launcher", items: [
                 ["Open", "Return"], ["Actions of the row", "Tab"], ["Apps / windows", "Ctrl+Tab"],
                 ["Run in a terminal", "Shift+Return"], ["Move", "Up Down"], ["Close", "Escape"]] },
+            { group: "Clipboard", items: [
+                ["Paste / copy only", "Return Shift+Return"], ["Pin, so it stays", "Tab"], ["Remove / clear history", "Delete Shift+Delete"],
+                ["The first nine", "Ctrl+1…9"], ["Open / draw on it", "Ctrl+O Ctrl+E"], ["All / pinned / text / pictures", "Ctrl+Tab"], ["Move", "Up Down"]] },
             { group: "Wallpaper", items: [
                 ["Set", "Return"], ["Dots / letters / photo", "Tab"], ["Move", "Left Right"], ["Close", "Escape"]] },
             { group: "Player", items: [

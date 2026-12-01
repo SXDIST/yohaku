@@ -34,7 +34,8 @@ spawn-at-startup "yohaku"
 
 binds {
     // Three rules, so the keys can be guessed:
-    //   Super + a letter opens what starts with it (Settings, Control centre, Music, Lock, Browser…);
+    //   Super + a letter opens what starts with it (Settings, Control centre, Music, Lock, Browser…),
+    //   and V the clipboard, as Ctrl+V pastes;
     //   Super + arrows or a number goes there, and with Shift the window goes along;
     //   Shift on a letter is the bigger version (F maximize, Shift+F fullscreen).
     // Settings → Shortcuts changes any of them; Super+/ shows them all.
@@ -45,6 +46,7 @@ binds {
     Mod+C repeat=false { spawn "yohaku" "control"; }
     Mod+M repeat=false { spawn "yohaku" "player"; }
     Mod+W repeat=false { spawn "yohaku" "walls"; }
+    Mod+V repeat=false { spawn "yohaku" "clipboard"; }       // what was copied (V as in paste)
     Mod+N repeat=false { spawn "yohaku" "notifs"; }
     Mod+Shift+N repeat=false { spawn "yohaku" "dnd"; }
     Mod+L repeat=false { spawn "yohaku" "lock"; }
@@ -77,7 +79,7 @@ binds {
     Mod+R { switch-preset-column-width; }
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }
-    Mod+V { toggle-window-floating; }
+    Mod+Shift+Space { toggle-window-floating; }   // a window floats or goes back into its column
 
     // workspaces
     Mod+1 { focus-workspace 1; }

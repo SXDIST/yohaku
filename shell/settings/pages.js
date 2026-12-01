@@ -404,6 +404,18 @@ const PAGES = [
         { t: "choice", key: "webSearch", title: "Web search", sub: "Enter with no match searches the web", opts: [["duckduckgo", "DuckDuckGo"], ["google", "Google"], ["startpage", "Startpage"], ["brave", "Brave Search"], ["off", "Off"]] },
     ] },
   ] },
+{ id: "clipboard", group: "Apps", icon: "copy", title: "Clipboard", sub: "Super V. What you copied, newest first; Enter pastes it into the window you were in. Pinned entries stay until you unpin them.",
+  groups: [
+    { title: "History", rows: [
+        { t: "switch", key: "clipHistory", title: "Keep a history", sub: "Off: nothing new is kept; what is there stays until cleared", kw: "clipboard copy paste cliphist" },
+        { t: "seg", key: "clipKeep", title: "Keep", sub: "Besides the pinned ones; the oldest go first", opts: [[25, "25"], [100, "100"], [250, "250"], [500, "500"]], when: P => P.data.clipHistory, kw: "limit entries" },
+        { t: "switch", key: "clipImages", title: "Pictures too", sub: "Copied images and screenshots, not only text", when: P => P.data.clipHistory, kw: "images screenshots" },
+        { t: "switch", key: "clipPaste", title: "Choosing pastes", sub: "Enter or a click puts it into the window under the menu; off: it is only copied. Shift Enter does the other", kw: "paste insert type ctrl v" },
+        { t: "bind", id: "clipboard", title: "Open the history", kw: "shortcut key super v" },
+        { t: "custom", src: "ClipActions.qml", live: true, kw: "clear history wipe forget pinned" },
+        { t: "note", title: "Passwords a password manager marks as secret are never kept. The history stays on this computer, in Yohaku's state folder." },
+    ] },
+  ] },
 { id: "defaults", group: "Apps", icon: "app-window", title: "Default apps", sub: "Which app opens what: the shell's own buttons, and every file and link.",
   groups: [
     { title: "The shell's", rows: [

@@ -17,6 +17,7 @@ const SHELL = ["Shell", [
     ["calendar", "Calendar and weather", "", 'spawn "yohaku" "calendar";', true],
     ["start", "Start panel", "", 'spawn "yohaku" "start";', true],
     ["walls", "Wallpaper", "Mod+W", 'spawn "yohaku" "walls";', true],
+    ["clipboard", "Clipboard", "Mod+V", 'spawn "yohaku" "clipboard";', true],
     ["dnd", "Do not disturb", "Mod+Shift+N", 'spawn "yohaku" "dnd";', true],
     ["lock", "Lock", "Mod+L", 'spawn "yohaku" "lock";', true],
     ["hotkeys", "All shortcuts", "Mod+Slash", 'spawn "yohaku" "keys";', true],
@@ -42,7 +43,7 @@ const WINDOWS = ["Windows", [
     ["width", "Next width", "Mod+R", "switch-preset-column-width;"],
     ["maximize", "Maximize", "Mod+F", "maximize-column;"],
     ["fullscreen", "Fullscreen", "Mod+Shift+F", "fullscreen-window;"],
-    ["floating", "Float", "Mod+V", "toggle-window-floating;"],
+    ["floating", "Float", "Mod+Shift+Space", "toggle-window-floating;"],
 ]];
 const WORKSPACES = ["Workspaces", [1, 2, 3, 4, 5].map(n => ["ws" + n, "Workspace " + n, "Mod+" + n, "focus-workspace " + n + ";"])
     .concat([1, 2, 3, 4, 5].map(n => ["to" + n, "Move to workspace " + n, "Mod+Shift+" + n, "move-column-to-workspace " + n + ";"]))];

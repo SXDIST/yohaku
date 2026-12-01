@@ -3,7 +3,7 @@
 # so nothing names the folder Yohaku was cloned into.
 #
 #   yohaku                    start the shell (niri does this at login); yohaku restart: start it anew
-#   yohaku launcher|keys|start|control|mixer|notifs|player|calendar|walls|settings [page]|lock|dnd
+#   yohaku launcher|keys|start|control|mixer|notifs|player|calendar|walls|clipboard|settings [page]|lock|dnd
 #   yohaku shot [screen|window] a screenshot: pick a region, a window or text; or the whole screen / the window
 #   yohaku shot edit FILE     a picture in the screenshot editor
 #   yohaku record [pause|stop] record the screen (pick what), or stop the recording that runs; pause / go on
@@ -33,6 +33,7 @@ restart)  # the shell anew, from niri so it gets the session's environment (afte
           exec niri msg action spawn -- "$self" ;;
 launcher) call toggle launcher ;;
 keys)     call toggle keys ;;
+clipboard) call toggle clipboard ;;
 settings) call settings "${2:-}" ;;
 start|control|mixer|notifs|player|calendar|walls|lock|dnd|close) call "$1" ;;
 shot)     case ${2:-} in
