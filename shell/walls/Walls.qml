@@ -31,6 +31,8 @@ Lazy {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "yohaku-walls"
         WlrLayershell.keyboardFocus: panel.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+        // niri's shortcuts come here while it is open (NiriConf.held): Super+Q closes this, not the window under it
+        ShortcutInhibitor { window: win; enabled: !panel.leaving }
         mask: panel.leaving ? passThrough : null
         property Region passThrough: Region {}
 
@@ -141,6 +143,7 @@ Lazy {
 
             focus: true
             Keys.onPressed: ev => {
+                if (NiriConf.held(ev, () => Ui.close())) { ev.accepted = true; return; }
                 const k = ev.key;
                 if (k === Qt.Key_Escape) Ui.close();
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter) win.apply();

@@ -29,7 +29,7 @@ const APPS = ["Apps", [
 ]];
 // arrows move the focus, Shift+arrows the window; up and down go on to the next workspace
 const WINDOWS = ["Windows", [
-    ["close", "Close window", "Mod+Q", 'spawn "yohaku" "close-window";', true],
+    ["close", "Close window", "Mod+Q", "close-window;", true],
     ["overview", "Overview", "Mod+Tab", "toggle-overview;", true],
     ["focus-left", "Focus left", "Mod+Left", "focus-column-left;"],
     ["focus-right", "Focus right", "Mod+Right", "focus-column-right;"],
@@ -89,6 +89,14 @@ for (const g of ALL) for (const it of g.items) BY_ID[it.id] = it;
 const ALIAS = { hotkeys: ["Mod+Shift+Slash", "Mod+Period", "Mod+Shift+Period"] };
 
 function keyOf(id, binds) { return binds && Object.prototype.hasOwnProperty.call(binds, id) ? binds[id] : BY_ID[id].def; }
+// the item a key (niri's name for it) runs now, Settings' changes counted; null for none
+function boundTo(k, binds) {
+    for (const g of ALL) for (const it of g.items) {
+        const key = keyOf(it.id, binds);
+        if (key === k || key === it.def && (ALIAS[it.id] || []).indexOf(k) >= 0) return it;
+    }
+    return null;
+}
 
 // "spawn $terminal" → spawn "kitty" "--single-instance" (a command line split on spaces, quotes kept)
 function argv(cmd) {

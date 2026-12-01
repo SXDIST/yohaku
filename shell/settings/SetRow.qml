@@ -267,6 +267,7 @@ Item {
                     root.set(v);
                 }
                 onEditingFinished: commit()
+                Keys.onPressed: ev => ev.accepted = NiriConf.held(ev, () => Ui.settings = false)   // Super+letter is niri's (Settings)
                 Keys.onEscapePressed: { text = String(root.value); focus = false; }
                 Keys.onUpPressed: ev => ev.accepted = true      // arrows stay in the field, not turn the page
                 Keys.onDownPressed: ev => ev.accepted = true
@@ -296,6 +297,7 @@ Item {
                 wrapMode: TextEdit.Wrap; selectByMouse: true
                 function commit() { if (text.trim() !== String(root.value === undefined ? "" : root.value)) root.set(text.trim()); }
                 onActiveFocusChanged: if (!activeFocus) commit()
+                Keys.onPressed: ev => ev.accepted = NiriConf.held(ev, () => Ui.settings = false)   // Super+letter is niri's (Settings)
                 Keys.onReturnPressed: ev => { if (ev.modifiers & Qt.ShiftModifier) ev.accepted = false; else focus = false; }
                 Keys.onEnterPressed: focus = false
                 Keys.onEscapePressed: { text = root.value === undefined ? "" : String(root.value); focus = false; }

@@ -63,7 +63,8 @@ binds {
     Mod+E { spawn "yohaku" "files"; }
 
     // windows: arrows move the focus, Shift+arrows the window; up and down go on to the next workspace
-    Mod+Q repeat=false { spawn "yohaku" "close-window"; }
+    // over Settings or the wallpaper chooser it closes that one: they hold niri's keys back (NiriConf.held)
+    Mod+Q repeat=false { close-window; }
     Mod+Tab repeat=false { toggle-overview; }
     Mod+Left  { focus-column-left; }
     Mod+Right { focus-column-right; }

@@ -156,10 +156,29 @@ Singleton {
         for (const a of D.autostart || []) if (a && a.cmd) L.push("spawn-sh-at-startup " + q(a.cmd));
         on(D.xdgAutostart, 'spawn-at-startup "systemctl" "--user" "start" "xdg-desktop-autostart.target"');
         // shortcuts that differ from niri/config.kdl
-        const env = { home: home, terminal: P.terminal, browser: P.browser, files: P.files, step: P.volStep, max: P.volMax,
-                      pointer: D.shotPointer, disk: D.shotDisk,
-                      defaults: { home: home, terminal: "kitty", browser: "", files: "", step: 5, max: 100, pointer: true, disk: true } };
-        return L.join("\n") + "\n" + B.kdl(P.binds, env);
+        return L.join("\n") + "\n" + B.kdl(P.binds, bindEnv);
+    }
+    // what the shortcuts' actions are filled in with (binds.js action)
+    readonly property var bindEnv: ({ home: home, terminal: Prefs.terminal, browser: Prefs.browser, files: Prefs.files,
+        step: Prefs.volStep, max: Prefs.volMax, pointer: Prefs.data.shotPointer, disk: Prefs.data.shotDisk,
+        defaults: { home: home, terminal: "kitty", browser: "", files: "", step: 5, max: 100, pointer: true, disk: true } })
+
+    // A key niri held back. Settings and the wallpaper chooser hold niri's shortcuts back while they are open
+    // (ShortcutInhibitor), so that Super+Q closes the sheet, not the window under it; the keys reach the sheet,
+    // which hands them here first. The close key calls `close`; a key that starts something (the shell's own,
+    // screenshots, the keyboard's media keys, apps) still does, through niri; the window and workspace keys do
+    // nothing, as nothing under the sheet is to move. True when the key was one of these (or any other Super
+    // combination), so the sheet does not take it as its own (a letter into a field, Super+L as →).
+    function held(ev, close) {
+        const k = B.combo(ev.key, ev.modifiers, Ui.dev, ev.nativeScanCode);
+        if (!k) return false;
+        const it = B.boundTo(k, Prefs.binds);
+        if (!it) return k.startsWith("Mod+");
+        if (it.id === "close") { close(); return true; }
+        const m = /^spawn (.*);$/.exec(B.action(it, bindEnv));
+        if (m) Niri.action("Spawn", { "command": B.argv(m[1]) });
+        else if (it.id === "quit") Niri.action("Quit", { "skip_confirmation": false });
+        return true;
     }
 
     // write after the knobs settle (a slider drags through many values)

@@ -35,6 +35,9 @@ Lazy {
         WlrLayershell.keyboardFocus: body.reverse.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
         mask: body.reverse.leaving ? passThrough : null
         property Region passThrough: Region {}
+        // niri's shortcuts come here while it is open (NiriConf.held): Super+Q closes this, not the window under
+        // it. One for the whole window, the Shortcuts page's key recorder included (a surface may have only one)
+        ShortcutInhibitor { window: win; enabled: !body.reverse.leaving }
         Component.onDestruction: { Edits.forget(); if (typeof Ui !== "undefined") Ui.dim("settings", false); }
 
         property string niriV: ""
@@ -120,6 +123,7 @@ Lazy {
                 // what the typed words and arriving lines play backwards with (components/Typer, Arrive)
                 readonly property Reverse reverse: Reverse { leaving: !lazy.shown }
                 Keys.onPressed: ev => {
+                    if (NiriConf.held(ev, () => Ui.settings = false)) { ev.accepted = true; return; }
                     const ctrl = ev.modifiers & Qt.ControlModifier;
                     if (ctrl && ev.key === Qt.Key_Z) win.undo();
                     else if ((ctrl && ev.key === Qt.Key_F) || ev.key === Qt.Key_Slash || ev.nativeScanCode === 61 && !ctrl) query.forceActiveFocus();      // 61: the "/" key in any layout
@@ -175,6 +179,7 @@ Lazy {
                             onTextChanged: flick.contentY = 0
                             Component.onCompleted: { text = Ui.settingsQuery; Ui.settingsQuery = ""; }
                             Connections { target: Ui; function onSettingsSearch(q) { query.text = q; Ui.settingsQuery = ""; } }
+                            Keys.onPressed: ev => ev.accepted = NiriConf.held(ev, () => Ui.settings = false)   // Super+letter is niri's, not a letter
                             Keys.onEscapePressed: { text = ""; body.forceActiveFocus(); }
                             Keys.onDownPressed: body.forceActiveFocus()
                             Keys.onReturnPressed: { const r = results.list[0]; if (r) win.go(r.page.id, r.row.key || r.row.title); body.forceActiveFocus(); }

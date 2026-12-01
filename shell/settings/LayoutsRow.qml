@@ -130,6 +130,7 @@ Item {
                     id: find
                     anchors { left: parent.left; leftMargin: Theme.px(24); right: parent.right; verticalCenter: parent.verticalCenter }
                     color: Theme.ink; font.family: Theme.fUi; font.pixelSize: Theme.px(13.5); clip: true
+                    Keys.onPressed: ev => ev.accepted = NiriConf.held(ev, () => Ui.settings = false)   // Super+letter is niri's (Settings)
                     Keys.onEscapePressed: { text = ""; root.adding = false; }
                     Keys.onReturnPressed: { const m = found.model[0]; if (m) { root.put(root.codes.map((c, i) => [c, root.variants[i]]).concat([[m[0], ""]])); text = ""; root.adding = false; } }
                     Text { anchors.fill: parent; visible: !find.text; text: "Language or code"; color: Theme.ink3; font: find.font }

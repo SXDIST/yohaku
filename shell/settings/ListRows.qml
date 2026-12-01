@@ -74,6 +74,7 @@ Column {
                             font.family: cell.f.mono ? Theme.fMono : Theme.fUi; font.pixelSize: Theme.px(cell.f.mono ? 12.5 : 13.5)
                             clip: true; selectByMouse: true
                             onEditingFinished: if (text !== (it.modelData[cell.f.k] || "")) root.edit(it.index, cell.f.k, text.trim())
+                            Keys.onPressed: ev => ev.accepted = NiriConf.held(ev, () => Ui.settings = false)   // Super+letter is niri's (Settings)
                             Keys.onEscapePressed: { text = it.modelData[cell.f.k] || ""; focus = false; }
                             Component.onCompleted: if (!text && it.index === root.items.length - 1 && cell.f === root.fields[0]) forceActiveFocus()
                             Text { anchors.fill: parent; visible: !input.text && !input.activeFocus; text: cell.f.placeholder || ""; color: Theme.ink3; font: input.font; elide: Text.ElideRight }

@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 import qs
 import qs.components
 import qs.services
@@ -35,7 +34,7 @@ Item {
         Edits.set("binds", b, it.title);
     }
 
-    ShortcutInhibitor { window: root.QsWindow.window; enabled: root.listening }
+    // niri's shortcuts reach it as keys: Settings holds them back while it is open (one inhibitor per surface)
 
     Row {
         id: row

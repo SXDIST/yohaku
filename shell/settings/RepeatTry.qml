@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.services
 
 // Settings → Keyboard → Keys: a line to hold a key down in, to feel "Repeat after" and "Repeat speed"
 // (niri applies them at once, so this window already repeats at the new pace). Nothing typed is kept.
@@ -21,6 +22,7 @@ Item {
         color: Theme.ink; selectionColor: Theme.ink3; selectedTextColor: Theme.bg
         font.family: Theme.fMono; font.pixelSize: Theme.px(13.5)
         clip: true; maximumLength: 400
+        Keys.onPressed: ev => ev.accepted = NiriConf.held(ev, () => Ui.settings = false)   // Super+letter is niri's (Settings)
         Keys.onEscapePressed: { text = ""; focus = false; }
         Keys.onUpPressed: ev => ev.accepted = true      // held arrows repeat too; they must not turn the page
         Keys.onDownPressed: ev => ev.accepted = true

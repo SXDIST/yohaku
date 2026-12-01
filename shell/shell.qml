@@ -89,11 +89,6 @@ ShellRoot {
         target: "yohaku"
         function toggle(name: string): void { Ui.toggle(name); }
         function close(): void { Ui.close(); }
-        // Mod+Q (yohaku close-window): what is in front goes, a sheet or popup of the shell; with none, the focused window
-        function closeFront(): void {
-            if (Ui.open !== "" || Ui.settings) { Ui.close(); Ui.settings = false; }
-            else Niri.action("CloseWindow");
-        }
         function lock(): void { Ui.lock(); }
         function dnd(): void { Prefs.dnd = !Prefs.dnd; }
         function osd(kind: string): void { osd.show(kind); }    // show without changing anything (tests)
