@@ -30,8 +30,10 @@ Singleton {
     property string page: ""            // drill-in page of the control centre: "network", "bluetooth", "sound"
     property string load: "cpu"         // the Load panel's page: "cpu", "gpu", "mem", "disk" (kept while closed)
     property bool locked: false
-    // the Settings window: a window of its own, open beside the popups
+    // the Settings sheet (over the dimmed screen, as the popups are; a popup opening closes it)
     property bool settings: false
+    // a file dialog (zenity) of Settings or the wallpaper chooser is open: they step aside so it is not under them
+    property bool picking: false
     property string settingsPage: "appearance"
     property string settingsQuery: ""   // "/words" instead of a page: open with that search
     signal settingsSearch(string q)
@@ -46,7 +48,7 @@ Singleton {
         if (page) settingsPage = page;
         open = ""; settings = true;
     }
-    onOpenChanged: if (open !== "control") page = ""
+    onOpenChanged: { if (open !== "control") page = ""; if (open !== "") settings = false; }
 
     // typed into the start panel, on its way to the launcher's query line: the launcher takes it when it opens
     // and whatever comes while its window is still on the way (the start panel keeps the keyboard till then)

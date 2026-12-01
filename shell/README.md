@@ -62,7 +62,7 @@ shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag
                      scripts/build-shaders.sh
 services/NiriConf    what niri gets from Settings → ~/.local/state/yohaku/niri.kdl (see Settings below)
 services/binds.js    the shortcuts Settings can change, as niri/config.kdl binds them
-settings/            the Settings window: pages.js (every page and row), SetRow / SetGroup / PageView, Edits (undo),
+settings/            the Settings sheet: pages.js (every page and row), SetRow / SetGroup / PageView, Edits (undo),
                      ChoiceList (a choice's list, drawn over the window), BarPreview (the Bar page's live bar),
                      pictures of what rows do: WindowsPreview, IdlePreview, NightPreview, NotifPreview,
                      ClockPreview, RepeatTry; rows of their own: AppRow, PowerRow, NotifActions, ActionRow,
@@ -99,13 +99,14 @@ A view that never scrolls by hand says so on its line (`ListView {   // wheel: n
 
 ## Settings
 
-Mod+S, the gear in the control centre, or "More settings" in the bar's music menu. One floating window
-(niri's window rule for `org.quickshell` / `Settings…`), created when opened and destroyed when closed.
+Mod+S, the gear in the control centre, or "More settings" in the bar's music menu. One sheet over the dimmed
+screen (an overlay layer, opened as the wallpaper chooser is), created when opened and destroyed when closed;
+it steps aside while a page's file dialog is open.
 29 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
 (battery, touchpad, tablet, lid, Wi-Fi) is left out, as `Probe` finds it. Every row is in `settings/pages.js`;
 search (/ or Ctrl F) reads the same list, so every row, shortcut included, is findable and works in the results.
 Changes apply at once; Ctrl Z takes them back (newest first; a dragged slider is one step). ↑↓ or Ctrl PgUp/PgDn
-change page, PgUp/PgDn/Home/End scroll, Esc leaves the search.
+change page, PgUp/PgDn/Home/End scroll, Esc leaves the search, then closes (a click beside the sheet too).
 
 The whole row answers the pointer: it lifts (`Theme.hover`, ink at 5 % — `Theme.raised` alone disappears on the
 grain), a click anywhere on it flips a switch, opens a choice's list (↑↓ ↵ Esc there too), starts typing or

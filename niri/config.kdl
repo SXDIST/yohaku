@@ -23,12 +23,7 @@ window-rule {
 }
 
 hotkey-overlay { skip-at-startup; }
-// the Settings window: a floating window of its own, centred
-window-rule {
-    match app-id="^org.quickshell$" title="^Settings"
-    open-floating true
-}
-// the screenshot editor too
+// the screenshot editor: a floating window of its own, centred
 window-rule {
     match app-id="^org.quickshell$" title="^Screenshot"
     open-floating true

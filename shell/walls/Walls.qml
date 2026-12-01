@@ -27,6 +27,7 @@ Lazy {
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
+        visible: !Ui.picking                // the folder dialog is not under it
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "yohaku-walls"
         WlrLayershell.keyboardFocus: panel.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
@@ -203,6 +204,7 @@ Lazy {
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.ink4 }
                     Process {
                         id: folderChooser
+        onRunningChanged: Ui.picking = running
                         command: ["zenity", "--file-selection", "--directory", "--title=The folder of wallpapers", "--filename=" + Wall.folder + "/"]
                         stdout: StdioCollector { onStreamFinished: { const p = text.trim(); if (p) { Edits.set("wallDir", p, "Folder"); win.placed = false; win.sel = 0; Wall.scan(); } } }
                     }

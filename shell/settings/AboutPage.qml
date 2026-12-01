@@ -106,11 +106,13 @@ Column {
     }
     Process {
         id: exportPick
+        onRunningChanged: Ui.picking = running
         command: ["sh", "-c", "zenity --file-selection --save --confirm-overwrite --title='Save Yohaku settings' --filename=yohaku-settings.json 2>/dev/null"]
         stdout: StdioCollector { onStreamFinished: { const f = text.trim(); if (f) Run.sys(["cp", Quickshell.statePath("prefs.json"), f], "Export"); } }
     }
     Process {
         id: importPick
+        onRunningChanged: Ui.picking = running
         command: ["sh", "-c", "f=$(zenity --file-selection --title='Yohaku settings to import' --file-filter='JSON | *.json' 2>/dev/null) && cat \"$f\""]
         stdout: StdioCollector { onStreamFinished: if (text.trim()) root.importFrom(text) }
     }

@@ -20,12 +20,14 @@ Column {
 
     Process {
         id: chooser
+        onRunningChanged: Ui.picking = running
         command: ["zenity", "--file-selection", "--title=Choose a picture",
                   "--file-filter=Pictures | *.png *.jpg *.jpeg *.webp *.avif *.bmp *.tif *.tiff *.gif", "--file-filter=All files | *"]
         stdout: StdioCollector { onStreamFinished: { const p = text.trim(); if (p) Edits.set("wallSource", p, "Picture"); } }
     }
     Process {
         id: folderChooser
+        onRunningChanged: Ui.picking = running
         command: ["zenity", "--file-selection", "--directory", "--title=The folder Super+W chooses from", "--filename=" + Wall.folder + "/"]
         stdout: StdioCollector { onStreamFinished: { const p = text.trim(); if (p) Edits.set("wallDir", p, "Folder"); } }
     }

@@ -43,6 +43,7 @@ Column {
     // a picture: chosen with the file dialog, cut square and kept small, as ~/.face
     Process {
         id: pick
+        onRunningChanged: Ui.picking = running
         command: ["sh", "-c", "f=$(zenity --file-selection --title='Choose a picture' --file-filter='Pictures | *.png *.jpg *.jpeg *.webp *.gif' 2>/dev/null) && [ -n \"$f\" ] && echo \"$f\""]
         stdout: StdioCollector {
             onStreamFinished: {
