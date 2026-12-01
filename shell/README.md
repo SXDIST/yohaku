@@ -80,6 +80,8 @@ load/                the Load panel under the bar's meters: Load (the window, on
                      graphics, memory, disk), LoadPage; services/Sys samples what it shows (Sys.detail)
 walls/               the wallpaper chooser on Super+W: Walls (the window), Tile (a thumbnail in dots); services/Wall
                      makes the wallpaper and lists the folder (scripts/yohaku-walls: freedesktop thumbnails)
+share/               screen sharing: Share (the chooser an app's request opens), Source (a screen or window as a
+                     dot thumbnail); services/Cast talks to scripts/yohaku-screencast, the session's ScreenCast portal
 osd/                 Osd (volume, layout…), DictationCard (Voxtype listening and writing)
 bar/ wallpaper/ launcher/ hotkeys/ notifications/ lock/ control/ player/
 ```

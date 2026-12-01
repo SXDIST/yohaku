@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+# yohaku-screencast: the screen-sharing portal of the Yohaku session (org.freedesktop.impl.portal.ScreenCast).
+#
+# An app asks to share the screen (Discord, a browser, OBS) → xdg-desktop-portal → this backend, which the
+# session's niri-portals.conf names for ScreenCast (session/sync-config-home; gnome stays the fallback). It asks
+# the shell to show its own chooser (shell/share/Share.qml): the screens and windows as dot thumbnails, taken
+# here with grim (an output by name, a window by niri's id: niri's foreign-toplevel identifier is that id).
+# The shell answers over D-Bus (org.yohaku.ScreenCast.Answer); the chosen screens and windows are then recorded
+# through niri's own org.gnome.Mutter.ScreenCast, the API xdg-desktop-portal-gnome uses too, and their
+# PipeWire nodes go back to the app. Nothing of GNOME's dialog is involved.
+#
+# Restore data: the choice comes back as the portal's restore data, and the next request of that app shares the
+# same screen (by connector) or window (by app id and title) without asking, as long as it is there. While the app
+# runs it always does (Chromium asks twice for one share: for the picker's thumbnail, then for the stream); across
+# runs only when the app asks for it and the person turns on "Next time, without asking".
+#
+# D-Bus activated (~/.local/share/dbus-1/services, install.sh) and so started with the session's environment
+# (the dbus- drop-in): WAYLAND_DISPLAY and NIRI_SOCKET of the session, which `qs ipc` and niri need.
+import json, os, shutil, socket, subprocess, sys, time
+
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+try:
+    gi.require_version("GioUnix", "2.0")
+    from gi.repository import GioUnix
+    DesktopAppInfo = GioUnix.DesktopAppInfo
+except (ValueError, ImportError):
+    DesktopAppInfo = Gio.DesktopAppInfo
+
+BUS_NAME = "org.freedesktop.impl.portal.desktop.yohaku"
+PORTAL_PATH = "/org/freedesktop/portal/desktop"
+OWN_PATH = "/org/yohaku/ScreenCast"
+MUTTER = "org.gnome.Mutter.ScreenCast"
+MUTTER_PATH = "/org/gnome/Mutter/ScreenCast"
+SHELL = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "shell")
+RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "yohaku", "cast")
+MONITOR, WINDOW = 1, 2
+THUMB_W = 480           # thumbnails are drawn as dots, ~160 across: this is plenty
+ASK_TIMEOUT = 300       # s: a chooser nobody answers (the shell went away) cancels the request
+
+XML = """
+<node>
+  <interface name="org.freedesktop.impl.portal.ScreenCast">
+    <method name="CreateSession">
+      <arg type="o" name="handle" direction="in"/><arg type="o" name="session_handle" direction="in"/>
+      <arg type="s" name="app_id" direction="in"/><arg type="a{sv}" name="options" direction="in"/>
+      <arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/>
+    </method>
+    <method name="SelectSources">
+      <arg type="o" name="handle" direction="in"/><arg type="o" name="session_handle" direction="in"/>
+      <arg type="s" name="app_id" direction="in"/><arg type="a{sv}" name="options" direction="in"/>
+      <arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/>
+    </method>
+    <method name="Start">
+      <arg type="o" name="handle" direction="in"/><arg type="o" name="session_handle" direction="in"/>
+      <arg type="s" name="app_id" direction="in"/><arg type="s" name="parent_window" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+      <arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/>
+    </method>
+    <property name="AvailableSourceTypes" type="u" access="read"/>
+    <property name="AvailableCursorModes" type="u" access="read"/>
+    <property name="version" type="u" access="read"/>
+  </interface>
+  <interface name="org.freedesktop.impl.portal.Session">
+    <method name="Close"/>
+    <signal name="Closed"/>
+    <property name="version" type="u" access="read"/>
+  </interface>
+  <interface name="org.freedesktop.impl.portal.Request">
+    <method name="Close"/>
+  </interface>
+  <interface name="org.yohaku.ScreenCast">
+    <method name="Answer"><arg type="s" name="request" direction="in"/><arg type="s" name="choice" direction="in"/></method>
+  </interface>
+</node>"""
+NODE = Gio.DBusNodeInfo.new_for_xml(XML)
+IFACE = {i.name: i for i in NODE.interfaces}
+
+
+def log(*a):
+    print("yohaku-screencast:", *a, file=sys.stderr, flush=True)
+
+
+def niri(request):
+    """One request over niri's socket: "Windows", "Outputs"…"""
+    path = os.environ.get("NIRI_SOCKET")
+    if not path:
+        return None
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(2)
+            s.connect(path)
+            s.sendall((json.dumps(request) + "\n").encode())
+            buf = b""
+            while not buf.endswith(b"\n"):
+                chunk = s.recv(65536)
+                if not chunk:
+                    break
+                buf += chunk
+        reply = json.loads(buf)
+        return reply.get("Ok", {}).get(request) if isinstance(request, str) else reply.get("Ok")
+    except (OSError, ValueError) as e:
+        log("niri:", e)
+        return None
+
+
+def app_info(app_id):
+    """The asking app's name and icon, from its desktop entry."""
+    name, icon = "", ""
+    if app_id:
+        try:
+            info = DesktopAppInfo.new(app_id + ".desktop")
+        except TypeError:
+            info = None
+        if info:
+            name, icon = info.get_display_name() or "", info.get_string("Icon") or ""
+        else:
+            name = app_id.split(".")[-1].capitalize()
+    return {"id": app_id, "name": name or "An app", "icon": icon}
+
+
+def sources():
+    """What can be shared now: niri's enabled outputs and its windows."""
+    screens, windows = [], []
+    for name, o in sorted((niri("Outputs") or {}).items()):
+        lg = o.get("logical")
+        if not lg:
+            continue
+        screens.append({"name": name, "make": o.get("make") or "", "model": o.get("model") or "",
+                        "serial": o.get("serial") or "", "x": lg["x"], "y": lg["y"],
+                        "w": lg["width"], "h": lg["height"]})
+    workspaces = {w["id"]: w for w in (niri("Workspaces") or [])}
+    for w in niri("Windows") or []:
+        ws = workspaces.get(w.get("workspace_id"))
+        size = (w.get("layout") or {}).get("window_size") or [0, 0]
+        windows.append({"id": w["id"], "title": w.get("title") or "", "appId": w.get("app_id") or "",
+                        "ws": ws["idx"] if ws else 0, "output": ws.get("output") or "" if ws else "",
+                        "focused": bool(w.get("is_focused")), "w": size[0], "h": size[1]})
+    windows.sort(key=lambda w: (not w["focused"], w["output"], w["ws"], w["id"]))
+    return screens, windows
+
+
+class Session:
+    def __init__(self, portal, handle, app_id):
+        self.portal, self.handle, self.app_id = portal, handle, app_id
+        self.types, self.multiple, self.cursor = MONITOR, False, 1
+        self.persist, self.restore = 0, None
+        self.mutter = None          # niri's session path, once started
+        self.subs = []
+        self.closed = False
+        self.reg = portal.conn.register_object(handle, IFACE["org.freedesktop.impl.portal.Session"],
+                                               self._call, self._prop, None)
+
+    def _call(self, conn, sender, path, iface, method, params, inv):
+        inv.return_value(None)
+        self.close(emit=False)
+
+    def _prop(self, conn, sender, path, iface, prop):
+        return GLib.Variant("u", 1)
+
+    def close(self, emit):
+        if self.closed:
+            return
+        self.closed = True
+        for s in self.subs:
+            self.portal.conn.signal_unsubscribe(s)
+        if self.mutter:
+            self.portal.conn.call(MUTTER, self.mutter, MUTTER + ".Session", "Stop", None, None,
+                                  Gio.DBusCallFlags.NONE, -1, None, None)
+        if emit:
+            self.portal.conn.emit_signal(None, self.handle, "org.freedesktop.impl.portal.Session", "Closed", None)
+        self.portal.conn.unregister_object(self.reg)
+        self.portal.sessions.pop(self.handle, None)
+        self.portal.cancel_asks(self)
+
+
+class Ask:
+    """One Start waiting for the shell's chooser."""
+    seq = 0
+
+    def __init__(self, portal, session, handle, inv):
+        Ask.seq += 1
+        self.portal, self.session, self.inv = portal, session, inv
+        self.id = "%d-%d" % (os.getpid(), Ask.seq)
+        self.dir = os.path.join(RUN, self.id)
+        self.done = False
+        self.req = portal.conn.register_object(handle, IFACE["org.freedesktop.impl.portal.Request"],
+                                               self._close, None, None)
+        self.timer = GLib.timeout_add_seconds(ASK_TIMEOUT, self._timeout)
+        self.shots = []
+
+    def _close(self, conn, sender, path, iface, method, params, inv):   # the app gave up waiting
+        inv.return_value(None)
+        log("the app withdrew its request")
+        self.finish(2, None)
+
+    def _timeout(self):
+        self.timer = 0
+        log("no answer from the shell in %d s" % ASK_TIMEOUT)
+        self.finish(2, None)
+        return False
+
+    def finish(self, response, results, tell_shell=True):
+        if self.done:
+            return
+        self.done = True
+        if self.timer:
+            GLib.source_remove(self.timer)
+        for p in self.shots:
+            if p.poll() is None:
+                p.kill()
+        self.portal.conn.unregister_object(self.req)
+        self.portal.asks.pop(self.id, None)
+        if tell_shell:
+            shell_call("castClose", self.id)
+        self.inv.return_value(GLib.Variant("(ua{sv})", (response, results or {})))
+        # the chooser may still be fading out with the thumbnails on it
+        GLib.timeout_add_seconds(10, lambda: shutil.rmtree(self.dir, ignore_errors=True) or False)
+
+
+def shell_call(fn, *args):
+    try:
+        r = subprocess.run(["qs", "-p", SHELL, "ipc", "call", "yohaku", fn, *args],
+                           capture_output=True, text=True, timeout=5)
+        if r.returncode != 0:
+            log("qs ipc %s: %s" % (fn, (r.stderr or r.stdout).strip()))
+        return r.returncode == 0
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log("qs ipc %s: %s" % (fn, e))
+        return False
+
+
+class Portal:
+    def __init__(self, conn):
+        self.conn = conn
+        self.sessions, self.asks = {}, {}
+        conn.register_object(PORTAL_PATH, IFACE["org.freedesktop.impl.portal.ScreenCast"], self._call, self._prop, None)
+        conn.register_object(OWN_PATH, IFACE["org.yohaku.ScreenCast"], self._answer, None, None)
+
+    def _prop(self, conn, sender, path, iface, prop):
+        return GLib.Variant("u", {"AvailableSourceTypes": MONITOR | WINDOW, "AvailableCursorModes": 1 | 2 | 4,
+                                  "version": 5}[prop])
+
+    def _call(self, conn, sender, path, iface, method, params, inv):
+        try:
+            getattr(self, method)(inv, *params.unpack())
+        except Exception as e:      # never leave the app waiting on an error of ours
+            log("%s failed: %r" % (method, e))
+            inv.return_value(GLib.Variant("(ua{sv})", (2, {})))
+
+    def CreateSession(self, inv, handle, session_handle, app_id, options):
+        self.sessions[session_handle] = Session(self, session_handle, app_id)
+        inv.return_value(GLib.Variant("(ua{sv})", (0, {"session_id": GLib.Variant("s", session_handle)})))
+
+    def SelectSources(self, inv, handle, session_handle, app_id, options):
+        s = self.sessions.get(session_handle)
+        if not s:
+            inv.return_value(GLib.Variant("(ua{sv})", (2, {})))
+            return
+        s.types = options.get("types", MONITOR) & (MONITOR | WINDOW) or MONITOR
+        s.multiple = bool(options.get("multiple", False))
+        s.cursor = options.get("cursor_mode", 1)
+        s.persist = options.get("persist_mode", 0)
+        rd = options.get("restore_data")
+        s.restore = None
+        if rd and rd[0] == "Yohaku" and rd[1] == 1:
+            try:
+                s.restore = json.loads(rd[2])
+            except (TypeError, ValueError):
+                pass
+        log("asked by %s: %s%s, persist %d%s" % (app_id or "?", "+".join(n for b, n in ((MONITOR, "screens"), (WINDOW, "windows")) if s.types & b),
+            " (several)" if s.multiple else "", s.persist, ", restoring %s" % s.restore if s.restore else ""))
+        inv.return_value(GLib.Variant("(ua{sv})", (0, {})))
+
+    def Start(self, inv, handle, session_handle, app_id, parent_window, options):
+        s = self.sessions.get(session_handle)
+        if not s:
+            inv.return_value(GLib.Variant("(ua{sv})", (2, {})))
+            return
+        screens, windows = sources()
+        ask = Ask(self, s, handle, inv)
+        self.asks[ask.id] = ask
+        # asked before and still there: no chooser
+        if s.restore and s.persist:
+            targets = self.restored(s.restore, screens, windows)
+            if targets:
+                log("restored", targets)
+                self.record(ask, targets, s.persist)
+                return
+        info = app_info(app_id or s.app_id)
+        os.makedirs(ask.dir, exist_ok=True)
+        if not (s.types & MONITOR):
+            screens = []
+        if not (s.types & WINDOW):
+            windows = []
+        for sc in screens:
+            sc["thumb"] = os.path.join(ask.dir, "screen-%s.jpg" % sc["name"])
+            self.shoot(ask, ["-o", sc["name"]], sc["w"], sc["thumb"])
+        # the screens are taken before the chooser opens, so it is not in its own pictures (windows are drawn on
+        # their own by niri: those can go on while it opens)
+        until = time.monotonic() + 1.5
+        for p in list(ask.shots):
+            try:
+                p.wait(max(0.01, until - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                pass
+        for w in windows:
+            w["thumb"] = os.path.join(ask.dir, "window-%d.jpg" % w["id"])
+            self.shoot(ask, ["-T", str(w["id"])], w["w"], w["thumb"])
+        with open(os.path.join(ask.dir, "ask.json"), "w") as f:
+            json.dump({"id": ask.id, "app": info, "multiple": s.multiple, "persist": s.persist,
+                       "kinds": (["screens"] if s.types & MONITOR else []) + (["windows"] if s.types & WINDOW else []),
+                       "screens": screens, "windows": windows}, f)
+        if not shell_call("cast", ask.dir):
+            ask.finish(2, None, tell_shell=False)
+            return
+        GLib.timeout_add(50, self._shots_done, ask)
+
+    def shoot(self, ask, what, width, out):
+        scale = min(1.0, THUMB_W / width) if width else 0.25
+        try:
+            ask.shots.append(subprocess.Popen(["grim", "-s", "%.4f" % scale, "-t", "jpeg", "-q", "85", *what, out],
+                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        except OSError as e:
+            log("grim:", e)
+
+    def _shots_done(self, ask):
+        if ask.done:
+            return False
+        if any(p.poll() is None for p in ask.shots):
+            return True
+        shell_call("castThumbs", ask.id)
+        return False
+
+    def restored(self, rd, screens, windows):
+        out = []
+        for t in rd if isinstance(rd, list) else []:
+            if t.get("kind") == "screen":
+                sc = next((s for s in screens if s["name"] == t.get("name")), None)
+                if not sc:
+                    return None
+                out.append({"kind": "screen", "name": sc["name"]})
+            elif t.get("kind") == "window":
+                same = [w for w in windows if w["appId"] == t.get("appId")]
+                w = next((w for w in same if w["title"] == t.get("title")), same[0] if len(same) == 1 else None)
+                if not w:
+                    return None
+                out.append({"kind": "window", "id": w["id"]})
+        return out or None
+
+    def _answer(self, conn, sender, path, iface, method, params, inv):
+        req, choice = params.unpack()
+        inv.return_value(None)
+        ask = self.asks.get(req)
+        if not ask or ask.done:
+            return
+        try:
+            choice = json.loads(choice)
+        except ValueError:
+            choice = {}
+        targets = choice.get("targets") or []
+        if not targets:
+            log("declined")
+            ask.finish(1, None, tell_shell=False)       # cancelled by the person
+            return
+        if not ask.session.multiple:
+            targets = targets[:1]
+        # the choice always holds while the app runs (persist mode 1): Chromium-based apps (Discord, Vesktop) take
+        # their sources once for the picker and again for the stream, the second time with the token. Only
+        # beyond that (mode 2) is it the person's "Next time, without asking".
+        persist = ask.session.persist
+        if persist > 1 and not choice.get("remember"):
+            persist = 1
+        self.record(ask, targets, persist)
+
+    def record(self, ask, targets, persist):
+        """The chosen screens and windows as niri's screencasts; the app gets their PipeWire nodes."""
+        s = ask.session
+        conn = self.conn
+        try:
+            s.mutter = conn.call_sync(MUTTER, MUTTER_PATH, MUTTER, "CreateSession",
+                                      GLib.Variant("(a{sv})", ({},)), GLib.VariantType("(o)"),
+                                      Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
+            s.subs.append(conn.signal_subscribe(MUTTER, MUTTER + ".Session", "Closed", s.mutter, None,
+                                                Gio.DBusSignalFlags.NONE, lambda *a: s.close(emit=True)))
+            streams = []
+            wins = {w["id"]: w for w in sources()[1]}
+            for t in targets:
+                props = {"cursor-mode": GLib.Variant("u", {1: 0, 2: 1, 4: 2}.get(s.cursor, 0))}
+                if t["kind"] == "screen":
+                    path = conn.call_sync(MUTTER, s.mutter, MUTTER + ".Session", "RecordMonitor",
+                                          GLib.Variant("(sa{sv})", (t["name"], props)), GLib.VariantType("(o)"),
+                                          Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
+                else:
+                    props["window-id"] = GLib.Variant("t", int(t["id"]))
+                    path = conn.call_sync(MUTTER, s.mutter, MUTTER + ".Session", "RecordWindow",
+                                          GLib.Variant("(a{sv})", (props,)), GLib.VariantType("(o)"),
+                                          Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
+                st = {"target": t, "path": path, "node": None, "win": wins.get(int(t.get("id", -1)))}
+                streams.append(st)
+
+                def added(c, sender, p, i, sig, params, st=st):
+                    st["node"] = params.unpack()[0]
+                    if all(x["node"] is not None for x in streams):
+                        self.started(ask, streams, persist)
+                s.subs.append(conn.signal_subscribe(MUTTER, MUTTER + ".Stream", "PipeWireStreamAdded", path, None,
+                                                    Gio.DBusSignalFlags.NONE, added))
+            conn.call_sync(MUTTER, s.mutter, MUTTER + ".Session", "Start", None, None,
+                           Gio.DBusCallFlags.NONE, 5000, None)
+
+            def late():
+                if not ask.done:
+                    log("no PipeWire stream from niri")
+                    ask.finish(2, None)
+                return False
+            GLib.timeout_add_seconds(10, late)
+        except GLib.Error as e:
+            log("niri screencast:", e.message)
+            ask.finish(2, None)
+
+    def started(self, ask, streams, persist):
+        conn, out = self.conn, []
+        for i, st in enumerate(streams):
+            props = {"id": GLib.Variant("s", str(i))}
+            if st["target"]["kind"] == "screen":
+                props["source_type"] = GLib.Variant("u", MONITOR)
+                try:
+                    par = conn.call_sync(MUTTER, st["path"], "org.freedesktop.DBus.Properties", "Get",
+                                         GLib.Variant("(ss)", (MUTTER + ".Stream", "Parameters")),
+                                         GLib.VariantType("(v)"), Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
+                    if "position" in par:
+                        props["position"] = GLib.Variant("(ii)", tuple(par["position"]))
+                    if "size" in par:
+                        props["size"] = GLib.Variant("(ii)", tuple(par["size"]))
+                except GLib.Error:
+                    pass
+            else:
+                props["source_type"] = GLib.Variant("u", WINDOW)
+                w = st["win"]
+                if w and w["w"] and w["h"]:
+                    props["size"] = GLib.Variant("(ii)", (w["w"], w["h"]))
+            out.append((st["node"], props))
+        results = {"streams": GLib.Variant("a(ua{sv})", out)}
+        if persist:
+            keep = []
+            for st in streams:
+                t = st["target"]
+                if t["kind"] == "screen":
+                    keep.append({"kind": "screen", "name": t["name"]})
+                elif st["win"]:
+                    keep.append({"kind": "window", "appId": st["win"]["appId"], "title": st["win"]["title"]})
+            results["persist_mode"] = GLib.Variant("u", persist)
+            results["restore_data"] = GLib.Variant("(suv)", ("Yohaku", 1, GLib.Variant("s", json.dumps(keep))))
+        log("sharing", [st["target"] for st in streams], "nodes", [st["node"] for st in streams])
+        ask.finish(0, results)
+
+    def cancel_asks(self, session):
+        for ask in list(self.asks.values()):
+            if ask.session is session:
+                ask.finish(2, None)
+
+
+def main():
+    loop = GLib.MainLoop()
+    holder = {}
+
+    def acquired(conn, name):
+        log("ready")
+
+    def lost(conn, name):
+        log("lost or could not own", name)
+        loop.quit()
+
+    def bus(conn, name):
+        holder["portal"] = Portal(conn)
+
+    os.makedirs(RUN, exist_ok=True)
+    Gio.bus_own_name(Gio.BusType.SESSION, BUS_NAME, Gio.BusNameOwnerFlags.NONE, bus, acquired, lost)
+    loop.run()
+
+
+if __name__ == "__main__":
+    main()

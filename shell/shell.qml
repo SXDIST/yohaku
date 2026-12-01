@@ -18,6 +18,7 @@ import qs.notifications
 import qs.osd
 import qs.services
 import qs.settings
+import qs.share
 import qs.wallpaper
 import qs.walls
 
@@ -63,6 +64,7 @@ ShellRoot {
 
     Launcher {}
     Walls {}
+    Share {}
     Hotkeys {}
     // the launcher opens at once: the desktop entries are scanned at idle after start, not on first open
     Timer { interval: 2000; running: true; onTriggered: DesktopEntries.applications.values.length }
@@ -94,6 +96,11 @@ ShellRoot {
         // the Load panel at a page: cpu · gpu · mem · disk (the same page again closes it)
         function load(page: string): void { Ui.toggleLoad(page || Ui.load); }
         function walls(): void { Ui.toggle("walls"); }
+        // screen sharing (scripts/yohaku-screencast, the session's portal): a request's folder, its thumbnails
+        // being ready, the portal giving up on it
+        function cast(dir: string): void { Cast.open(dir); }
+        function castThumbs(id: string): void { Cast.thumbsReady(id); }
+        function castClose(id: string): void { Cast.closed(id); }
         // yohaku dictate [toggle|stop|cancel|again]: Voxtype starts or stops listening, throws it away, or types the last one again
         function dictate(what: string): void {
             if (what === "cancel") Dictation.cancel(); else if (what === "stop") Dictation.stop();

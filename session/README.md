@@ -34,6 +34,7 @@ prints a note so you can merge it.
 | `yohaku.env` | the session's environment (Qt through qt6ct, GTK 3 theme, cursor, Wayland for Electron) |
 | `sync-config-home` | the session's config home and the look for apps |
 | `session-env`, `activated-env.conf` | the session's environment for what systemd and D-Bus start: written to `$XDG_RUNTIME_DIR/yohaku/session.env` while the session runs and read through the drop-in on `dbus-.service` (every unit D-Bus activates) and the portal units; outside Yohaku it changes nothing |
+| `../scripts/yohaku-screencast` | the session's screen-sharing portal (ScreenCast): an app's request opens the shell's own chooser (`shell/share`), the chosen screens and windows are recorded through niri's `org.gnome.Mutter.ScreenCast`. `install.sh` makes it D-Bus activatable (`~/.local/share/dbus-1/services`); `sync-config-home` names it in the session's `xdg-desktop-portal/niri-portals.conf` (gnome after it as the fallback) and puts its `yohaku.portal` in the session's data dir, so only the Yohaku session's portal uses it |
 | `../scripts/yohaku-xcursor` | a cursor change for X11 apps already running (XWayland): XSETTINGS, X resources, the root window's arrow |
 | `pam/` | the lock screen's fingerprint stack (`pam_fprintd`); the password goes through your system's `login` stack |
 

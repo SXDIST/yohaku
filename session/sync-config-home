@@ -3,7 +3,7 @@
 #
 # Every top-level entry of ~/.config is passed through as a symlink, so apps see your normal settings,
 # logins and caches. Only the few entries Yohaku themes are its own:
-#   gtk-3.0  gtk-4.0  qt6ct  kitty  fastfetch  fontconfig  strata  vesktop
+#   gtk-3.0  gtk-4.0  qt6ct  kitty  fastfetch  fontconfig  strata  vesktop  xdg-desktop-portal
 # Your usual desktop keeps reading ~/.config and never sees any of this.
 #
 # Usage: sync-config-home [OVERLAY_DIR] [--look]   (default: $XDG_STATE_HOME/yohaku/config)
@@ -20,7 +20,7 @@ STATE=${XDG_STATE_HOME:-$HOME/.local/state}/yohaku
 OV=$STATE/config
 LOOK_ONLY=0
 for a in "$@"; do case $a in --look) LOOK_ONLY=1 ;; *) OV=$a ;; esac; done
-OWN=(gtk-3.0 gtk-4.0 qt6ct kitty fastfetch fontconfig strata vesktop)
+OWN=(gtk-3.0 gtk-4.0 qt6ct kitty fastfetch fontconfig strata vesktop xdg-desktop-portal)
 # copied once, then the session's own: Settings → Default apps writes here (xdg-mime), and those choices
 # stay in the Yohaku session instead of changing another desktop's
 COPY=(mimeapps.list)
@@ -283,6 +283,21 @@ if [[ -f $NA ]]; then
 else
   rm -f "$APPS/org.gnome.Nautilus.desktop"
 fi
+# screen sharing: the session's own ScreenCast portal (scripts/yohaku-screencast, its chooser is the shell's)
+# instead of GNOME's dialog. Its portal file goes in the session's data dir, which only this session's
+# xdg-desktop-portal reads; niri-portals.conf in the config home names it for ScreenCast, gnome after it as the
+# fallback, the rest as your (or the system's) niri-portals.conf has it. Your other files there pass through.
+PD=$(dirname "$APPS")/xdg-desktop-portal/portals
+mkdir -p "$PD"
+printf '[portal]\nDBusName=org.freedesktop.impl.portal.desktop.yohaku\nInterfaces=org.freedesktop.impl.portal.ScreenCast;\n' > "$PD/yohaku.portal"
+XP=$OV/xdg-desktop-portal
+[[ -L $XP ]] && rm -f "$XP"
+mkdir -p "$XP"
+for f in "$SRC"/xdg-desktop-portal/*; do [[ ${f##*/} == niri-portals.conf ]] || link "$f" "$XP/${f##*/}"; done
+PC=$SRC/xdg-desktop-portal/niri-portals.conf; [[ -f $PC ]] || PC=/usr/share/xdg-desktop-portal/niri-portals.conf
+{ [[ -f $PC ]] && cat "$PC" || printf '[preferred]\ndefault=gnome;gtk;\n'; } |
+  awk '/^org\.freedesktop\.impl\.portal\.ScreenCast=/ { next } { print } /^\[preferred\]/ { print "org.freedesktop.impl.portal.ScreenCast=yohaku;gnome;" }' \
+  > "$XP/niri-portals.conf.tmp" && mv -f "$XP/niri-portals.conf.tmp" "$XP/niri-portals.conf"
 # the Yohaku icon theme (themes/icons): line icons for files and places, seen only in this session
 mkdir -p "$(dirname "$APPS")/icons"
 link "$THEMES/icons/Yohaku" "$(dirname "$APPS")/icons/Yohaku"

@@ -115,8 +115,9 @@ entry, spinbutton, .search-entry, searchbar entry {
 }
 entry:focus-within, spinbutton:focus-within { box-shadow: inset 0 0 0 1px #cdc4ba; outline: none; }
 
-/* focus ring: one bone hairline */
-:focus-visible { outline: 1px solid #cdc4ba; outline-offset: 2px; }
+/* focus ring: one bone hairline, on the focused widget only (GTK 4.24 gives :focus-visible to its ancestors too,
+   so the bare pseudo-class framed every box around it) */
+:focus:focus-visible { outline: 1px solid #cdc4ba; outline-offset: 2px; }
 
 /* switch: hairline track, square knob; on = filled bone, black knob */
 switch { background-color: transparent; box-shadow: inset 0 0 0 1px rgb(205 196 186 / 46%); }
@@ -160,3 +161,73 @@ selection, text selection, label selection { background-color: #cdc4ba; color: #
 .nautilus-list-view .numeric { font-family: "JetBrains Mono"; font-size: 0.9em; }
 .nautilus-list-view columnview > header > button { font-size: 0.8em; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; }
 .nautilus-path-button.current-dir label { font-weight: 500; }
+
+/* Share Screen (xdg-desktop-portal-gnome 51: screencastdialog.ui, screencastwidget.ui), laid out as the shell's
+   control centre: one sheet, its parts told apart by hairlines that run edge to edge, the chosen part filled
+   with bone. Window | Display are the sheet's top row of tiles; under them, the displays as the shell's dark
+   dot screens, or the windows as rows. The portal adds its own screencastwidget.css at APPLICATION priority,
+   under this file, so every property it sets is set again here. */
+headerbar .title { font-family: "Literata"; font-weight: 300; font-size: 15pt; }
+headerbar { box-shadow: inset 0 -1px rgb(205 196 186 / 16%); }
+headerbar button.text-button:not(.suggested-action) { font-weight: 400; color: rgb(205 196 186 / 72%); }
+headerbar button.text-button:not(.suggested-action):hover { color: #cdc4ba; }
+button.suggested-action { font-weight: 500; padding-left: 18px; padding-right: 18px; }
+/* a leading button that cannot be pressed yet (Share before anything is chosen) is a hairline, not dimmed bone */
+button.suggested-action:disabled { background-color: transparent; color: rgb(205 196 186 / 40%); box-shadow: inset 0 0 0 1px rgb(205 196 186 / 16%); }
+
+/* the dialog's one sentence, quiet, as the shell's empty lines ("Nothing new.") */
+clamp > box > box > label:first-child {
+  font-family: "Literata"; font-style: italic; font-weight: 300; font-size: 12.5pt; color: rgb(205 196 186 / 58%);
+}
+
+/* Window | Display: two tiles across the sheet's top, sitting on the page below (one hairline between them) */
+inline-view-switcher { margin-bottom: -18px; }
+inline-view-switcher > toggle-group {
+  padding: 0; background: none; box-shadow: inset 0 0 0 1px rgb(205 196 186 / 16%);
+}
+inline-view-switcher > toggle-group > toggle {
+  min-height: 52px; min-width: 298px; padding: 0; color: rgb(205 196 186 / 72%); box-shadow: none;
+  font-weight: 500; transition: color 140ms cubic-bezier(.2, .8, .2, 1), background-color 140ms cubic-bezier(.2, .8, .2, 1);
+}
+inline-view-switcher > toggle-group > toggle > buttoncontent > box { border-spacing: 12px; }
+inline-view-switcher > toggle-group > toggle:hover { background-color: rgb(205 196 186 / 5%); color: #cdc4ba; }
+inline-view-switcher > toggle-group > toggle:checked { background-color: #cdc4ba; color: #0b0a09; box-shadow: none; }
+inline-view-switcher > toggle-group > separator { background-color: rgb(205 196 186 / 16%); min-width: 1px; margin: 0; }
+inline-view-switcher > toggle-group > separator.hidden { background-color: rgb(205 196 186 / 16%); }
+
+/* the page under the tiles: black, the same hairline */
+.monitor-selection-container, list.content {
+  border: 1px solid rgb(205 196 186 / 16%); border-radius: 0; box-shadow: none;
+  background-color: #000000; background-image: none; color: #cdc4ba;
+}
+.monitor-selection-container { padding: 24px 20px; }
+
+/* a display: a dark screen of unlit dots, as the shell's spectrum and covers before they light; under the
+   pointer the dots come up, the chosen one is filled with bone; the main display has the bar along its top */
+.monitor {
+  margin: 4px 8px; padding: 0; border: 1px solid #2a2825; border-radius: 0; box-shadow: none;
+  background-color: #0b0a09; color: rgb(205 196 186 / 72%);
+  background-image: radial-gradient(circle, rgb(205 196 186 / 9%) 0.8px, transparent 1.2px);
+  background-size: 4px 4px; background-repeat: repeat; background-position: 1px 1px;
+  transition: background-color 240ms cubic-bezier(.05, .7, .1, 1), border-color 140ms cubic-bezier(.2, .8, .2, 1), color 140ms cubic-bezier(.2, .8, .2, 1);
+}
+.monitor > .text { padding: 0.6em 1.2em; border: none; border-radius: 0; background: none; font-weight: 500; }
+.monitor.primary > .text { border-top: 3px solid #2a2825; }
+.monitor:hover { border-color: #7c7670; color: #cdc4ba; background-image: radial-gradient(circle, rgb(205 196 186 / 20%) 0.8px, transparent 1.2px); }
+.monitor:hover > .text, .monitor:active > .text, .monitor.keyboard-activating > .text { background: none; }
+.monitor:checked { padding: 0; border: 1px solid #cdc4ba; background-color: #cdc4ba; background-image: none; color: #0b0a09; }
+.monitor:checked.primary > .text { border-top-color: #0b0a09; }
+.monitor:disabled { opacity: 0.4; }
+
+/* a window: a row of the sheet; the chosen one filled with bone, as a tile that is on */
+list.content > row { min-height: 52px; transition: background-color 140ms cubic-bezier(.2, .8, .2, 1); }
+list.content > row:not(:last-child) { border-bottom: 1px solid rgb(205 196 186 / 7%); }
+list.content > row:hover { background-color: rgb(205 196 186 / 5%); }
+list.content > row.window-selected, list.content > row.window-selected:hover { background-color: #cdc4ba; color: #0b0a09; }
+list.content > row .prefixes > image {
+  filter: grayscale(1) sepia(0.22) brightness(0.96) contrast(1.08); transition: filter 240ms cubic-bezier(.2, .8, .2, 1);
+}
+list.content > row:hover .prefixes > image, list.content > row.window-selected .prefixes > image { filter: none; }
+/* inside the sheet the focus ring is drawn within the tile, not across its hairlines */
+inline-view-switcher > toggle-group > toggle:focus:focus-visible, .monitor:focus:focus-visible { outline-offset: -5px; }
+inline-view-switcher > toggle-group > toggle:checked:focus:focus-visible, .monitor:checked:focus:focus-visible { outline-color: #0b0a09; }

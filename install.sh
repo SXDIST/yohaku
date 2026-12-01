@@ -12,7 +12,8 @@
 # /usr/share/wayland-sessions/yohaku.desktop. The clone stays where it is: move it, and run this again.
 # For what D-Bus and the portal start (Files and Strata from "show in folder", the file chooser):
 # session/activated-env.conf as drop-ins in ~/.config/systemd/user, which change nothing unless a Yohaku
-# session is running (session/session-env).
+# session is running (session/session-env). For screen sharing: a D-Bus service file for scripts/yohaku-screencast
+# in ~/.local/share/dbus-1/services, which only the Yohaku session's portal asks for.
 # Nothing else in ~/.config is written; the session keeps its own config home in ~/.local/state/yohaku.
 set -euo pipefail
 YOHAKU=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -43,6 +44,8 @@ if [ $mode = uninstall ]; then
     [ -f "$UNITS/$u.service.d/yohaku.conf" ] && rm -v "$UNITS/$u.service.d/yohaku.conf" && rmdir --ignore-fail-on-non-empty "$UNITS/$u.service.d"
   done
   [ -f "$UNITS/yohaku.service" ] && rm -v "$UNITS/yohaku.service"
+  f=${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.freedesktop.impl.portal.desktop.yohaku.service
+  [ -f "$f" ] && rm -v "$f"
   systemctl --user daemon-reload
   [ -f "$SESSIONS/yohaku.desktop" ] && { note "the login-screen entry needs sudo:"; sudo rm -v "$SESSIONS/yohaku.desktop"; }
   note "Your settings stay in $STATE and ~/.local/state/quickshell; delete them by hand if you like."
@@ -167,8 +170,15 @@ for u in "${ACTIVATED[@]}"; do
 done
 note "$UNITS/{$(IFS=,; echo "${ACTIVATED[*]}")}.service.d/yohaku.conf"
 systemctl --user daemon-reload
+# screen sharing: the session's ScreenCast portal is started by D-Bus when the session's portal asks for it
+# (session/sync-config-home names it only for the Yohaku session; other desktops never ask for it)
+DBUS_SERVICES=${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services
+mkdir -p "$DBUS_SERVICES"
+printf '[D-BUS Service]\nName=org.freedesktop.impl.portal.desktop.yohaku\nExec=%s/scripts/yohaku-screencast\n' "$YOHAKU" \
+  > "$DBUS_SERVICES/org.freedesktop.impl.portal.desktop.yohaku.service"
+note "$DBUS_SERVICES/org.freedesktop.impl.portal.desktop.yohaku.service"
 [ -s "$STATE/niri.kdl" ] || cp "$YOHAKU/niri/settings-default.kdl" "$STATE/niri.kdl"
-chmod +x "$YOHAKU/bin/yohaku" "$YOHAKU/session/yohaku-session" "$YOHAKU/session/sync-config-home" "$YOHAKU/session/session-env"
+chmod +x "$YOHAKU/bin/yohaku" "$YOHAKU/scripts/yohaku-screencast" "$YOHAKU/session/yohaku-session" "$YOHAKU/session/sync-config-home" "$YOHAKU/session/session-env"
 "$YOHAKU/session/sync-config-home" "$STATE/config" >/dev/null && note "$STATE/config (the session's own config home)"
 niri validate -c "$YOHAKU/niri/config.kdl" >/dev/null 2>&1 || note "niri says the config is not valid: niri validate -c $YOHAKU/niri/config.kdl"
 
