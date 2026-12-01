@@ -6,7 +6,7 @@ import qs.services
 // Settings → Notifications: send one to see the cards as they are set, and empty the list.
 ActionRow {
     title: "Try it"
-    sub: Notifs.history.length ? Notifs.history.length + " in the control centre's list" : "The list is empty"
+    sub: Notifs.history.length ? Notifs.history.length + " in the bell's list" : "The list is empty"
     TextButton {
         text: "Send a test"
         // only to our own daemon: on the dev stand without its private bus the card would land in the

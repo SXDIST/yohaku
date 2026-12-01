@@ -26,7 +26,7 @@ Singleton {
         return "Super";
     }
 
-    property string open: ""            // the one popup that is open: "launcher", "control", "player", "calendar", "load", "keys", "walls", "share", "start"
+    property string open: ""            // the one popup that is open: "launcher", "control", "mixer", "notifs", "player", "calendar", "load", "keys", "walls", "share", "start"
     property string page: ""            // drill-in page of the control centre: "network", "bluetooth", "sound"
     property string load: "cpu"         // the Load panel's page: "cpu", "gpu", "mem", "disk" (kept while closed)
     property bool locked: false

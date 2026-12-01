@@ -12,7 +12,8 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | OSD | ~1.5 s after a change | +7 MB while visible |
 | Notification cards | while a card is shown | one small window |
 | Lock screen | while locked | destroyed on unlock |
-| Control centre | while open | +25 MB while open; ~+10 MB stays after the first open |
+| Control centre | while open | ~+10 MB while open, nothing stays after it closes (notifications moved to their own column) |
+| Mixer, notifications column | while open | ~+10 MB each while open, nothing stays after it closes; the mixer binds PipeWire's devices and streams only while open |
 | Player | while open | +30 MB while open (60 fps spectrum, ~7 % CPU while music plays) |
 | Calendar | while open | +10 MB while open, nothing stays after it closes |
 | Load panel | while open | Sys samples its page's extras only while it shows: processes (one `sh` loop reading `/proc/*/stat` every 2 s, ~10 ms), `nvidia-smi pmon` on the Graphics page, `df` on the Disk page; no CPU change measurable against the panel closed |
@@ -46,7 +47,7 @@ Two more that `bin/yohaku` sets up, measured 2026-11-30 (A/B on the stand, the s
 ## Layout
 
 ```
-shell.qml            outputs → Wallpaper + Bar (+ its Control centre, Player, Calendar, music menu); Launcher, Osd,
+shell.qml            outputs → Wallpaper + Bar (+ its Control centre, Mixer, notifications column, Player, Calendar, music menu); Launcher, Osd,
                      Popups, Lock; IPC
 Theme.qml            tokens: colour, type, space, motion
 services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon), Ui (open popup, lock),
@@ -207,18 +208,20 @@ niri binds call `yohaku <fn>` (`bin/yohaku`, on the session's `PATH`; it runs `q
 |---|---|
 | Mod+Space | `launcher` |
 | Mod+S | `settings` (Settings; `settings <page>`, `settings "/words"`) |
-| Mod+C | `control` (control centre; also a click on the bar's right cluster) |
+| Mod+C | `control` (control centre; also a click on the four dots at the bar's right end) |
+| none | `mixer` (the output's level, each app's own, the microphone; also a click on the bar's volume sign, whose middle click mutes) |
+| Mod+N | `notifs` (the notifications column at the right edge; also a click on the bell, whose middle click is Do not disturb) |
 | Mod+M | `player` (also a click on the track in the bar; right-click: what the bar shows) |
 | none (set one in Settings → Shortcuts) | `calendar` (also a click on the clock, date or weather in the bar) |
 | none | `load cpu\|gpu\|mem\|disk` (the Load panel at that page; also a click on a meter in the bar or on a number in the control centre) |
 | Super alone (pressed and let go) | `start` (the start panel; also a click on 余 in the bar). niri cannot bind a bare modifier: `services/SuperTap.qml` runs `scripts/yohaku-supertap`, which reads the keyboards read-only (the `input` group, python-evdev) and the pointers only while Super is held; Settings → Shortcuts → Super alone turns it off. Off on the dev stand unless `YOHAKU_SUPERTAP=1` |
-| Mod+N | `dnd` (Do not disturb) |
+| Mod+Shift+N | `dnd` (Do not disturb) |
 | Mod+L | `lock` |
 | Mod+/ (and Mod+?) | `toggle keys`: every shortcut on one sheet (`hotkeys/Hotkeys.qml`), changed keys included; typing filters, Esc clears then closes |
 | Mod+B, Mod+E | `yohaku browser`, `yohaku files`: the apps chosen in Settings → Apps, else the system's defaults |
 | Mod+D | `dictate` (`dictate cancel`, `dictate again`: no key until given one in Settings → Shortcuts) |
 | volume / mute / mic keys | `wpctl …`; the OSD follows PipeWire by itself |
-| brightness keys | `yohaku brightness up|down`: brightnessctl, then `brightness <percent>` shows the OSD |
+| brightness keys | `yohaku brightness up|down`: `brightStep` moves the focused screen's dial 5 % (`services/Bright.qml`: a backlight, or a monitor over DDC/CI) and shows the OSD; without the shell, brightnessctl |
 
 The default keys follow three rules, written at the top of the binds in `niri/config.kdl` and at the foot of
 the shortcuts sheet: Super + a letter opens what starts with it; Super + arrows or a number goes there, and
@@ -236,7 +239,14 @@ With no match, ↵ searches the web (the engine and the browser: Settings → La
 and Shift+↵ runs the query in the chosen terminal. Arithmetic in the query line
 (`2*(3+4)`) gives a result row; ↵ copies it.
 
-Control centre, player, calendar and start panel: Esc closes (or goes back from a page); a click anywhere off the panel closes.
+Control centre, mixer, player, calendar, start panel and notifications column: Esc closes (or goes back from a page); a click anywhere off the panel closes.
+Bar, right cluster: each sign opens its own (layout: the next one; volume: the mixer; bell: the notifications column;
+the four dots: the control centre); the wheel anywhere over it changes the volume. The control centre's levels
+include each screen's brightness (`services/Bright.qml`, shared with Settings → Displays): DDC is told only when the
+hand rests on the slider, one exchange at a time, since on NVIDIA each one can hold the desktop for a few frames.
+Notifications column: the start panel's mirror at the right edge: how many and since when, Do not disturb, then the
+history by app (the one that spoke last first), newest first; a click does the notification's default action, its
+actions are words under it, × or Del throws one away, "Clear" beside an app clears that app. ↑↓ move · ↵ open.
 Player: ⇥ lyrics ⇄ equalizer · Space play/pause · ←→ seek 5 s (the step and the opening tab: Settings → Music). On the equalizer: drag a knob (frequency
 and gain), scroll on it to nudge the gain, double-click empty space to add a band, right-click to remove.
 Calendar: ←→ (or the wheel over the month) other months · Home this month · R fetch the weather again.

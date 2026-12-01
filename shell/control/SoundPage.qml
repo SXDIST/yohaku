@@ -17,18 +17,7 @@ Column {
     readonly property var nodes: Pipewire.nodes.values
     readonly property var sinks: nodes.filter(n => n.audio && n.isSink && !n.isStream && !(n.name || "").startsWith("easyeffects"))
     readonly property var sources: nodes.filter(n => n.audio && !n.isSink && !n.isStream && !(n.name || "").startsWith("easyeffects") && !(n.name || "").endsWith(".monitor"))
-    readonly property var streams: nodes.filter(n => n.audio && n.isSink && n.isStream && !(n.name || "").startsWith("ee_") && (n.properties["application.name"] || n.name))
-    // one row per app: Spotify opens two streams, you want one slider
-    readonly property var apps: {
-        const by = {}, out = [];
-        for (const s of streams) {
-            const name = s.properties["application.name"] || s.name;
-            if (!by[name]) { by[name] = { name: name, icon: s.properties["application.icon-name"] || "", nodes: [] }; out.push(by[name]); }
-            by[name].nodes.push(s);
-        }
-        return out;
-    }
-    PwObjectTracker { objects: root.sinks.concat(root.sources, root.streams) }
+    PwObjectTracker { objects: root.sinks.concat(root.sources) }
 
     function label(n) { return n.nickname || n.description || n.name; }
     function detail(n) {
@@ -73,37 +62,7 @@ Column {
     }
     Group {
         title: "Apps"
-        bottomPadding: Theme.px(14)
-        Text {
-            visible: root.apps.length === 0
-            x: Theme.px(22); bottomPadding: Theme.px(8)
-            text: "Nothing is playing."
-            color: Theme.ink3; font.family: Theme.fDisplay; font.italic: true; font.pixelSize: Theme.px(15)
-        }
-        Repeater {
-            model: root.apps
-            Item {
-                id: app
-                required property var modelData
-                readonly property var first: modelData.nodes[0]
-                readonly property real vol: first.ready && first.audio ? first.audio.volume : 0
-                width: root.width; height: Theme.px(38)
-                Text {
-                    x: Theme.px(22); anchors.verticalCenter: parent.verticalCenter
-                    width: Theme.px(118); elide: Text.ElideRight
-                    text: app.modelData.name; color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(12.5)
-                }
-                Slider {
-                    x: Theme.px(22 + 118 + 14); anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - x - Theme.px(22 + 30 + 14)
-                    value: app.vol
-                    onMoved: v => { for (const n of app.modelData.nodes) Audio.setNodeVolume(n, v); }
-                }
-                Text {
-                    anchors { right: parent.right; rightMargin: Theme.px(22); verticalCenter: parent.verticalCenter }
-                    text: Math.round(app.vol * 100); color: Theme.ink; font.family: Theme.fMono; font.pixelSize: Theme.px(12.5)
-                }
-            }
-        }
+        bottomPadding: Theme.px(16)
+        AppLevels {}
     }
 }

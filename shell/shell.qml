@@ -64,12 +64,14 @@ ShellRoot {
     }
 
     Launcher {}
+    Dim {}          // the scrim under the wallpaper chooser and Settings
     Walls {}
     Share {}
     Hotkeys {}
     // the launcher opens at once: the desktop entries are scanned at idle after start, not on first open
     Timer { interval: 2000; running: true; onTriggered: DesktopEntries.applications.values.length }
     Osd { id: osd; lift: dictation.atBottom ? dictation.cardH + Theme.s3 : 0 }
+    Connections { target: Bright; function onStepped(percent) { osd.brightness(percent); } }
     // dictation (Voxtype): the card while it listens and writes (services/Dictation)
     DictationCard { id: dictation }
     Popups {}
@@ -89,8 +91,12 @@ ShellRoot {
         function lock(): void { Ui.lock(); }
         function dnd(): void { Prefs.dnd = !Prefs.dnd; }
         function osd(kind: string): void { osd.show(kind); }    // show without changing anything (tests)
-        function brightness(percent: int): void { osd.brightness(percent); }   // yohaku brightness up|down
+        function brightness(percent: int): void { osd.brightness(percent); }   // show a level the backlight keys set
+        // yohaku brightness up|down: the focused screen's dial 5 % (a monitor over DDC/CI too), shown on screen
+        function brightStep(dir: string): void { Bright.step(dir); }
         function control(): void { Ui.toggle("control"); }
+        function mixer(): void { Ui.toggle("mixer"); }
+        function notifs(): void { Ui.toggle("notifs"); }
         function page(name: string): void { Ui.show("control"); Ui.page = name; }
         function player(): void { Ui.toggle("player"); }
         function calendar(): void { Ui.toggle("calendar"); }

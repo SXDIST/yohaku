@@ -167,7 +167,7 @@ const PAGES = [
         { t: "switch", key: "lockOnSleep", title: "Lock before sleep", sub: "Waking up asks for the password", kw: "suspend password" },
     ] },
   ] },
-{ id: "notifications", group: "Look", icon: "bell", title: "Notifications", sub: "Cards in a corner of the screen; everything stays in the control centre's list.",
+{ id: "notifications", group: "Look", icon: "bell", title: "Notifications", sub: "Cards in a corner of the screen; everything stays in the list the bell opens.",
   groups: [
     { title: "Cards", rows: [
         { t: "custom", src: "NotifPreview.qml", preview: true, weight: 5 },

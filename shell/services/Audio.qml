@@ -27,6 +27,7 @@ Singleton {
     function setVolume(v) { setNodeVolume(sink, v); }
     function setMicMuted(m) { if (micReady && !_dry("mic mute " + m)) source.audio.muted = m; }
     function setMicVolume(v) { setNodeVolume(source, v); }
+    function setNodeMuted(n, m) { if (n && n.ready && n.audio && !_dry((n.name || "?") + " mute " + m)) n.audio.muted = m; }
     function setNodeVolume(n, v) {
         if (!n || !n.ready || !n.audio || _dry((n.name || "?") + " volume " + v.toFixed(2))) return;
         n.audio.volume = Math.max(0, Math.min(1, v));

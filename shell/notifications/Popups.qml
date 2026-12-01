@@ -11,7 +11,8 @@ import qs.services
 // shown; its input region is the cards themselves, so the empty area below never blocks a click.
 Lazy {
     id: lazy
-    want: Notifs.cards.count > 0 && !Ui.locked && Ui.open !== "control"     // the centre lists them itself
+    // the column lists them itself; the control centre sits where they would
+    want: Notifs.cards.count > 0 && !Ui.locked && Ui.open !== "notifs" && Ui.open !== "control"
     exitMs: Theme.mBase
 
     PanelWindow {

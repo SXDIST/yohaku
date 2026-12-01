@@ -67,97 +67,13 @@ Column {
     function revert() { if (before !== null) Edits.set("outputs", before, "Display"); keep(); }
     Timer { id: countdown; interval: 1000; repeat: true; onTriggered: { if (--root.secondsLeft <= 0) root.revert(); } }
 
-    // ── brightness: which screens have a dial, and where each stands ────
+    // ── brightness: the screens' dials and levels are services/Bright's (the control centre shows them too).
     // The rows depend on the dials only; the levels are values the rows read, so a level that arrives (or a
-    // slider that moves) never builds the rows anew. DDC is never asked just because the page opened: on
-    // NVIDIA each exchange can freeze the whole desktop for a few frames (see NiriConf.dials), so a monitor's
-    // bus and level come from the state dir, and DDC is asked only for screens not seen before.
-    readonly property var dials: NiriConf.dials
-    property var level: Object.assign({}, NiriConf.levels)     // {output: 0..100}
-    // the screens as they are plugged in: connector and model (another monitor on the same port is new)
-    readonly property string screens: live.map(o => o.name + "=" + (o.make + " " + o.model).trim()).join(";")
-    readonly property bool ready: screens !== "" && Object.keys(Probe.has).length > 0
-    property string levelsFor: ""
-    onReadyChanged: findDials()
-    onScreensChanged: findDials()
-    function findDials() {
-        if (!ready) return;
-        if (NiriConf.dialsFor !== screens) { if (detecting !== screens) detectDials(); }
-        else if (levelsFor !== screens) readLevels();
-    }
-    property string detecting: ""
-    function detectDials() {
-        const want = screens, found = {};
-        detecting = want;
-        let left = (Probe.has.brightnessctl ? 1 : 0) + (Probe.has.ddcutil ? 1 : 0);
-        const done = () => {
-            if (--left > 0) return;
-            if (JSON.stringify(found) !== JSON.stringify(NiriConf.dials)) NiriConf.dials = found;
-            NiriConf.dialsFor = want;
-            NiriConf.levels = {};                       // new screens: their levels are read once below
-            NiriConf.keepDials();
-            root.detecting = "";
-            if (root.screens === want) root.readLevels();
-        };
-        if (!left) { left = 1; done(); return; }
-        if (Probe.has.brightnessctl)
-            Run.read(["sh", "-c", "ls /sys/class/backlight 2>/dev/null"], (code, out) => {
-                // a backlight belongs to the built-in panel: eDP / LVDS / DSI; it wins over DDC there
-                const panel = root.live.find(o => /^(eDP|LVDS|DSI)/.test(o.name)), dev = out.split("\n").filter(x => x)[0];
-                if (panel && dev) found[panel.name] = { kind: "backlight", dev: dev };
-                done();
-            });
-        if (Probe.has.ddcutil)
-            Run.read(["sh", "-c", "ddcutil detect --brief 2>/dev/null | awk '/I2C bus:/ {bus=$3} /DRM connector:/ {print bus, $3}'"], (code, out) => {
-                for (const l of out.split("\n").filter(x => x)) {
-                    const [bus, conn] = l.split(" "), name = String(conn).replace(/^card\d+-/, "");
-                    if (!found[name]) found[name] = { kind: "ddc", dev: bus.replace("/dev/i2c-", "") };
-                }
-                done();
-            });
-    }
-    // a backlight is read each time (sysfs, free); a DDC monitor only while its level is not known yet
-    function readLevels() {
-        levelsFor = screens;
-        const ds = NiriConf.dials, ns = Object.keys(ds).filter(n => /^[\w.-]+$/.test(n) && /^[\w.-]+$/.test(ds[n].dev)
-                                                                && (ds[n].kind === "backlight" || NiriConf.levels[n] === undefined));
-        if (!ns.length) return;
-        Run.read(["sh", "-c", ns.map(n => ds[n].kind === "backlight"
-                    ? "echo " + n + " $(brightnessctl -d " + ds[n].dev + " -m g) $(brightnessctl -d " + ds[n].dev + " -m m)"
-                    : "echo " + n + " $(ddcutil --bus " + ds[n].dev + " getvcp 10 --brief 2>/dev/null | awk '{print $4, $5}')").join("; ")], (code, out) => {
-            const lv = Object.assign({}, root.level), kept = Object.assign({}, NiriConf.levels);
-            for (const l of out.split("\n")) {
-                const [n, cur, max] = l.split(" ");
-                if (!n || !(+max > 0)) continue;
-                lv[n] = Math.round(100 * (+cur) / +max);
-                if (ds[n] && ds[n].kind === "ddc") kept[n] = lv[n];
-            }
-            root.level = lv;
-            if (JSON.stringify(kept) !== JSON.stringify(NiriConf.levels)) { NiriConf.levels = kept; NiriConf.keepDials(); }
-        });
-    }
-    // the dial follows the slider at once; the screen is told after the hand rests (DDC is slow)
-    property var pending: ({})
-    function setBright(name, v) {
-        const lv = Object.assign({}, level); lv[name] = v; level = lv;
-        const p = Object.assign({}, pending); p[name] = v; pending = p;
-        brightTimer.restart();
-    }
-    Timer {
-        id: brightTimer; interval: 250
-        onTriggered: {
-            const kept = Object.assign({}, NiriConf.levels);
-            let ddc = false;
-            for (const n in root.pending) {
-                const d = root.dials[n], v = root.pending[n];
-                if (!d) continue;
-                if (d.kind === "backlight") Run.sys(["brightnessctl", "-q", "-d", d.dev, "set", v + "%"], "Brightness");
-                else { Run.sys(["ddcutil", "--bus", d.dev, "--noverify", "setvcp", "10", String(v)], "Brightness"); ddc = true; kept[n] = v; }
-            }
-            root.pending = {};
-            if (ddc) { NiriConf.levels = kept; NiriConf.keepDials(); }
-        }
-    }
+    // slider that moves) never builds the rows anew.
+    readonly property var dials: Bright.dials
+    readonly property var level: Bright.level
+    function findDials() { Bright.find(); }
+    function setBright(name, v) { Bright.set(name, v); }
 
     // scales for a mode: N/120 (all the fractional-scale protocol can carry) that split the mode into whole
     // logical pixels, as GNOME offers them; a scale that leaves a fraction makes niri round the logical size and

@@ -5,11 +5,13 @@ import qs
 import qs.calendar
 import qs.control
 import qs.load
+import qs.notifications
 import qs.player
 import qs.start
 
 // The bar. Left: mark (a click opens the start panel), workspaces, window title. Centre: clock, date and weather (a click opens the
-// calendar). Right: load meters (a click opens the Load panel), tray, layout, volume, notifications.
+// calendar). Right: load meters (a click opens the Load panel), tray, layout, volume (the mixer), notifications
+// (their column), the control centre's dots.
 // Only what matters right now; no "LABEL value" pairs.
 PanelWindow {
     id: bar
@@ -23,6 +25,8 @@ PanelWindow {
     BarBody { id: body; anchors.fill: parent; win: bar; onMenu: menu.open = !menu.open; onTrayMenu: (h, x) => trayMenu.show(h, x) }
 
     Control { bar: bar }
+    Mixer { bar: bar; from: body.volumeItem }
+    Inbox { bar: bar }
     Player { bar: bar }
     Calendar { bar: bar }
     Load { bar: bar; from: body.metersItem }

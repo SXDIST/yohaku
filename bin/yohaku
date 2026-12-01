@@ -3,13 +3,13 @@
 # so nothing names the folder Yohaku was cloned into.
 #
 #   yohaku                    start the shell (niri does this at login); yohaku restart: start it anew
-#   yohaku launcher|keys|start|control|player|calendar|walls|settings [page]|lock|dnd
+#   yohaku launcher|keys|start|control|mixer|notifs|player|calendar|walls|settings [page]|lock|dnd
 #   yohaku shot [screen|window] a screenshot: pick a region, a window or text; or the whole screen / the window
 #   yohaku shot edit FILE     a picture in the screenshot editor
 #   yohaku record [pause|stop] record the screen (pick what), or stop the recording that runs; pause / go on
 #   yohaku dictate [cancel|again] dictation (Voxtype): start or stop listening; throw it away; type the last one again
 #   yohaku browser|files      the default browser, the home folder in the default file manager
-#   yohaku brightness up|down the screen's backlight by 5 %, shown on screen (brightnessctl)
+#   yohaku brightness up|down the focused screen by 5 %, shown on screen (a backlight, or a monitor over DDC/CI)
 #   yohaku pref KEY [JSON]    read or set one setting (yohaku pref gaps 8)
 #   yohaku ipc FN [ARGS…]     any IPC function (yohaku ipc show; qs ipc show lists them)
 #   yohaku dir                where Yohaku is
@@ -34,7 +34,7 @@ restart)  # the shell anew, from niri so it gets the session's environment (afte
 launcher) call toggle launcher ;;
 keys)     call toggle keys ;;
 settings) call settings "${2:-}" ;;
-start|control|player|calendar|walls|lock|dnd|close) call "$1" ;;
+start|control|mixer|notifs|player|calendar|walls|lock|dnd|close) call "$1" ;;
 shot)     case ${2:-} in
               ""|screen|window) call shot "${2:-}" "" ;;
               edit) [ -f "${3:-}" ] || { echo "yohaku shot edit FILE" >&2; exit 2; }; call shot edit "$(realpath -- "$3")" ;;
@@ -58,6 +58,8 @@ browser)  # the desktop entry xdg-settings names, started as the launcher would;
 files)    exec xdg-open "$HOME" ;;
 brightness)
           case ${2:-} in up) step=5%+ ;; down) step=5%- ;; *) echo "yohaku brightness up|down" >&2; exit 2 ;; esac
+          # the shell knows the screens' dials (a backlight, DDC/CI) and shows the level; without it, the backlight
+          qs -p "$SHELL_DIR" ipc call yohaku brightStep "$2" 2>/dev/null && exit 0
           command -v brightnessctl >/dev/null || exit 0
           # -e: steps follow the eye (even at the dark end); -n: never all the way to black
           brightnessctl -q -e -n2 set "$step" || exit 0

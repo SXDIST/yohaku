@@ -7,7 +7,7 @@ import Quickshell.Services.Notifications
 // The notification daemon. Owns org.freedesktop.Notifications only in a real session: in dev mode
 // (YOHAKU_DEV=1) the running desktop keeps its daemon, unless YOHAKU_NOTIFY=1 on a private bus.
 //
-// Every notification is tracked into the history (the control centre will list it); a card is shown
+// Every notification is tracked into the history (the notifications column lists it); a card is shown
 // for it unless Do not disturb holds it. Cards are a ListModel of ids so that delegates, and their
 // running animations, survive other cards coming and going.
 Singleton {
@@ -68,7 +68,7 @@ Singleton {
         if (all.length > keep) all[0].dismiss();
         if (dnd && !(Prefs.notifCritical && n.urgency === NotificationUrgency.Critical)) { held++; return; }
         if (rule === "mute") { held++; return; }
-        if (Ui.open === "control") return;          // it appears in the open centre's list instead
+        if (Ui.open === "notifs") return;           // it appears in the open column instead
         if (n.urgency !== NotificationUrgency.Low) _sound();
         hide(id);                                // a replacement (same id) moves back to the top
         cards.insert(0, { nid: id });

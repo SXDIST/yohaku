@@ -7,7 +7,8 @@ import qs
 import qs.components
 import qs.services
 
-// The control centre's one column: date · toggles · sound · now playing · system · notifications · power.
+// The control centre's one column: date · toggles · levels (sound, microphone, each screen's brightness) · now
+// playing · system · power. Notifications are the bell's own column (notifications/Inbox).
 Column {
     id: root
     signal openPage(string name)
@@ -15,10 +16,7 @@ Column {
     readonly property var bt: Bluetooth.defaultAdapter
     readonly property var btConnected: bt ? bt.devices.values.filter(d => d.connected) : []
 
-    Component.onCompleted: { Sys.watch(); Media.watch(); }
-    // the opening is over: a list refilled later (a notification closed) is there at once
-    property bool settled: false
-    Timer { running: true; interval: 1000; onTriggered: root.settled = true }
+    Component.onCompleted: { Sys.watch(); Media.watch(); Bright.find(); }
     Component.onDestruction: { Sys.unwatch(); Media.unwatch(); }
 
     // ── header
@@ -67,7 +65,9 @@ Column {
                 icon: Notifs.dnd ? "bell-off" : "bell"; name: "Do not disturb"
                 on: Notifs.dnd
                 detail: Notifs.dnd ? (Notifs.held > 0 ? Notifs.held + " held" : "On") : "Off"
+                hasPage: true
                 onToggled: Prefs.dnd = !Prefs.dnd
+                onOpenPage: Ui.show("notifs")       // the notifications column
             }
             Tile {
                 width: grid.width / 2
@@ -83,7 +83,7 @@ Column {
         Rectangle { y: grid.height; width: parent.width; height: 1; color: Theme.ink4 }
     }
 
-    // ── sound
+    // ── levels: sound, microphone, each screen's own brightness
     Column {
         width: parent.width
         topPadding: Theme.px(18); bottomPadding: Theme.px(16)
@@ -103,6 +103,18 @@ Column {
             onIconClicked: Audio.setMicMuted(!Audio.micMuted)
             onMoved: v => Audio.setMicVolume(v)
             onDeviceClicked: root.openPage("sound")
+        }
+        // a screen with a dial (services/Bright): a monitor over DDC/CI, a laptop's backlight; its name opens Displays
+        Repeater {
+            model: Bright.screens
+            LevelRow {
+                required property var modelData
+                icon: "sun"
+                value: Bright.levelOf(modelData.name) / 100
+                device: Bright.screens.length > 1 ? modelData.name + " · " + modelData.model : modelData.model || modelData.name
+                onMoved: v => Bright.set(modelData.name, v * 100)
+                onDeviceClicked: Ui.showSettings("displays")
+            }
         }
     }
 
@@ -205,89 +217,6 @@ Column {
                             }
                         }
                     }
-                }
-            }
-        }
-    }
-
-    // ── notifications
-    Column {
-        width: parent.width
-        bottomPadding: Theme.px(10)
-        Rectangle { width: parent.width; height: 1; color: Theme.ink4 }
-        Item {
-            width: parent.width; height: Theme.px(44)
-            TypeOn { label: true; x: Theme.px(22); y: Theme.px(20); to: "Notifications"; delay: 260; step: 26 }
-            TypeOn {
-                label: true
-                visible: Notifs.history.length > 0
-                anchors { right: parent.right; rightMargin: Theme.px(22) } y: Theme.px(20)
-                to: "Clear"; delay: 420; step: 30
-                color: clearHit.containsMouse ? Theme.ink : Theme.ink2
-                MouseArea { id: clearHit; anchors.fill: parent; anchors.margins: -8; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Notifs.clear() }
-            }
-        }
-        Item {
-            visible: Notifs.history.length === 0
-            width: parent.width; height: nothing.height + Theme.px(2 + 12)
-            TypeOn {
-                id: nothing
-                x: Theme.px(22); y: Theme.px(2)
-                to: "Nothing new."; delay: 380; step: 34
-                color: Theme.ink3; font: Qt.font({ family: Theme.fDisplay, italic: true, pixelSize: Theme.px(15) })
-            }
-        }
-        Repeater {
-            // newest first, at most five
-            model: Notifs.history.slice(-5).reverse()
-            Item {
-                id: nt
-                required property var modelData
-                required property int index
-                readonly property var defaultAction: Array.from(modelData.actions).find(a => a.identifier === "default")
-                width: root.width; height: Theme.px(62)
-                Arrive { on: !root.settled; delay: 360 + nt.index * 50 }
-                Rectangle { anchors.fill: parent; color: Theme.hover; opacity: ntHit.containsMouse ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Theme.mFast } } }
-                Rectangle { visible: nt.index > 0; x: Theme.px(22); width: parent.width - Theme.px(44); height: 1; color: Theme.ink5 }
-                MouseArea {
-                    id: ntHit
-                    anchors.fill: parent; hoverEnabled: true
-                    cursorShape: nt.defaultAction ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: if (nt.defaultAction) { nt.defaultAction.invoke(); Ui.close(); }
-                }
-                Row {
-                    x: Theme.px(22); y: Theme.px(12)
-                    width: parent.width - Theme.px(44) - when.width - Theme.px(12)
-                    spacing: Theme.px(8)
-                    Text {
-                        width: Math.min(implicitWidth, parent.width - src.implicitWidth - Theme.px(8))
-                        elide: Text.ElideRight
-                        text: nt.modelData.summary
-                        color: nt.modelData.urgency === NotificationUrgency.Critical ? Theme.signal : Theme.ink
-                        font.family: Theme.fUi; font.pixelSize: Theme.px(13); font.weight: Font.Medium
-                    }
-                    Text { id: src; text: nt.modelData.appName; color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(13) }
-                }
-                Text {
-                    id: when
-                    anchors { right: parent.right; rightMargin: Theme.px(22) } y: Theme.px(13)
-                    text: Notifs.ago(nt.modelData.id, Time.now.getTime())
-                    color: Theme.ink3; font.family: Theme.fMono; font.pixelSize: Theme.px(11)
-                }
-                Text {
-                    x: Theme.px(22); y: Theme.px(33)
-                    width: parent.width - Theme.px(44 + 20)
-                    elide: Text.ElideRight; maximumLineCount: 1
-                    text: nt.modelData.body.replace(/\s+/g, " ")
-                    textFormat: Text.PlainText
-                    color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(12.5)
-                }
-                Text {
-                    anchors { right: parent.right; rightMargin: Theme.px(20) } y: Theme.px(32)
-                    visible: ntHit.containsMouse || xHit.containsMouse
-                    text: "×"; color: xHit.containsMouse ? Theme.ink : Theme.ink3
-                    font.family: Theme.fMono; font.pixelSize: Theme.px(15)
-                    MouseArea { id: xHit; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Notifs.dismiss(nt.modelData.id) }
                 }
             }
         }

@@ -5,7 +5,7 @@ import qs.services
 
 // What the bar draws: mark, workspaces, window title · track, clock and weather · load meters (each opens the
 // Load panel), alerts, tray,
-// layout, volume, notifications. The bar's window (Bar.qml) holds one; Settings → Bar holds another as its live preview
+// layout, volume (the mixer), notifications (their column), the control centre's dots. The bar's window (Bar.qml) holds one; Settings → Bar holds another as its live preview
 // (`preview`: nothing in it reacts to the pointer and it starts no spectrum of its own).
 Item {
     id: root
@@ -13,6 +13,7 @@ Item {
     property bool preview: false
     readonly property Item musicItem: music
     readonly property Item metersItem: meters
+    readonly property Item volumeItem: vol
     signal menu()                           // right-click on the track
     signal trayMenu(var handle, real rightX) // right-click on a tray icon
     clip: root.preview          // the window clips itself; the preview needs its own edge
@@ -151,8 +152,11 @@ Item {
         }
     }
 
-    // right: the tray, then the system cluster. A click on the cluster opens the control centre (an
-    // underline marks it open); scrolling over it changes the volume.
+    // right: the tray, then the system cluster. Each sign opens its own: the volume the mixer, the bell the
+    // notifications column, the layout the next layout; the dots at the end the control centre. Scrolling anywhere
+    // over the cluster changes the volume; a middle click mutes (volume, microphone) or holds the notifications.
+    function openHere(name) { if (Ui.screen !== root.win.screen) Ui.show(name); else Ui.toggle(name); }
+    function isOpen(name) { return !!root.win && Ui.open === name && Ui.screen === root.win.screen; }
     Row {
         anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
         spacing: Theme.px(18)
@@ -165,51 +169,82 @@ Item {
             id: sys
             anchors.verticalCenter: parent.verticalCenter
             width: cluster.implicitWidth; height: Theme.barH
-            readonly property bool open: !!root.win && Ui.open === "control" && Ui.screen === root.win.screen
             MouseArea {
                 anchors.fill: parent; anchors.leftMargin: -Theme.s2; anchors.rightMargin: -Theme.s2
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { if (Ui.screen !== root.win.screen) Ui.show("control"); else Ui.toggle("control"); }
+                enabled: !root.preview
+                acceptedButtons: Qt.NoButton
                 onWheel: ev => Audio.setVolume(Math.min(Prefs.volMax / 100, Audio.volume + (ev.angleDelta.y > 0 ? 1 : -1) * Prefs.volStep / 100))
-            }
-            Rectangle {
-                y: Theme.barBottom ? 0 : parent.height - 1; x: -Theme.s2
-                width: parent.width + Theme.s2 * 2; height: 1; color: Theme.ink
-                opacity: sys.open ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.mBase } }
             }
             Row {
                 id: cluster
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.px(18)
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
+                Sign {
+                    id: lay
                     visible: Prefs.barLayout === "always" ? Niri.layouts.length > 0 : Prefs.barLayout === "several" && Niri.layouts.length > 1
-                    text: Niri.layoutShort
-                    color: sys.open ? Theme.ink : Theme.ink2
-                    font.family: Theme.fMono
-                    font.pixelSize: Theme.px(11.5)
-                    font.weight: Font.Medium
-                    font.letterSpacing: Theme.px(11.5) * 0.06
-                    renderType: Text.NativeRendering
+                    active: !root.preview
+                    onClicked: Niri.switchLayout(true)
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Niri.layoutShort
+                        color: lay.ink
+                        font.family: Theme.fMono
+                        font.pixelSize: Theme.px(11.5)
+                        font.weight: Font.Medium
+                        font.letterSpacing: Theme.px(11.5) * 0.06
+                        renderType: Text.NativeRendering
+                    }
                 }
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
+                Sign {
+                    id: vol
                     visible: Prefs.barVolume || Audio.muted       // muted shows either way
-                    name: Audio.muted ? "volume-x" : "volume-2"
-                    color: Audio.muted ? Theme.ink3 : sys.open ? Theme.ink : Theme.ink2
+                    active: !root.preview
+                    open: root.isOpen("mixer")
+                    onClicked: root.openHere("mixer")
+                    onMiddle: Audio.setMuted(!Audio.muted)
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: Audio.muted ? "volume-x" : "volume-2"
+                        color: Audio.muted && !vol.hot && !vol.open ? Theme.ink3 : vol.ink
+                    }
                 }
-                // the mic shows only while muted: a reminder, not an alarm
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
+                // the mic shows only while muted: a reminder, not an alarm (a click: the mixer; a middle click unmutes)
+                Sign {
+                    id: mic
                     visible: Audio.micMuted
-                    name: "mic-off"; color: Theme.ink3
+                    active: !root.preview
+                    open: root.isOpen("mixer") && !Prefs.barVolume
+                    onClicked: root.openHere("mixer")
+                    onMiddle: Audio.setMicMuted(false)
+                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "mic-off"; color: mic.hot ? Theme.ink : Theme.ink3 }
                 }
                 // bell: crossed under Do not disturb, dotted when something was held
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: Notifs.dnd ? (Notifs.held > 0 ? "bell-dot" : "bell-off") : "bell"
-                    color: Notifs.dnd || sys.open ? Theme.ink : Theme.ink2
+                Sign {
+                    id: bell
+                    active: !root.preview
+                    open: root.isOpen("notifs")
+                    onClicked: root.openHere("notifs")
+                    onMiddle: Prefs.dnd = !Prefs.dnd
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: Notifs.dnd ? (Notifs.held > 0 ? "bell-dot" : "bell-off") : "bell"
+                        color: Notifs.dnd ? Theme.ink : bell.ink
+                    }
+                }
+                // the control centre: four dots, its 2×2 of switches in small
+                Sign {
+                    id: cc
+                    active: !root.preview
+                    open: root.isOpen("control")
+                    onClicked: root.openHere("control")
+                    Grid {
+                        anchors.verticalCenter: parent.verticalCenter
+                        columns: 2; spacing: Theme.px(3)
+                        Repeater {
+                            model: 4
+                            Rectangle { width: Theme.px(3); height: width; color: cc.ink }
+                        }
+                    }
                 }
             }
         }

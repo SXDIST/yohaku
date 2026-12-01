@@ -6,7 +6,7 @@ import qs
 import qs.components
 import qs.services
 
-// Control centre: drops from the bar's right cluster. One column (Overview); Network, Bluetooth and
+// Control centre: drops from the four dots at the bar's right end. One column (Overview); Network, Bluetooth and
 // Sound drill in from the right. Lives only while open.
 //
 // A full-screen transparent layer under the bar, not an xdg popup: a popup grab needs a fresh click, so
@@ -48,11 +48,7 @@ Lazy {
             Behavior on height { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph } }
             clip: true
             focus: true
-            Component.onCompleted: {
-                forceActiveFocus();
-                Notifs.cards.clear();       // they are all in the list below; nothing waits unseen now
-                Notifs.held = 0;
-            }
+            Component.onCompleted: forceActiveFocus()
             MouseArea { anchors.fill: parent }       // clicks on the panel stay on the panel
 
             // arrive: a short drop with a fade; leave: fade

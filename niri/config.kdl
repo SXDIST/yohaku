@@ -45,7 +45,8 @@ binds {
     Mod+C repeat=false { spawn "yohaku" "control"; }
     Mod+M repeat=false { spawn "yohaku" "player"; }
     Mod+W repeat=false { spawn "yohaku" "walls"; }
-    Mod+N repeat=false { spawn "yohaku" "dnd"; }
+    Mod+N repeat=false { spawn "yohaku" "notifs"; }
+    Mod+Shift+N repeat=false { spawn "yohaku" "dnd"; }
     Mod+L repeat=false { spawn "yohaku" "lock"; }
     Mod+Slash repeat=false { spawn "yohaku" "keys"; }
     Mod+Shift+Slash repeat=false { spawn "yohaku" "keys"; }      // Super+? finds it too

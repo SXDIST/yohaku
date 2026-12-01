@@ -130,9 +130,10 @@ for the last change. A page whose hardware is missing is left out, not greyed.
     <td width="50%" valign="top">
       <img src="docs/media/notify.png" alt="Two notifications">
       <br><br>
-      The control centre holds network, Bluetooth, sound and microphone (each with its own page), do not
-      disturb, night light, what is playing and how the computer is doing. Notifications stack in a corner
-      you choose, quietly or not, per app. The bar can keep the processor, graphics and memory in view.
+      The control centre holds network, Bluetooth, sound, microphone and each screen's brightness, do not
+      disturb, night light, what is playing and how the computer is doing. The volume sign opens a mixer with
+      each app's own level. Notifications stack in a corner you choose, quietly or not, per app; the bell opens
+      all of them in a column at the screen's edge. The bar can keep the processor, graphics and memory in view.
     </td>
   </tr>
 </table>
@@ -207,7 +208,7 @@ The keys follow three rules, so most of them can be guessed:
 | Super+/ | every shortcut, on one sheet |
 | Super+S · Super+C · Super+M | Settings · control centre · music player |
 | Super+W | wallpaper: the pictures of a folder in dots, the chosen one as it will be, its style |
-| Super+N · Super+L | do not disturb · lock |
+| Super+N · Super+Shift+N · Super+L | notifications · do not disturb · lock |
 | Super+T (or Super+Enter) · Super+B · Super+E | terminal · browser · files |
 | Super+Q · Super+Tab | close the window · overview of everything open |
 | Super+← → ↑ ↓ · with Shift | focus there · move the window there |
