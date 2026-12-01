@@ -5,7 +5,7 @@ import qs
 import qs.components
 import qs.services
 
-// The scrim under the wallpaper chooser and Settings: one for both, so going from one to the other never
+// The scrim under the sheets (the wallpaper chooser, Settings, the shortcuts): one for all, so going from one to another never
 // blinks (two scrims in two windows never change on the same frame). A sheet says it wants it (Ui.dim);
 // it stays while any does, and waits a moment before it goes, so a hand-over in between keeps it on. On the
 // Top layer: under the sheets (Overlay) whatever opens first, over the windows and the bar. Click-through:

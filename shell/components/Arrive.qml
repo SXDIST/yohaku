@@ -28,7 +28,9 @@ Item {
         it.opacity = 0; lift.y = Theme.px(3);
         if (auto) go();
     }
-    function go() { if (on && doneAt === 0 && !come.running) come.start(); }
+    // hidden when made (doneAt 0), it comes whatever `on` says by now: a sheet settling meanwhile must not
+    // leave its late lines clear
+    function go() { if (doneAt === 0 && !come.running) come.start(); }
     onAwayChanged: {
         if (away) { come.stop(); leaveDelay = host.backDelay(doneAt); leave.restart(); }
         else { leave.stop(); if (it) it.opacity = 1; lift.y = 0; }

@@ -3,13 +3,13 @@ import QtQuick.Window
 import qs
 import qs.services
 
-// Settings and the wallpaper chooser hand over to each other, one step at a time. Opened while the other is
+// The sheets (Settings, the wallpaper chooser, the shortcuts) hand over to each other, one step at a time. Opened while another is
 // open (or was closed just now for it), a sheet starts exactly in the other's frame, its own content hidden:
 //   1. its ground comes in over the other in Bayer dots (components/SheetDots): the other's content breaks
 //      into the panel's colour; the two frames (hairline, ticks) lie on one line and cross-fade there;
 //   2. the ground is whole: the other one, now hidden under it, goes (`covered`);
 //   3. the frame glides evenly into its own place, and only as it gets there does its content come in.
-// The scrim (walls/Dim) stays throughout. One of these sits in each of the two windows; the sheet takes its
+// The scrim (walls/Dim) stays throughout. One of these sits in each sheet's window; the sheet takes its
 // place from `at`, its ground from `ground`, its content's opacity from `content`, its hairline's and ticks'
 // from `edge`.
 Item {

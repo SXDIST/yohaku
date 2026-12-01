@@ -108,7 +108,7 @@ Lazy {
         }
 
         // ── look ────────────────────────────────────────────────────────
-        // from Settings or to it, the sheets hand over: the scrim stays, the frame turns into the other's
+        // from Settings or the shortcuts, or to them, the sheets hand over: the scrim stays, the frame turns into the other's
         SheetSwap {
             id: swap
             name: "walls"

@@ -163,7 +163,7 @@ Singleton {
         step: Prefs.volStep, max: Prefs.volMax, pointer: Prefs.data.shotPointer, disk: Prefs.data.shotDisk,
         defaults: { home: home, terminal: "kitty", browser: "", files: "", step: 5, max: 100, pointer: true, disk: true } })
 
-    // A key niri held back. Settings and the wallpaper chooser hold niri's shortcuts back while they are open
+    // A key niri held back. Settings, the wallpaper chooser and the shortcuts hold niri's shortcuts back while they are open
     // (ShortcutInhibitor), so that Super+Q closes the sheet, not the window under it; the keys reach the sheet,
     // which hands them here first. The close key calls `close`; a key that starts something (the shell's own,
     // screenshots, the keyboard's media keys, apps) still does, through niri; the window and workspace keys do

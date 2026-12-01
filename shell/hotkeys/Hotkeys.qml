@@ -25,8 +25,12 @@ Lazy {
         WlrLayershell.namespace: "yohaku-keys"
         // closing takes about as long as opening: the keyboard and the pointer go back at once
         WlrLayershell.keyboardFocus: panel.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+        // niri's shortcuts come here while it is open (NiriConf.held): Super+Q closes this, not the window under
+        // it; its own keys (Mod+/ and the rest) still toggle it, through niri
+        ShortcutInhibitor { window: win; enabled: !panel.leaving }
         mask: panel.leaving ? passThrough : null
         property Region passThrough: Region {}
+        Component.onDestruction: if (typeof Ui !== "undefined") Ui.dim("keys", false)
 
         // ── what is shown ───────────────────────────────────────────────
         // keys inside the shell's panels: not niri binds, so not changeable
@@ -110,43 +114,64 @@ Lazy {
         }
 
         // ── look ────────────────────────────────────────────────────────
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.scrim
-            opacity: panel.gone ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
-            MouseArea { anchors.fill: parent; onClicked: Ui.close() }
+        // opened as Settings and the wallpaper chooser are, and one of them: from either (or to Settings, by
+        // "Change them in Settings"), the sheets hand over: the scrim stays, the frame turns into the other's
+        readonly property real restW: Math.min(Theme.px(1240), width - Theme.px(80))
+        // never past the screen: the screen's height, not the window's, which is 0 for its first moment. Then the
+        // sheet sits centred on the top edge and glides from there into the middle, as the chooser's does
+        readonly property real fullH: screen ? screen.height : height
+        readonly property real restH: Math.min(col.implicitHeight, fullH - Theme.px(120))
+        // centred on the whole sheet; while filtering the top stays put and the sheet shrinks upward
+        property real top0: 0
+        function keepTop() { if (!query) top0 = Math.round((height - restH) / 2); }
+        onRestHChanged: keepTop()
+        onHeightChanged: keepTop()
+        SheetSwap {
+            id: swap
+            name: "keys"
+            open: lazy.shown
+            rest: Qt.rect(Math.round((win.width - win.restW) / 2), win.query ? win.top0 : Math.round((win.height - win.restH) / 2), win.restW, win.restH)
         }
+        // the scrim is walls/Dim, one for all the sheets: this one asks for it while it shows (and while the
+        // other takes its place); a click beside the sheet closes it
+        readonly property bool dimOn: !panel.gone || swap.handing || swap.held
+        onDimOnChanged: Ui.dim("keys", dimOn)
+        MouseArea { anchors.fill: parent; onClicked: Ui.close() }
+
         Panel {
             id: panel
             leaving: !lazy.shown
-            width: Math.min(Theme.px(1240), win.width - Theme.px(80))
-            height: Math.min(col.implicitHeight, win.height - Theme.px(120))
-            x: Math.round((parent.width - width) / 2)
-            // centred on the whole sheet; while filtering the top stays put and the panel shrinks upward
-            property real top0: 0
-            onHeightChanged: if (!win.query) top0 = Math.round((win.height - height) / 2)
-            y: win.query ? top0 : Math.round((parent.height - height) / 2)
-            opacity: panel.gone ? 0 : 1
+            color: swap.handing ? "transparent" : Theme.base
+            border.color: Qt.rgba(Theme.ink4.r, Theme.ink4.g, Theme.ink4.b, Theme.ink4.a * swap.edge)
+            ticks: swap.edge
+            grain: 0.06 * swap.content          // its grain comes with its content, as in Settings
+            width: swap.at.width
+            height: swap.at.height
+            x: swap.at.x
+            // the entry and the close are Settings' and the chooser's: it comes down into place fading in, and
+            // goes dropping a little as it fades; the words type themselves meanwhile as the OSD's do: the title,
+            // the filter's hint, each group's name in reading order with its rows coming in line by line under it
+            y: swap.at.y + (panel.gone && !swap.held && !swap.handing ? Theme.px(10) : 0)
+            opacity: swap.handing ? 1 : swap.covered ? 0 : swap.held || !panel.gone ? 1 : 0
             clip: true
-            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: !swap.handing; NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: panel.out ? Theme.easeOut : Theme.easeEmph } }
+            // covered by the other sheet's whole ground: gone at once, unseen
+            Behavior on opacity { enabled: !swap.covered; NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
             // the sheet lays itself out after the window is made: animating that grew the panel from the head
             // down and moved it up while it opened. Height animates only once the entry is over (filtering).
             property bool settled: false
-            Timer { running: lazy.shown; interval: Theme.mSlow; onTriggered: panel.settled = true }
-            Behavior on height { enabled: panel.settled; NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            // the entry: the panel rises into place as the launcher does (a transform, so it never touches the
-            // layout), then the words type themselves as the OSD's do: the title, the filter's hint, each
-            // group's name in reading order with its rows coming in line by line under it
-            transform: Translate {
-                y: panel.gone ? Theme.px(10) : 0
-                Behavior on y { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: panel.out ? Theme.easeOut : Theme.easeEmph } }
-            }
+            Timer { running: lazy.shown && !swap.handing; interval: Theme.mSlow; onTriggered: panel.settled = true }
+            Behavior on height { enabled: panel.settled && !swap.handing; NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            SheetDots { swap: swap }
             MouseArea { anchors.fill: parent }   // clicks on the panel don't reach the scrim
 
             Column {
                 id: col
-                width: parent.width
+                // its own width while the frame grows or shrinks around it (SheetSwap), centred in it
+                width: win.restW
+                x: Math.round((parent.width - width) / 2)
+                y: swap.handing ? Math.round((parent.height - win.restH) / 2) : 0
+                opacity: swap.content
                 // head: the title, and a filter line that takes whatever is typed
                 Item {
                     width: parent.width; height: Theme.px(92)
@@ -191,6 +216,7 @@ Lazy {
                                 Typer { id: hintTyper; target: "Type to filter"; on: titleTyper.typed === titleTyper.target; step: 30 }
                             }
                             Keys.onPressed: ev => {
+                                if (NiriConf.held(ev, () => Ui.close())) { ev.accepted = true; return; }   // Super+letter is niri's, not a letter
                                 if (ev.key === Qt.Key_Escape) { if (input.text) input.text = ""; else Ui.close(); }
                                 else if (ev.key === Qt.Key_Down || ev.key === Qt.Key_PageDown) body.flick(0, -1600);
                                 else if (ev.key === Qt.Key_Up || ev.key === Qt.Key_PageUp) body.flick(0, 1600);
@@ -206,12 +232,15 @@ Lazy {
                 Scroll {
                     id: body
                     width: parent.width
-                    height: Math.min(contentHeight, win.height - Theme.px(120) - Theme.px(92) - foot.height)
+                    height: Math.min(contentHeight, win.fullH - Theme.px(120) - Theme.px(92) - foot.height)
                     contentHeight: sheet.implicitHeight
                     clip: true
                     interactive: contentHeight > height
                     Item {
                         id: sheet
+                        // closing, the groups and their rows go with the sheet as a whole, as Settings' page does:
+                        // a Reverse of their own that never leaves (components/Typer and Arrive take the nearest)
+                        readonly property Reverse reverse: Reverse {}
                         width: body.width
                         implicitHeight: Math.max(Theme.px(80), cols.implicitHeight + Theme.px(56))
                         // typed too: a changed filter backspaces to what the two share and types the rest

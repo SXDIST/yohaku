@@ -65,7 +65,7 @@ ShellRoot {
     }
 
     Launcher {}
-    Dim {}          // the scrim under the wallpaper chooser and Settings
+    Dim {}          // the scrim under the sheets: the wallpaper chooser, Settings, the shortcuts
     Walls {}
     Share {}
     Hotkeys {}

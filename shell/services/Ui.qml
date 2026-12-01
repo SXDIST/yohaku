@@ -34,7 +34,7 @@ Singleton {
     property bool settings: false
     // a file dialog (zenity) of Settings or the wallpaper chooser is open: they step aside so it is not under them
     property bool picking: false
-    // the scrim under Settings and the wallpaper chooser (walls/Dim): on while either wants it
+    // the scrim under the sheets: Settings, the wallpaper chooser, the shortcuts (walls/Dim): on while any wants it
     property var dims: ({})
     readonly property bool dimmed: Object.keys(dims).some(k => dims[k])
     function dim(name, on) {
@@ -43,7 +43,7 @@ Singleton {
         d[name] = on;
         dims = d;
     }
-    // Settings and the wallpaper chooser hand over to each other (components/SheetSwap). A plain store: a sheet
+    // Settings, the wallpaper chooser and the shortcuts hand over to each other (components/SheetSwap). A plain store: a sheet
     // reads it once as it is made, so nothing rebinds; sheetsRev tells a sheet that another took over from it.
     readonly property var _sheets: ({})
     property int sheetsRev: 0

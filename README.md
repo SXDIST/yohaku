@@ -215,7 +215,7 @@ The keys follow three rules, so most of them can be guessed:
 | Super+W | wallpaper: the pictures of a folder in dots, the chosen one as it will be, its style |
 | Super+N · Super+Shift+N · Super+L | notifications · do not disturb · lock |
 | Super+T (or Super+Enter) · Super+B · Super+E | terminal · browser · files |
-| Super+Q · Super+Tab | close the window (over Settings or the wallpaper chooser: that one) · overview of everything open |
+| Super+Q · Super+Tab | close the window (over Settings, the wallpaper chooser or the shortcuts: that one) · overview of everything open |
 | Super+← → ↑ ↓ · with Shift | focus there · move the window there |
 | Super+1…5 · with Shift | go to a workspace · send the window there |
 | Super+wheel · Super+Shift+wheel | through the workspaces · through the windows |

@@ -82,7 +82,7 @@ Lazy {
         // the sheet's own size: at most 1360 × 900, never past the screen
         readonly property real restW: Math.min(Theme.px(1360), width - Theme.px(64))
         readonly property real restH: Math.min(Theme.px(900), height - Theme.px(64))
-        // from the wallpaper chooser or to it, the sheets hand over: the scrim stays, the frame turns into the other's
+        // from the wallpaper chooser or the shortcuts, or to them, the sheets hand over: the scrim stays, the frame turns into the other's
         SheetSwap {
             id: swap
             name: "settings"
