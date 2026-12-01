@@ -472,6 +472,8 @@ const PAGES = [
         { t: "note", title: "Pasting needs wl-copy, which is not installed.", when: (P, S) => { S.vox.need("tools"); return vxIs("output.mode", "paste")(P, S) && !S.vox.tools["wl-copy"]; } },
         { t: "note", title: "wtype is not installed: words cannot be typed until it is (or another tool is).",
           when: (P, S) => { S.vox.need("tools"); S.vox.need("drivers"); return !vxIs("output.mode", "clipboard")(P, S) && !S.vox.tools[S.vox.drivers[0] || "wtype"]; } },
+        { t: "note", title: "This wtype is older than 0.5 and loses letters in Russian and other non-Latin text, in Chromium and Electron apps. Pasted has no such trouble; wtype 0.5 fixes typing (on Arch: wtype-git from the AUR).",
+          when: (P, S) => { S.vox.need("tools"); S.vox.need("drivers"); return vxIs("output.mode", "type")(P, S) && (S.vox.drivers[0] || "wtype") === "wtype" && !!S.vox.tools.wtypeOld; } },
         vxRow("slider", "output.type_delay_ms", 0, { title: "Between letters", sub: "Raise it when an app drops letters", min: 0, max: 50, step: 1, fmt: v => v + " ms",
           when: vxIs("output.mode", "type"), kw: "delay speed" }),
         vxRow("choice", "output.paste_keys", "", { title: "Paste with", sub: "Automatic: Ctrl V, and Ctrl Shift V in terminals",

@@ -1,0 +1,18 @@
+#!/bin/sh
+# The version of the wtype on PATH as its package names it ("0.5"), or nothing when there is no wtype or no
+# package owns it (built by hand). wtype itself has no --version.
+#
+# Why it is asked: before 0.5 every new character of the text took the next keycode, so in longer or non-Latin
+# text letters landed on Backspace, Tab or Ctrl, and Chromium and Electron apps dropped them or deleted the
+# letter before (https://github.com/atx/wtype/issues/71). install.sh and Settings → Dictation warn below 0.5.
+p=$(command -v wtype) || exit 0
+p=$(readlink -f "$p")
+v=   # each package manager in turn, until one owns the file (a Debian may have rpm installed too)
+command -v pacman >/dev/null &&
+  v=$(pacman -Qo "$p" 2>/dev/null | awk '{print $NF}')            # "… is owned by wtype-git 0.5.r1.g4b9cc29-1"
+[ -z "$v" ] && command -v dpkg-query >/dev/null &&
+  n=$(dpkg-query -S "$p" 2>/dev/null | head -1 | cut -d: -f1) && [ -n "$n" ] &&
+  v=$(dpkg-query -W -f='${Version}' "$n" 2>/dev/null)
+[ -z "$v" ] && command -v rpm >/dev/null &&
+  v=$(rpm -qf --qf '%{VERSION}\n' "$p" 2>/dev/null | grep -v 'not owned' | head -1)
+printf '%s\n' "$v" | sed 's/^[0-9]*://' | grep -oE '^[0-9]+\.[0-9]+' || true

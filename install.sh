@@ -3,7 +3,8 @@
 #
 #   ./install.sh            check what is missing, then install for this user and add "Yohaku" to the
 #                           login screen
-#   ./install.sh --deps     also install the missing packages with your package manager (asks for sudo)
+#   ./install.sh --deps     also install the missing packages with your package manager (asks for sudo);
+#                           on Arch also wtype-git from the AUR through paru or yay (the repos' wtype 0.4 loses letters)
 #   ./install.sh --check    only say what is missing
 #   ./install.sh --no-session   everything but the login-screen entry (no sudo at all)
 #   ./install.sh --uninstall    remove what install.sh added (your settings in ~/.local/state stay)
@@ -134,7 +135,19 @@ if command -v qs >/dev/null; then
   v=$(qs --version | grep -oE '[0-9]+\.[0-9]+' | head -1)
   [ "$(printf '%s\n0.3\n' "$v" | sort -V | head -1)" = 0.3 ] || { note "Quickshell $v is too old: Yohaku needs 0.3 or newer"; missing_req=1; }
 fi
-[ ${#missing_pkgs[@]} -eq 0 ] && [ $missing_req = 0 ] && note "everything is here"
+# wtype before 0.5 loses letters of typed dictation (scripts/yohaku-wtype-version says why). The Arch repos
+# still carry 0.4, so there the AUR's wtype-git (built from wtype's own source) takes its place.
+aur=$(command -v paru || command -v yay || true)
+old_wtype=0 wtype_git=0
+v=$("$YOHAKU/scripts/yohaku-wtype-version")
+[ -n "$v" ] && [ "$(printf '%s\n0.5\n' "$v" | sort -V | head -1)" != 0.5 ] && old_wtype=1
+[ $distro = arch ] && { [ $old_wtype = 1 ] || ! command -v wtype >/dev/null; } && wtype_git=1
+if [ $old_wtype = 1 ]; then
+  note "wtype $v loses letters of typed dictation (Russian and other non-Latin text, in Chromium and Electron apps):"
+  if [ $wtype_git = 1 ]; then note "  the AUR's wtype-git is 0.5 and takes its place"
+  else note "  use 0.5 or newer (https://github.com/atx/wtype), or set Settings → Dictation → The words arrive to Pasted"; fi
+fi
+[ ${#missing_pkgs[@]} -eq 0 ] && [ $missing_req = 0 ] && [ $old_wtype = 0 ] && note "everything is here"
 if [ $distro = arch ] && printf '%s\n' "${missing_pkgs[@]}" | grep -qx 'phinger-cursors\|wl-mirror'; then
   note "(phinger-cursors and wl-mirror come from the AUR: paru -S phinger-cursors wl-mirror)"
 fi
@@ -144,7 +157,8 @@ case $distro in
 esac
 
 if [ ${#missing_pkgs[@]} -gt 0 ]; then
-  pkgs=$(printf '%s\n' "${missing_pkgs[@]}" | grep -vx 'phinger-cursors\|wl-mirror' | sort -u | tr '\n' ' ')
+  skip='phinger-cursors\|wl-mirror'; [ $wtype_git = 1 ] && [ -n "$aur" ] && skip="$skip\\|wtype"   # wtype-git below
+  pkgs=$(printf '%s\n' "${missing_pkgs[@]}" | grep -vx "$skip" | sort -u | tr '\n' ' ')
   case $distro in
     arch) cmd="sudo pacman -S --needed $pkgs" ;; fedora) cmd="sudo dnf install $pkgs" ;;
     opensuse) cmd="sudo zypper install $pkgs" ;; debian) cmd="sudo apt-get install $pkgs" ;; *) cmd="" ;;
@@ -153,6 +167,12 @@ if [ ${#missing_pkgs[@]} -gt 0 ]; then
     if [ $deps = 1 ] && [ $mode = install ]; then say "Installing packages"; $cmd || true
     else note "to install them: $cmd"; fi
   fi
+fi
+if [ $wtype_git = 1 ]; then
+  if [ -n "$aur" ] && [ $deps = 1 ] && [ $mode = install ]; then
+    say "Installing wtype-git from the AUR (wtype 0.5; the repos have 0.4)"; "$aur" -S --needed wtype-git || true
+  elif [ -n "$aur" ]; then note "to install wtype 0.5: $(basename "$aur") -S wtype-git (or ./install.sh --deps)"
+  else note "wtype 0.5 is wtype-git in the AUR: install an AUR helper (paru, yay), then paru -S wtype-git"; fi
 fi
 [ $mode = check ] && exit $missing_req
 if [ $missing_req = 1 ] && ! { command -v niri >/dev/null && command -v qs >/dev/null; }; then

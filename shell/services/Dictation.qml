@@ -279,7 +279,8 @@ Singleton {
     property var models: []                  // [{engine, name, installed}] of compiled engines
     property var devices: []                 // ALSA capture names
     property var svc: ({ unit: false, enabled: false, active: false, failed: false })
-    property var tools: ({})                 // wtype, dotool, ydotool, eitype, wl-copy, input (the group): installed / a member
+    property var tools: ({})                 // wtype, dotool, ydotool, eitype, wl-copy, input (the group): installed / a member;
+                                             // wtypeVersion (packaged, "" unknown), wtypeOld (below 0.5: loses letters)
     property var drivers: []                 // [output] driver_order from config.toml; [] = voxtype's own order
     property var info: ({})                  // the running daemon: {model, backend} (`voxtype status --extended`)
     property string error: ""                // the last refused change, said under the page
@@ -310,8 +311,20 @@ Singleton {
         else if (what === "devices") _read(argv(["info", "devices", "--json"]), out => { try { root.devices = JSON.parse(out).map(d => d.name); } catch (e) {} });
         else if (what === "svc") _read(["sh", "-c", "systemctl --user cat voxtype.service >/dev/null 2>&1 && echo unit; systemctl --user is-enabled voxtype.service 2>/dev/null; systemctl --user is-active voxtype.service 2>/dev/null"],
             out => { const w = out.split(/\s+/); root.svc = { unit: w.includes("unit"), enabled: w.includes("enabled"), active: w.includes("active"), failed: w.includes("failed") }; });
-        else if (what === "tools") _read(["sh", "-c", "for c in wtype dotool ydotool eitype wl-copy; do command -v $c >/dev/null && echo $c; done; id -nG | tr ' ' '\\n' | grep -qx input && echo input"],
-            out => { const o = {}; for (const l of out.split("\n")) if (l.trim()) o[l.trim()] = true; root.tools = o; });
+        else if (what === "tools") _read(["sh", "-c", "for c in wtype dotool ydotool eitype wl-copy; do command -v $c >/dev/null && echo $c; done; id -nG | tr ' ' '\\n' | grep -qx input && echo input; echo \"wtypev=$($1)\"",
+                                          "sh", _scripts + "yohaku-wtype-version"],
+            out => {
+                const o = {};
+                for (let l of out.split("\n")) {
+                    l = l.trim();
+                    if (l.startsWith("wtypev=")) o.wtypeVersion = l.slice(7);   // "0.4"; "" when no package owns it
+                    else if (l) o[l] = true;
+                }
+                // before 0.5 wtype loses letters of longer or non-Latin text (scripts/yohaku-wtype-version)
+                const v = (o.wtypeVersion || "").split(".").map(Number);
+                o.wtypeOld = v.length === 2 && v[0] === 0 && v[1] < 5;
+                root.tools = o;
+            });
         else if (what === "drivers" && cfgFile.path) cfgFile.reload();
         else if (what === "info") _read(argv(["status", "--format", "json", "--extended"]), out => { try { root.info = JSON.parse(out); } catch (e) { root.info = {}; } });
     }

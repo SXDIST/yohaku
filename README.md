@@ -185,6 +185,10 @@ Packages, by distribution (the installer prints the exact line for yours):
 | Fedora | the same names; Quickshell from the `errornointernet/quickshell` COPR | |
 | openSUSE, Debian/Ubuntu | see `./install.sh --check` | Quickshell may need building: [quickshell.org](https://quickshell.org/docs/guide/install-setup/) |
 
+Typed dictation needs wtype 0.5 or newer: 0.4 loses letters of Russian and other non-Latin text in Chromium and
+Electron apps. Most distributions still ship 0.4, so on Arch `--deps` puts in `wtype-git` from the AUR (through
+paru or yay); elsewhere the installer and Settings → Dictation say so, and Pasted works with any version.
+
 ### Try it first
 
 On a running niri desktop, `dev/nested.sh window` opens the whole session in a window. Mod is Alt in there,
