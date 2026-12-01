@@ -82,43 +82,35 @@ Lazy {
         // the sheet's own size: at most 1360 × 900, never past the screen
         readonly property real restW: Math.min(Theme.px(1360), width - Theme.px(64))
         readonly property real restH: Math.min(Theme.px(900), height - Theme.px(64))
-        // from the wallpaper chooser or the shortcuts, or to them, the sheets hand over: the scrim stays, the frame turns into the other's
-        SheetSwap {
-            id: swap
-            name: "settings"
-            open: lazy.shown
-            rest: Qt.rect(Math.round((win.width - win.restW) / 2), Math.round((win.height - win.restH) / 2), win.restW, win.restH)
-        }
-        // the scrim is walls/Dim, one for both sheets: this one asks for it while it shows (and while the other
-        // takes its place); a click beside the sheet closes it
-        readonly property bool dimOn: !body.reverse.gone || swap.handing || swap.held
+        // the scrim is walls/Dim, one for all the sheets: this one asks for it while it shows, so going from one
+        // sheet to another keeps the screen dimmed (each plays its own close and open meanwhile); a click
+        // beside the sheet closes it
+        readonly property bool dimOn: !body.reverse.gone
+        // another sheet took its place: the words go at once and the sheet fades under the new one
+        readonly property bool replaced: !lazy.shown && Ui.sheet !== "" && Ui.sheet !== "settings"
         onDimOnChanged: Ui.dim("settings", dimOn)
         MouseArea { anchors.fill: parent; onClicked: Ui.settings = false }
 
         // the sheet: the Panel's look (hairline, grain, ticks)
         Rectangle {
             id: sheet
-            width: swap.at.width
-            height: swap.at.height
-            x: swap.at.x
-            y: swap.at.y + (body.reverse.gone && !swap.held && !swap.handing ? Theme.px(10) : 0)
-            color: swap.handing ? "transparent" : Theme.base
-            clip: swap.handing
-            border.width: Theme.hair; border.color: Qt.rgba(Theme.ink4.r, Theme.ink4.g, Theme.ink4.b, Theme.ink4.a * swap.edge)
-            opacity: swap.handing ? 1 : swap.covered ? 0 : swap.held || !body.reverse.gone ? 1 : 0
-            Behavior on y { enabled: !swap.handing; NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: body.reverse.out ? Theme.easeOut : Theme.easeEmph } }
-            // covered by the other sheet's whole ground: gone at once, unseen
-            Behavior on opacity { enabled: !swap.covered; NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
+            width: win.restW
+            height: win.restH
+            x: Math.round((win.width - width) / 2)
+            y: Math.round((win.height - height) / 2) + (body.reverse.gone && !win.replaced ? Theme.px(10) : 0)
+            color: Theme.base
+            border.width: Theme.hair; border.color: Theme.ink4
+            opacity: body.reverse.gone || win.replaced ? 0 : 1
+            Behavior on y { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: body.reverse.out ? Theme.easeOut : Theme.easeEmph } }
+            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
             MouseArea { anchors.fill: parent }   // clicks on the sheet don't reach the scrim
-            SheetDots { swap: swap }
-            Ticks { opacity: swap.edge; visible: opacity > 0 }
+            Ticks {}
 
             Item {
                 id: body
-                // its own size while the frame grows or shrinks around it (SheetSwap), centred in it
-                width: win.restW - 2 * Theme.hair; height: win.restH - 2 * Theme.hair
-                anchors.centerIn: parent
-                opacity: swap.content
+                anchors.fill: parent; anchors.margins: Theme.hair
+                opacity: win.replaced ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: Theme.mFast; easing.type: Easing.OutCubic } }
                 focus: true
                 // what the typed words and arriving lines play backwards with (components/Typer, Arrive)
                 readonly property Reverse reverse: Reverse { leaving: !lazy.shown }

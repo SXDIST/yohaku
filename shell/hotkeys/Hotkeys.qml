@@ -117,8 +117,7 @@ Lazy {
         }
 
         // ── look ────────────────────────────────────────────────────────
-        // opened as Settings and the wallpaper chooser are, and one of them: from either (or to Settings, by
-        // "Change them in Settings"), the sheets hand over: the scrim stays, the frame turns into the other's
+        // opened as Settings and the wallpaper chooser are, over the same scrim
         readonly property real restW: Math.min(Theme.px(1240), width - Theme.px(80))
         // never past the screen: the screen's height, not the window's, which is 0 for its first moment. Then the
         // sheet sits centred on the top edge and glides from there into the middle, as the chooser's does
@@ -129,52 +128,41 @@ Lazy {
         function keepTop() { if (!query) top0 = Math.round((height - restH) / 2); }
         onRestHChanged: keepTop()
         onHeightChanged: keepTop()
-        SheetSwap {
-            id: swap
-            name: "keys"
-            open: lazy.shown
-            rest: Qt.rect(Math.round((win.width - win.restW) / 2), win.query ? win.top0 : Math.round((win.height - win.restH) / 2), win.restW, win.restH)
-        }
-        // the scrim is walls/Dim, one for all the sheets: this one asks for it while it shows (and while the
-        // other takes its place); a click beside the sheet closes it
-        readonly property bool dimOn: !panel.gone || swap.handing || swap.held
+        // the scrim is walls/Dim, one for all the sheets: this one asks for it while it shows, so going from one
+        // sheet to another (or to Settings by "Change them in Settings") keeps the screen dimmed, each playing
+        // its own close and open meanwhile; a click beside the sheet closes it
+        readonly property bool dimOn: !panel.gone
+        // another sheet took its place: the words go at once and the sheet fades under the new one
+        readonly property bool replaced: !lazy.shown && Ui.sheet !== "" && Ui.sheet !== "keys"
         onDimOnChanged: Ui.dim("keys", dimOn)
         MouseArea { anchors.fill: parent; onClicked: Ui.close() }
 
         Panel {
             id: panel
             leaving: !lazy.shown
-            color: swap.handing ? "transparent" : Theme.base
-            border.color: Qt.rgba(Theme.ink4.r, Theme.ink4.g, Theme.ink4.b, Theme.ink4.a * swap.edge)
-            ticks: swap.edge
-            grain: 0.06 * swap.content          // its grain comes with its content, as in Settings
-            width: swap.at.width
-            height: swap.at.height
-            x: swap.at.x
+            width: win.restW
+            height: win.restH
+            x: Math.round((win.width - width) / 2)
             // the entry and the close are Settings' and the chooser's: it comes down into place fading in, and
             // goes dropping a little as it fades; the words type themselves meanwhile as the OSD's do: the title,
             // the filter's hint, each group's name in reading order with its rows coming in line by line under it
-            y: swap.at.y + (panel.gone && !swap.held && !swap.handing ? Theme.px(10) : 0)
-            opacity: swap.handing ? 1 : swap.covered ? 0 : swap.held || !panel.gone ? 1 : 0
+            y: (win.query ? win.top0 : Math.round((win.height - height) / 2)) + (panel.gone && !win.replaced ? Theme.px(10) : 0)
+            opacity: panel.gone || win.replaced ? 0 : 1
             clip: true
-            Behavior on y { enabled: !swap.handing; NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: panel.out ? Theme.easeOut : Theme.easeEmph } }
-            // covered by the other sheet's whole ground: gone at once, unseen
-            Behavior on opacity { enabled: !swap.covered; NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: panel.out ? Theme.easeOut : Theme.easeEmph } }
+            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
             // the sheet lays itself out after the window is made: animating that grew the panel from the head
             // down and moved it up while it opened. Height animates only once the entry is over (filtering).
             property bool settled: false
-            Timer { running: lazy.shown && !swap.handing; interval: Theme.mSlow; onTriggered: panel.settled = true }
-            Behavior on height { enabled: panel.settled && !swap.handing; NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            SheetDots { swap: swap }
+            Timer { running: lazy.shown; interval: Theme.mSlow; onTriggered: panel.settled = true }
+            Behavior on height { enabled: panel.settled; NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             MouseArea { anchors.fill: parent }   // clicks on the panel don't reach the scrim
 
             Column {
                 id: col
-                // its own width while the frame grows or shrinks around it (SheetSwap), centred in it
-                width: win.restW
-                x: Math.round((parent.width - width) / 2)
-                y: swap.handing ? Math.round((parent.height - win.restH) / 2) : 0
-                opacity: swap.content
+                width: parent.width
+                opacity: win.replaced ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: Theme.mFast; easing.type: Easing.OutCubic } }
                 // head: the title, and a filter line that takes whatever is typed
                 Item {
                     width: parent.width; height: Theme.px(92)

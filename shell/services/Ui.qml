@@ -32,6 +32,9 @@ Singleton {
     property bool locked: false
     // the Settings sheet (over the dimmed screen, as the popups are; a popup opening closes it)
     property bool settings: false
+    // the sheet in front (Settings, the wallpaper chooser, the shortcuts): one that is leaving while another
+    // sheet comes lets its words go at once and fades, under the new one, instead of playing its close
+    readonly property string sheet: settings ? "settings" : open === "walls" || open === "keys" ? open : ""
     // a file dialog (zenity) of Settings or the wallpaper chooser is open: they step aside so it is not under them
     property bool picking: false
     // the scrim under the sheets: Settings, the wallpaper chooser, the shortcuts (walls/Dim): on while any wants it
@@ -42,43 +45,6 @@ Singleton {
         const d = Object.assign({}, dims);
         d[name] = on;
         dims = d;
-    }
-    // Settings, the wallpaper chooser and the shortcuts hand over to each other (components/SheetSwap). A plain store: a sheet
-    // reads it once as it is made, so nothing rebinds; sheetsRev tells a sheet that another took over from it.
-    readonly property var _sheets: ({})
-    property int sheetsRev: 0
-    property int sheetCovered: 0        // the sheet (its id) whose place another has taken: it goes at once
-    property int _sheetId: 0
-    function sheetPut(name, r, from) {
-        const id = ++_sheetId;
-        _sheets[id] = { name: name, r: r, open: true, left: 0, from: from || 0 };
-        sheetsRev++;
-        return id;
-    }
-    function sheetSet(id, key, v) {
-        const e = _sheets[id];
-        if (!e) return;
-        e[key] = v;
-        if (key === "open") e.left = v ? 0 : Date.now();
-    }
-    function sheetDrop(id) {
-        if (!_sheets[id]) return;
-        delete _sheets[id];
-        if (sheetCovered === id) sheetCovered = 0;
-        sheetsRev++;
-    }
-    // another sheet that is open, or was closed just now for this one: where it is
-    function sheetFrom(name) {
-        for (const id in _sheets) {
-            const e = _sheets[id];
-            if (e.name !== name && (e.open || Date.now() - e.left < 250))
-                return { id: Number(id), name: e.name, x: e.r.x, y: e.r.y, w: e.r.width, h: e.r.height };
-        }
-        return null;
-    }
-    function sheetHeld(id) {
-        for (const k in _sheets) if (_sheets[k].from === id) return true;
-        return false;
     }
     property string settingsPage: "appearance"
     property string settingsQuery: ""   // "/words" instead of a page: open with that search

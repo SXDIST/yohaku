@@ -59,10 +59,9 @@ services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon),
                      recording, microphone, disk, updates, battery), PrefsData (every setting and its default)
 components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label, Icon (+ icons.js, generated),
                      IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
-                     icon in bone, or as dots), Scroll / ScrollList (+ SmoothWheel: see Scrolling below), SheetSwap +
-                     SheetDots (Settings, the wallpaper chooser and the shortcuts hand over to each other), Unwrite
+                     icon in bone, or as dots), Scroll / ScrollList (+ SmoothWheel: see Scrolling below), Unwrite
                      (a caret backspaces any Text away, wrapped or elided: the notifications column's Clear)
-shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), wallswap.frag (the desktop wallpaper changing), sheetdots.frag (a sheet coming in as dots), icon.frag (app icons), fade.frag; .qsb built by
+shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), wallswap.frag (the desktop wallpaper changing), icon.frag (app icons), fade.frag; .qsb built by
                      scripts/build-shaders.sh
 services/NiriConf    what niri gets from Settings → ~/.local/state/yohaku/niri.kdl (see Settings below)
 services/binds.js    the shortcuts Settings can change, as niri/config.kdl binds them
@@ -110,9 +109,8 @@ A view that never scrolls by hand says so on its line (`ListView {   // wheel: n
 Mod+S, the gear in the control centre, or "More settings" in the bar's music menu. One sheet over the dimmed
 screen (an overlay layer, opened as the wallpaper chooser is), created when opened and destroyed when closed;
 it steps aside while a page's file dialog is open. Opened from the wallpaper chooser or the shortcuts sheet
-(or either from it), the new sheet comes in over the other in Bayer dots in that one's frame (the two
-hairlines cross-fade), then glides evenly into its own size and only then shows its content; the scrim
-(`walls/Dim`, one for the three) stays.
+(or either from it), the scrim (`walls/Dim`, one for the three) stays: the old sheet's words fade at once
+and the sheet fades under the new one, which opens as it always does, its words typing in.
 30 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
 (battery, touchpad, tablet, lid, Wi-Fi) is left out, as `Probe` finds it. Every row is in `settings/pages.js`;
 search (/ or Ctrl F) reads the same list, so every row, shortcut included, is findable and works in the results.
@@ -235,7 +233,7 @@ niri binds call `yohaku <fn>` (`bin/yohaku`, on the session's `PATH`; it runs `q
 | Mod+Shift+Space | niri's `toggle-window-floating` (Mod+V's before the clipboard took it) |
 | Mod+Shift+N | `dnd` (Do not disturb) |
 | Mod+L | `lock` |
-| Mod+/ (and Mod+?) | `toggle keys`: every shortcut on one sheet (`hotkeys/Hotkeys.qml`), changed keys included; typing filters, Esc clears then closes. A sheet like Settings and the wallpaper chooser: the same scrim and hand-over |
+| Mod+/ (and Mod+?) | `toggle keys`: every shortcut on one sheet (`hotkeys/Hotkeys.qml`), changed keys included; typing filters, Esc clears then closes. A sheet like Settings and the wallpaper chooser, over the same scrim |
 | Mod+B, Mod+E | `yohaku browser`, `yohaku files`: the apps chosen in Settings → Apps, else the system's defaults |
 | Mod+D | `dictate` (`dictate cancel`, `dictate again`: no key until given one in Settings → Shortcuts) |
 | volume / mute / mic keys | `wpctl …`; the OSD follows PipeWire by itself |

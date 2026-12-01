@@ -108,16 +108,12 @@ Lazy {
         }
 
         // ── look ────────────────────────────────────────────────────────
-        // from Settings or the shortcuts, or to them, the sheets hand over: the scrim stays, the frame turns into the other's
-        SheetSwap {
-            id: swap
-            name: "walls"
-            open: lazy.shown
-            rest: Qt.rect(Math.round((win.width - Theme.px(1280)) / 2), Math.round((win.height - col.implicitHeight) / 2), Theme.px(1280), col.implicitHeight)
-        }
-        // the scrim is walls/Dim, one for both sheets: this one asks for it while it shows (and while the other
-        // takes its place); a click beside the sheet closes it
-        readonly property bool dimOn: !panel.gone || swap.handing || swap.held
+        // the scrim is walls/Dim, one for all the sheets: this one asks for it while it shows, so going from one
+        // sheet to another keeps the screen dimmed (each plays its own close and open meanwhile); a click
+        // beside the sheet closes it
+        readonly property bool dimOn: !panel.gone
+        // another sheet took its place: the words go at once and the sheet fades under the new one
+        readonly property bool replaced: !lazy.shown && Ui.sheet !== "" && Ui.sheet !== "walls"
         onDimOnChanged: Ui.dim("walls", dimOn)
         Component.onDestruction: if (typeof Ui !== "undefined") Ui.dim("walls", false)
         MouseArea { anchors.fill: parent; onClicked: Ui.close() }
@@ -125,20 +121,13 @@ Lazy {
         Panel {
             id: panel
             leaving: !lazy.shown
-            color: swap.handing ? "transparent" : Theme.base
-            clip: swap.handing
-            border.color: Qt.rgba(Theme.ink4.r, Theme.ink4.g, Theme.ink4.b, Theme.ink4.a * swap.edge)
-            ticks: swap.edge
-            grain: 0.06 * swap.content          // its grain comes with its content, as in Settings
-            width: swap.at.width
-            height: swap.at.height
-            x: swap.at.x
-            y: swap.at.y + (panel.gone && !swap.held && !swap.handing ? Theme.px(10) : 0)
-            opacity: swap.handing ? 1 : swap.covered ? 0 : swap.held || !panel.gone ? 1 : 0
-            Behavior on y { enabled: !swap.handing; NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: panel.out ? Theme.easeOut : Theme.easeEmph } }
-            // covered by the other sheet's whole ground: gone at once, unseen
-            Behavior on opacity { enabled: !swap.covered; NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
-            SheetDots { swap: swap }
+            width: Theme.px(1280)
+            height: col.implicitHeight
+            x: Math.round((parent.width - width) / 2)
+            y: Math.round((parent.height - height) / 2) + (panel.gone && !win.replaced ? Theme.px(10) : 0)
+            opacity: panel.gone || win.replaced ? 0 : 1
+            Behavior on y { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: panel.out ? Theme.easeOut : Theme.easeEmph } }
+            Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
             MouseArea { anchors.fill: parent }   // clicks on the panel don't reach the scrim
 
             focus: true
@@ -163,11 +152,9 @@ Lazy {
 
             Column {
                 id: col
-                // its own width while the frame grows or shrinks around it (SheetSwap), centred in it
-                width: Theme.px(1280)
-                x: Math.round((parent.width - width) / 2)
-                opacity: swap.content
-                y: Math.round((parent.height - implicitHeight) / 2)
+                width: parent.width
+                opacity: win.replaced ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: Theme.mFast; easing.type: Easing.OutCubic } }
 
                 // ── tabs: the style ─────────────────────────────────────
                 Item {
