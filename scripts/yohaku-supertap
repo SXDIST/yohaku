@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""yohaku-supertap: say "tap" when Super is pressed and let go on its own, like the Windows key.
+
+A tap is Super down and up within --max-ms with no other key, mouse button, wheel or touch in between, and
+with no other key already held: Super as a modifier (Super T, Super drag, Super wheel) never counts. niri
+has no binds for a bare modifier (a bind on Super_L fires on every press, before Super T too), so this
+reads the input devices itself; it needs the `input` group (`noperm` otherwise, `noevdev` without
+python-evdev). The shell (services/SuperTap.qml) runs it and opens the start panel on each "tap".
+
+Cheap and private: devices are opened read-only and never grabbed; no key code is kept, logged or printed,
+only "Super is down" and "something else happened meanwhile". Keyboards are read all the time (a key at a
+time is nothing); mice and touchpads only while Super is held, so moving the pointer never wakes it.
+
+After meta-tap.py from AngelOS (github.com/MixaDoDs/AngelOS-Dotfiles, MIT, see yohaku-supertap.LICENSE).
+"""
+import argparse
+import selectors
+import sys
+import time
+
+try:
+    import evdev
+    from evdev import ecodes
+except ImportError:
+    print("noevdev", flush=True)
+    sys.exit(2)
+
+SUPER = {ecodes.KEY_LEFTMETA, ecodes.KEY_RIGHTMETA}
+WHEELS = {ecodes.REL_WHEEL, ecodes.REL_HWHEEL, getattr(ecodes, "REL_WHEEL_HI_RES", -1), getattr(ecodes, "REL_HWHEEL_HI_RES", -1)}
+
+
+def say(word):
+    print(word, flush=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--max-ms", type=int, default=400)
+    limit = max(100, min(2000, ap.parse_args().max_ms)) / 1000
+
+    sel = selectors.DefaultSelector()
+    keyboards, pointers = {}, {}        # path → device
+    watching = False                    # pointers are in the selector (Super is held)
+    down_at = None                      # when Super went down (monotonic)
+    spoiled = False                     # something else happened since
+    denied = False
+    last_scan = 0.0
+
+    def close(dev):
+        try:
+            sel.unregister(dev)
+        except (KeyError, ValueError):
+            pass
+        try:
+            dev.close()
+        except OSError:
+            pass
+
+    def rescan():
+        nonlocal denied
+        seen, blocked = set(), 0
+        for path in evdev.list_devices():
+            seen.add(path)
+            if path in keyboards or path in pointers:
+                continue
+            try:
+                dev = evdev.InputDevice(path)
+                keys = set(dev.capabilities().get(ecodes.EV_KEY, []))
+            except PermissionError:
+                blocked += 1
+                continue
+            except OSError:
+                continue
+            if keys & SUPER:
+                keyboards[path] = dev
+                sel.register(dev, selectors.EVENT_READ)
+            elif ecodes.BTN_LEFT in keys or ecodes.BTN_TOUCH in keys:
+                pointers[path] = dev
+                if watching:
+                    sel.register(dev, selectors.EVENT_READ)
+            else:
+                dev.close()
+        for table in (keyboards, pointers):
+            for path in [p for p in table if p not in seen]:
+                close(table.pop(path))
+        if blocked and not keyboards and not denied:
+            denied = True
+            say("noperm")
+
+    def watch(on):
+        nonlocal watching
+        if on == watching:
+            return
+        watching = on
+        for dev in pointers.values():
+            if on:
+                try:
+                    while dev.read_one() is not None:   # what came before Super is not ours
+                        pass
+                    sel.register(dev, selectors.EVENT_READ)
+                except OSError:
+                    pass
+            else:
+                try:
+                    sel.unregister(dev)
+                except (KeyError, ValueError):
+                    pass
+
+    say("ready")
+    while True:
+        now = time.monotonic()
+        if now - last_scan > 3:
+            rescan()
+            last_scan = now
+        # held too long or used as a modifier: no tap can come of it, stop reading the pointer
+        if watching and (spoiled or down_at is None or now - down_at > limit):
+            watch(False)
+        for key, _ in sel.select(timeout=1.0):
+            dev = key.fileobj
+            try:
+                events = list(dev.read())
+            except BlockingIOError:
+                continue
+            except OSError:
+                for table in (keyboards, pointers):
+                    if table.get(dev.path) is dev:
+                        close(table.pop(dev.path))
+                continue
+            for ev in events:
+                if ev.type == ecodes.EV_KEY and ev.code in SUPER:
+                    if ev.value == 1:
+                        if down_at is None:
+                            try:        # Ctrl, Shift… already held: a combination, not a tap
+                                spoiled = bool(set(dev.active_keys()) - SUPER)
+                            except OSError:
+                                spoiled = False
+                            down_at = time.monotonic()
+                            watch(True)
+                        else:
+                            spoiled = True      # the other Super too
+                    elif ev.value == 0 and down_at is not None:
+                        if not spoiled and time.monotonic() - down_at <= limit:
+                            say("tap")
+                        down_at = None
+                        watch(False)
+                elif down_at is not None:
+                    if ev.type == ecodes.EV_KEY and ev.value == 1:
+                        spoiled = True
+                    elif ev.type == ecodes.EV_REL and ev.code in WHEELS:
+                        spoiled = True
+
+
+if __name__ == "__main__":
+    try:  # go together with the shell, even when it is killed
+        import ctypes
+        import signal
+        ctypes.CDLL(None).prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        pass
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

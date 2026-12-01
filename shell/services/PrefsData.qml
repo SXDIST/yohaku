@@ -8,6 +8,7 @@ JsonAdapter {
     property bool grain: true
     property bool clock24: true
     property bool clockSeconds: false
+    property bool superTap: true             // Super alone opens the start panel (services/SuperTap)
     property string dateFormat: "short"
 
     property string barHeight: "default"

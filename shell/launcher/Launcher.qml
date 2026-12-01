@@ -54,7 +54,14 @@ Lazy {
         // desktop entries are scanned asynchronously and arrive one by one: prepare once per batch
         readonly property var entries: DesktopEntries.applications.values
         onEntriesChanged: Qt.callLater(prepare)
-        Component.onCompleted: prepare()
+        Component.onCompleted: { win.typedOn(); prepare(); }
+        // typed into the start panel: the query goes on from there
+        Connections { target: Ui; function onLauncherQueryChanged() { win.typedOn(); } }
+        function typedOn() {
+            if (!Ui.launcherQuery) return;
+            input.insert(input.cursorPosition, Ui.launcherQuery);
+            Ui.launcherQuery = "";
+        }
 
         function prepare() {
             apps = Search.prepareApps(entries);

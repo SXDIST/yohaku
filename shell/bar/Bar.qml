@@ -6,8 +6,9 @@ import qs.calendar
 import qs.control
 import qs.load
 import qs.player
+import qs.start
 
-// The bar. Left: mark, workspaces, window title. Centre: clock, date and weather (a click opens the
+// The bar. Left: mark (a click opens the start panel), workspaces, window title. Centre: clock, date and weather (a click opens the
 // calendar). Right: load meters (a click opens the Load panel), tray, layout, volume, notifications.
 // Only what matters right now; no "LABEL value" pairs.
 PanelWindow {
@@ -25,6 +26,7 @@ PanelWindow {
     Player { bar: bar }
     Calendar { bar: bar }
     Load { bar: bar; from: body.metersItem }
+    Start { bar: bar }
     MusicMenu { id: menu; bar: bar; from: body.musicItem }
     TrayMenu { id: trayMenu; bar: bar }
 }

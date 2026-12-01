@@ -47,12 +47,31 @@ Item {
         id: left
         anchors { left: parent.left; leftMargin: Theme.s4; top: parent.top; bottom: parent.bottom }
         spacing: Theme.s5
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: "余"
-            color: Theme.ink
-            font.family: Theme.fCjk
-            font.pixelSize: Theme.px(17)
+        // the mark: a click opens the start panel (an underline marks it open)
+        Item {
+            id: mark
+            width: markText.implicitWidth; height: Theme.barH
+            readonly property bool open: !!root.win && Ui.open === "start" && Ui.screen === root.win.screen
+            Text {
+                id: markText
+                anchors.verticalCenter: parent.verticalCenter
+                text: "余"
+                color: Theme.ink
+                font.family: Theme.fCjk
+                font.pixelSize: Theme.px(17)
+            }
+            MouseArea {
+                anchors.fill: parent; anchors.leftMargin: -Theme.s4; anchors.rightMargin: -Theme.s2
+                enabled: !root.preview
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { if (Ui.screen !== root.win.screen) Ui.show("start"); else Ui.toggle("start"); }
+            }
+            Rectangle {
+                y: Theme.barBottom ? 0 : parent.height - 1; x: -Theme.s2
+                width: parent.width + Theme.s2 * 2; height: 1; color: Theme.ink
+                opacity: mark.open ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.mBase } }
+            }
         }
         Workspaces { output: root.win && root.win.screen ? root.win.screen.name : ""; height: parent.height }
         WindowTitle {

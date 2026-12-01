@@ -88,6 +88,7 @@ optional=(
   "wf-recorder         wf-recorder           wf-recorder           wf-recorder           wf-recorder           screen recording (gpu-screen-recorder, if installed, is used first)"
   "ffmpeg              ffmpeg                ffmpeg                ffmpeg                ffmpeg                recordings: pausing, the thumbnail's picture"
   "py:PIL              python-pillow python3-pillow python3-Pillow python3-pil better text reading on screenshots"
+  "py:evdev            python-evdev  python3-evdev  python3-evdev  python3-evdev Super alone opens the start panel (and the input group)"
   "voxtype             -                     -                     -                     -                     dictation, Super D (voxtype.io; Arch: voxtype-bin from the AUR)"
   "wtype               wtype                 wtype                 wtype                 wtype                 dictation: typing the words into the window"
 )

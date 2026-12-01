@@ -23,15 +23,7 @@ Item {
     function run(a) {
         if (a.ask && Prefs.powerConfirm && armed !== a.key) { armed = a.key; disarm.restart(); return; }
         armed = "";
-        if (a.key === "lock") { Ui.lock(); return; }
-        if (a.key === "suspend") { Ui.close(); Ui.suspend(); return; }
-        const cmd = a.key === "suspend" ? ["systemctl", "suspend"]
-                  : a.key === "reboot" ? ["systemctl", "reboot"]
-                  : a.key === "poweroff" ? ["systemctl", "poweroff"] : null;
-        Ui.close();
-        if (Ui.dev) { console.log("dev, not done: " + (cmd ? cmd.join(" ") : "niri quit")); return; }   // never, even with YOHAKU_LIVE
-        if (a.key === "logout") Niri.action("Quit", { "skip_confirmation": true });
-        else Quickshell.execDetached(cmd);
+        Ui.session(a.key);
     }
 
     Rectangle { width: parent.width; height: 1; color: Theme.ink4 }

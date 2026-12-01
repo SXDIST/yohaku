@@ -104,6 +104,7 @@ const PAGES = [
         { t: "seg", key: "barScreensAll", title: "Screens", sub: "The main one is set in Displays", opts: [[true, "Every screen"], [false, "Main only"]], kw: "monitor multi" },
         { t: "switch", key: "barTitle", title: "Window title", sub: "Title of the focused window, after the workspaces" },
         { t: "seg", key: "barWorkspaces", title: "Workspaces", sub: "Empty ones fade; urgent ones turn the signal colour", opts: [["numbers", "Numbers"], ["dots", "Dots"]] },
+        { t: "note", title: "Click 余 (or press Super alone) for the start panel: what is left of the day, an index of the apps, recent files." },
     ] },
     { title: "Clock", rows: [
         { t: "custom", src: "ClockPreview.qml", preview: true, weight: 1 },
@@ -363,8 +364,10 @@ const PAGES = [
 { id: "rules", group: "Windows", icon: "app-window", title: "Window rules", sub: "How a given app's windows open: floating, maximized, on which workspace or screen, how wide, hidden from sharing.",
   groups: [ { title: "", rows: [ { t: "custom", src: "RulesPage.qml", kw: "window rule app float floating maximize workspace screen opacity screencast block" } ] } ] },
 { id: "shortcuts", group: "Windows", icon: "command", title: "Shortcuts", sub: "A letter opens what starts with it; with Shift the window goes along. Click a shortcut and press new keys: Esc cancels, Backspace clears it, a key another action had moves here.",
-  groups: B.ALL.map(g => ({ title: g.group, rows: g.items.map(it => ({ t: "bind", id: it.id, title: it.title, sub: it.fixed ? "The key on the keyboard" : it.sub,
-                                                                       kw: "shortcut keybind hotkey " + B.pretty(it.def).join(" ") })) })) },
+  groups: [{ title: "", rows: [
+        { t: "switch", key: "superTap", title: "Super alone", sub: "Pressed and let go on its own, it opens the start panel. Super with another key stays a shortcut", kw: "start menu windows key meta tap" },
+    ] }].concat(B.ALL.map(g => ({ title: g.group, rows: g.items.map(it => ({ t: "bind", id: it.id, title: it.title, sub: it.fixed ? "The key on the keyboard" : it.sub,
+                                                                       kw: "shortcut keybind hotkey " + B.pretty(it.def).join(" ") })) }))) },
 { id: "screenshots", group: "Windows", icon: "camera", title: "Screenshots and recording", sub: "Super Shift S or Print freezes the screen: drag a region, click a window, or pick its text. Shift Print keeps the whole screen, Alt Print the window. Super Shift R records; again stops.",
   groups: [
     { title: "Keeping", rows: [

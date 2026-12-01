@@ -283,7 +283,8 @@ whole shell is about 155 MB and uses next to no CPU; the measured cost of each p
   [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono),
   under the SIL Open Font License (`themes/fonts/OFL-*.txt`).
 - Icons: [Lucide](https://lucide.dev) (ISC). Fuzzy search: [fuzzysort](https://github.com/farzher/fuzzysort)
-  (MIT, `shell/launcher/fuzzysort.LICENSE`).
+  (MIT, `shell/launcher/fuzzysort.LICENSE`). The lone-Super detector follows
+  [AngelOS](https://github.com/MixaDoDs/AngelOS-Dotfiles)' meta-tap.py by MixaDoDs (MIT, `scripts/yohaku-supertap.LICENSE`).
 - The default wallpaper is made from
   [*Full Moon 2010*](https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg) by Gregory H. Revera,
   [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); `shell/assets/wall.png` is shared under the

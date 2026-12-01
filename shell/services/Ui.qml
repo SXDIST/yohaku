@@ -26,7 +26,7 @@ Singleton {
         return "Super";
     }
 
-    property string open: ""            // the one popup that is open: "launcher", "control", "player", "calendar", "load", "keys", "walls", "share"
+    property string open: ""            // the one popup that is open: "launcher", "control", "player", "calendar", "load", "keys", "walls", "share", "start"
     property string page: ""            // drill-in page of the control centre: "network", "bluetooth", "sound"
     property string load: "cpu"         // the Load panel's page: "cpu", "gpu", "mem", "disk" (kept while closed)
     property bool locked: false
@@ -47,6 +47,11 @@ Singleton {
         open = ""; settings = true;
     }
     onOpenChanged: if (open !== "control") page = ""
+
+    // typed into the start panel, on its way to the launcher's query line: the launcher takes it when it opens
+    // and whatever comes while its window is still on the way (the start panel keeps the keyboard till then)
+    property string launcherQuery: ""
+    function launch(q) { launcherQuery += q; open = "launcher"; }
 
     function toggle(name) { open = open === name ? "" : name; }
     // a bar meter (or the control centre's numbers): the Load panel at that page; the same meter again closes it
@@ -70,6 +75,16 @@ Singleton {
         _suspend.restart();
     }
     property Timer _suspend: Timer { interval: 500; onTriggered: Quickshell.execDetached(["systemctl", "suspend"]) }
+    // the session's actions, for the control centre and the start panel: lock · suspend · logout · reboot ·
+    // poweroff. On the dev stand only lock and suspend's lock run; the rest goes to the log, even with YOHAKU_LIVE
+    function session(key) {
+        if (key === "lock") { lock(); return; }
+        open = "";
+        if (key === "suspend") { suspend(); return; }
+        if (dev) { console.log("dev, not done: " + key); return; }
+        if (key === "logout") Niri.action("Quit", { "skip_confirmation": true });
+        else if (key === "reboot" || key === "poweroff") Quickshell.execDetached(["systemctl", key]);
+    }
 
     // the main screen: the one Settings → Displays marks, else the first one
     readonly property string mainScreen: {

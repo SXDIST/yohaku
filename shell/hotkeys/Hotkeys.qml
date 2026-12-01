@@ -73,6 +73,11 @@ Lazy {
                     if (same) same.keys.push(B.pretty(k, Ui.modKey));
                     else rows.push({ title: it.title, keys: [B.pretty(k, Ui.modKey)] });
                 }
+                // Super alone (services/SuperTap): not a niri bind, but a key all the same
+                if (g.group === "Shell" && Prefs.data.superTap) {
+                    const r = rows.find(r => r.title === "Start panel");
+                    if (r) r.keys.unshift(["Super"]); else rows.unshift({ title: "Start panel", keys: [["Super"]] });
+                }
                 if (rows.length) out.push({ group: g.group, rows: rows });
             }
             for (const g of inside) out.push({ group: g.group, rows: g.items.map(([t, k]) => ({ title: t, keys: caps(k) })), inside: true });
