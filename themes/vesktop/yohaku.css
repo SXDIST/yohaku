@@ -102,6 +102,8 @@ rect[mask*="status-offline"], rect[mask*="status-invisible"] { fill: var(--yk-in
 [class*="channelTextArea_"] [class*="app-launcher-entrypoint"],
 [class*="privateChannels_"] a:is([href="/store"], [href="/shop"], [href="/quest-home"], [href^="/discovery/quests"]),
 [data-list-item-id^="channels___shop-"], [data-list-item-id^="channels___shop-"] + [class*="link_"] { display: none !important; }
+/* the quests' promoted bar over your name ("Get Reward!") is an advert too */
+section[class*="panels_"] > [class*="mask_"] { display: none !important; }
 [class*="nameplated_"] > div[aria-hidden="true"], [class*="fitInAccount_"],
 img[class*="avatarDecoration_"], svg[class*="avatarDecoration_"], [class*="nameGlow_"], [class*="usernameGlow_"] { display: none !important; }
 
@@ -122,7 +124,9 @@ img[class*="avatarDecoration_"], svg[class*="avatarDecoration_"], [class*="nameG
     font-family: var(--yk-mono) !important; font-size: 10.5px !important; letter-spacing: .04em; color: rgba(205, 196, 186, .4) !important;
 }
 [class*="numberBadge_"], [class*="textBadge_"], [class*="newBadge"], [class*="reactionCount_"] { font-family: var(--yk-mono) !important; letter-spacing: .04em; }
-::selection { background: var(--yk-ink); color: var(--yk-base); }
+/* on the root only: selection colours inherit from it (highlight inheritance), so the rule is matched once
+   instead of being tried on every element at every restyle */
+:root::selection { background: var(--yk-ink); color: var(--yk-base); }
 
 /* ── the masthead: Discord's bar on top, as a newspaper's: 余白 and the place you are, in small capitals ── */
 [class*="base_"] > div[class^="bar_"] { background: var(--yk-base) !important; box-shadow: inset 0 -1px 0 var(--yk-ink5); }
@@ -133,7 +137,7 @@ img[class*="avatarDecoration_"], svg[class*="avatarDecoration_"], [class*="nameG
 [class*="base_"] > div[class^="bar_"] [class^="title_"] [class*="lineClamp1_"]::before {
     content: "余白"; margin-right: 1.6em; font: 400 11px/1 var(--yk-cjk); letter-spacing: .3em; color: var(--yk-ink2);
 }
-[class*="base_"] > div[class^="bar_"] [class^="title_"] :is(img, svg, [class*="icon"]) { display: none; }
+[class*="base_"] > div[class^="bar_"] > [class^="title_"] > [class^="title_"] > :is(img, svg, [class*="icon"]) { display: none; }
 
 /* ── the rail of servers ───────────────────────────────────────────────────────────────────────────── */
 /* icons in the shell's warm grey, in colour under the pointer and when open; a closed folder's four small
@@ -180,7 +184,7 @@ li[class*="containerDefault_"] [class*="mainContent_"]::after {
 :is(li[class*="containerDefault_"] > div[class*="modeSelected_"], [class*="privateChannels_"] [class*="interactiveSelected_"],
     [class*="tabBar_"] [class*="item_"][aria-selected="true"], [class*="itemContainer_"] > [class*="item_"][class*="active_"],
     [role="menuitem"][class*="focused_"], [class*="tabBar_"] [class*="addFriend_"]:not([aria-selected="true"]),
-    [class*="tooltip_"][class*="tooltipPrimary_"]) {
+    [class*="tooltipLayer_"] > div > [class*="tooltip_"], [class*="tooltipPrimary_"]) {
     --yk-inv: var(--yk-base);
     color: var(--yk-inv) !important;
     --interactive-text-default: var(--yk-inv); --interactive-text-hover: var(--yk-inv); --interactive-text-active: var(--yk-inv);
@@ -208,7 +212,8 @@ li[class*="containerDefault_"] [class*="unread_"] { width: 4px !important; heigh
 [class*="titleWrapper_"] h1::after { content: "」"; font: 300 17px/1 var(--yk-cjk); font-style: normal; color: var(--yk-ink3); margin-left: .15em; }
 section[class*="title_"] { box-shadow: inset 0 -1px 0 var(--yk-ink5) !important; }
 [class*="topic_"] { color: var(--yk-ink3) !important; }
-[class*="searchBar_"] { border: 1px solid var(--yk-ink4) !important; background: transparent !important; }
+[class*="searchBar_"] { border: 1px solid var(--yk-ink4) !important; background: transparent !important; transition: border-color var(--yk-mid) var(--yk-out); }
+[class*="searchBar_"]:focus-within { border-color: var(--yk-ink3) !important; transition-duration: var(--yk-fast); }
 
 /* ── the conversation: a printed column ────────────────────────────────────────────────────────────── */
 /* lines kept to a reading measure; the rest of a wide window is left empty, as margin (余白) */
@@ -222,6 +227,10 @@ section[class*="title_"] { box-shadow: inset 0 -1px 0 var(--yk-ink5) !important;
 /* under the pointer, a message gets a line of bone at its edge, not a grey block */
 [class*="messageListItem_"] > [class*="message_"] { transition: box-shadow var(--yk-mid) var(--yk-out); }
 [class*="messageListItem_"] > [class*="message_"]:hover { box-shadow: inset 2px 0 0 var(--yk-ink3); transition-duration: var(--yk-fast); }
+/* and its tools fade in with it rather than popping in (Discord keeps them on every message, at no opacity
+   until hovered); the times of the lines after the first fade in as well */
+[class*="buttonContainer_"] > [role="group"] { transition: opacity var(--yk-fast) var(--yk-out); }
+[class*="timestampVisibleOnHover_"] { transition: opacity var(--yk-fast) var(--yk-out); }
 /* names in the one ink, in the interface's font (not the shop's display fonts, not a server's role colour);
    the role's colour stays as a small square before the name */
 [class*="username_"] {
@@ -305,7 +314,7 @@ img[class*="bannerImg_"] {
     background: var(--yk-base) !important; box-shadow: inset 0 -1px 0 var(--yk-ink4), inset 3px 0 0 var(--yk-signal) !important;
     animation: yk-drop var(--yk-mid) var(--yk-emph) backwards;
 }
-[class*="newMessagesBar_"] button, [class*="newMessagesBar_"] span { color: var(--yk-ink2) !important; }
+[class*="newMessagesBar_"] :is([class*="barButton"], [class*="span_"]) { color: var(--yk-ink2) !important; }
 [class*="newMessagesBar_"] [class*="span_"] { font-family: var(--yk-mono) !important; font-size: 10.5px !important; letter-spacing: .18em; text-transform: uppercase; }
 
 /* ── writing ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -330,6 +339,10 @@ label:has(> input:checked) > [data-mana-component="switch"] rect { fill: var(--y
 /* ── people ────────────────────────────────────────────────────────────────────────────────────────── */
 [class*="member_"] { --yk-name: var(--yk-ink2); }
 [class*="member_"]:hover { --yk-name: var(--yk-ink); }
+/* the veil under the pointer comes on quickly and goes on the leaving curve, as on the channels (one row at a
+   time, so it costs nothing: what must not fade is ink inherited by whole lists) */
+[class*="member_"] > [class*="childContainer_"] { transition: background-color var(--yk-mid) var(--yk-out); }
+[class*="member_"]:hover > [class*="childContainer_"] { transition-duration: var(--yk-fast); }
 [class*="membersGroup_"] { padding-top: 22px !important; }
 /* Active Now: cards on the ground, a hairline round each, as the shell's notifications */
 [class*="itemCard_"] { background: transparent !important; border: 1px solid var(--yk-ink4) !important; }
@@ -359,12 +372,20 @@ label:has(> input:checked) > [data-mana-component="switch"] rect { fill: var(--y
     --profile-role-pill-background-color: transparent !important; --profile-role-pill-border-color: rgba(205, 196, 186, .16) !important;
 }
 [class*="profileEffects_"] { display: none !important; }
+/* the banner's colour, which Discord sets on the element itself: the raised ground (a banner picture stays) */
+.user-profile-popout [class*="banner_"] > [class*="fill_"] { background-color: var(--yk-raised) !important; }
 
 /* ── what floats ───────────────────────────────────────────────────────────────────────────────────── */
 /* dialogs, menus, popouts: a black sheet, a faint hairline, the shell's brackets at the corners */
-[role="dialog"], [role="menu"], [class*="popout_"]:not([class*="Wrapper"]) { border: 1px solid var(--yk-ink4) !important; box-shadow: none !important; }
-[role="menu"], [class*="userPopoutOuter_"], .user-profile-popout, [class*="itemCard_"] { position: relative; }
-[role="menu"]::after, [class*="userPopoutOuter_"]::after, .user-profile-popout::after, [class*="itemCard_"]::after {
+/* (the sheet is what has the size: a popout's dialog; for the emoji picker its drawer, as the dialog spans the
+   window; for a modal the box inside its dialog, which may span the window) */
+[role="menu"], [class*="clickTrapContainer_"] [role="dialog"]:not([class*="positionContainer_"]), [class*="drawerSizingWrapper_"],
+[role="dialog"][class*="root_"], [class*="layer_"] > [role="dialog"] > :is([class*="outerContainer_"] > [class*="container_"], [class*="root_"]),
+[class*="popout_"]:not([class*="Wrapper"]) { border: 1px solid var(--yk-ink4) !important; box-shadow: none !important; }
+[role="menu"], [class*="clickTrapContainer_"] [role="dialog"]:not([class*="positionContainer_"]), [class*="drawerSizingWrapper_"],
+[class*="layer_"] > [role="dialog"] > :is([class*="outerContainer_"] > [class*="container_"], [class*="root_"]), [class*="itemCard_"] { position: relative; }
+[role="menu"]::after, [class*="clickTrapContainer_"] [role="dialog"]:not([class*="positionContainer_"])::after, [class*="drawerSizingWrapper_"]::after,
+[class*="layer_"] > [role="dialog"] > :is([class*="outerContainer_"] > [class*="container_"], [class*="root_"])::after, [class*="itemCard_"]::after {
     content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; --c: var(--yk-ink2); --t: 9px;
     background:
         linear-gradient(var(--c), var(--c)) top left / var(--t) 1px no-repeat, linear-gradient(var(--c), var(--c)) top left / 1px var(--t) no-repeat,
@@ -376,8 +397,9 @@ label:has(> input:checked) > [data-mana-component="switch"] rect { fill: var(--y
 [role="menuitem"][class*="colorDanger_"] { --yk-wipe: var(--yk-signal); }
 [role="menuitem"][class*="focused_"][class*="colorDanger_"] { --yk-inv: var(--yk-ink); }
 /* tooltips: a small label of bone, black capitals on it, as the shell's key hints */
-[class*="tooltip_"][class*="tooltipPrimary_"] { background: var(--yk-ink) !important; box-shadow: none !important; }
-[class*="tooltip_"][class*="tooltipPrimary_"] [class*="tooltipPointer"] { display: none !important; }
+/* (Discord dropped tooltipPrimary_ in 2026; the label is found by its layer, the old class kept for older builds) */
+[class*="tooltipLayer_"] > div > [class*="tooltip_"], [class*="tooltipPrimary_"] { background: var(--yk-ink) !important; box-shadow: none !important; }
+[class*="tooltipLayer_"] [class*="tooltipPointer"] { display: none !important; }
 [class*="tooltipContent_"] { font-family: var(--yk-mono) !important; font-size: 11px !important; letter-spacing: .06em; }
 
 /* the new-messages mark is a seal: 新 on the signal red, square, as a hanko's stamp */
@@ -391,11 +413,13 @@ label:has(> input:checked) > [data-mana-component="switch"] rect { fill: var(--y
 
 /* ── motion: the shell's timings ───────────────────────────────────────────────────────────────────── */
 /* fast 140, base 240, slow 420 ms; arriving on the emphasized curve, leaving on ease-out; only opacity,
-   transforms and clipping move, which the compositor does without restyling the page */
-@keyframes yk-drop { from { clip-path: inset(0 0 100% 0); transform: translateY(-4px); } to { clip-path: inset(0 0 0 0); transform: none; } }
-@keyframes yk-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+   transforms and clipping move, which the compositor does without restyling the page. Movement is on the
+   separate translate and scale properties, never transform: Discord moves and scales its own layers with
+   transform, and the two then add up instead of one undoing the other */
+@keyframes yk-drop { from { clip-path: inset(0 0 100% 0); translate: 0 -4px; } to { clip-path: inset(0 0 0 0); translate: none; } }
+@keyframes yk-rise { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: none; } }
 @keyframes yk-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes yk-pop { from { transform: scale(.86); } to { transform: none; } }
+@keyframes yk-pop { from { scale: .86; } to { scale: none; } }
 
 /* menus drop open like the control centre: a clipped reveal from the top, the groups following 24 ms apart */
 [role="menu"] { animation: yk-drop var(--yk-mid) var(--yk-emph) backwards; }
@@ -404,25 +428,27 @@ label:has(> input:checked) > [data-mana-component="switch"] rect { fill: var(--y
 [role="menu"] [role="group"]:nth-child(3) { animation-delay: 48ms; }
 [role="menu"] [role="group"]:nth-child(4) { animation-delay: 72ms; }
 [role="menu"] [role="group"]:nth-child(n+5) { animation-delay: 96ms; }
-/* profiles and popouts rise a little; dialogs on the slow curve; tooltips just appear */
-[class*="userPopoutOuter_"], [class*="userProfileOuter_"], [class*="popout_"]:not([class*="Wrapper"]):not([role="menu"]) { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards; }
-[role="dialog"][class*="root_"] { animation: yk-rise var(--yk-slow) var(--yk-emph) backwards; }
-[class*="tooltip_"][class*="tooltipPrimary_"] { animation: yk-fade var(--yk-fast) var(--yk-out) backwards; }
+/* Popouts: whatever Discord opens on a layer of its own (a profile, the emoji and GIF picker, pins, the inbox,
+   threads, the status menu, a server's menu) rises a little. Hung on the layer, not on each popout's own
+   class, so a popout Discord adds or renames rises too. */
+[class*="clickTrapContainer_"] > [class*="layer_"] > * { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards; }
+/* a profile Discord still has to fetch shows a grey placeholder first; the profile fades in over it */
+[class*="layer_"] .user-profile-popout > [class*="inner_"] { animation: yk-fade var(--yk-fast) var(--yk-out) backwards; }
+/* modals (and Settings, a layer of the same kind): the veil fades in, the dialog rises on the slow curve */
+[class*="layerContainer_"] > [class*="scrim_"] { animation: yk-fade var(--yk-mid) var(--yk-out) backwards; }
+[class*="layerContainer_"] > [class*="layer_"] > * { animation: yk-rise var(--yk-slow) var(--yk-emph) backwards; }
+/* tooltips fade in as they type */
+[class*="tooltipLayer_"] > div > [class*="tooltip_"], [class*="tooltipPrimary_"] { animation: yk-fade var(--yk-fast) var(--yk-out) backwards; }
 /* another channel: the conversation settles in from below */
 main[class*="chatContent_"] { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards, yk-window 3s linear; }
-/* another server: its channels come in one after another, 18 ms apart, as the shell's lists */
-
-ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(2) { animation-delay: 18ms; }
-ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(3) { animation-delay: 36ms; }
-ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(4) { animation-delay: 54ms; }
-ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(5) { animation-delay: 72ms; }
-ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(6) { animation-delay: 90ms; }
-ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(7) { animation-delay: 108ms; }
-ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(8) { animation-delay: 126ms; }
-ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(9) { animation-delay: 144ms; }
-ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(10) { animation-delay: 162ms; }
-ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(n+11):nth-child(-n+18) { animation-delay: 180ms; }
 [class*="unreadPill_"], [class*="divider_"][class*="isUnread_"] { animation: yk-fade var(--yk-mid) var(--yk-out) backwards; }
+
+/* a category opened: its channels come in one after another, as the list's do, while the rows below slide
+   down to make room (the YohakuLeave plugin marks the new rows with their place, and slides the others) */
+[data-yk-unfold] {
+    animation: yk-rise var(--yk-mid) var(--yk-emph) backwards;
+    animation-delay: min(calc(attr(data-yk-unfold type(<integer>), 0) * 18ms + 40ms), 300ms);
+}
 
 /* ── typed, as the shell's titles type (shell/components/Typed.qml, components/Typer.qml) ──────────── */
 /* In the shell a title types itself, a character at a time, a hairline caret standing after the last one
@@ -481,7 +507,21 @@ nav[class*="container_"], [class*="members_"][class*="scrollerBase_"] { animatio
 [class*="mainContent_"] > h3[class*="name_"], [class*="membersGroup_"], [class*="divider_"][class*="hasContent_"] > span[class*="content_"] { animation-name: none; }
 @container style(--yk-fresh: 1) {
     [class*="mainContent_"] > h3[class*="name_"], [class*="membersGroup_"], [class*="divider_"][class*="hasContent_"] > span[class*="content_"] { animation-name: yk-type; }
-    ul[class*="content_"] > li[class*="containerDefault_"]:nth-child(-n+18) { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards; }
+    /* another server: everything in its list of channels (rows, categories, the banner, dividers, people in
+       voice) comes in in order, 14 ms apart and all within 0.3 s, as the shell's lists. Every row, not the
+       first few: rows left out stood there at once while the ones above were still hidden, and the list
+       seemed to redraw itself in pieces */
+    ul[class*="content_"] > * {
+        animation: yk-rise var(--yk-mid) var(--yk-emph) backwards;
+        animation-delay: min(calc((sibling-index() - 1) * 14ms), 300ms);   /* (where sibling-index() is unknown, all at once) */
+    }
+    /* the people beside the conversation, the same way (their groups type, above) */
+    [class*="members_"] > [class*="content_"] > [class*="member_"] {
+        animation: yk-rise var(--yk-mid) var(--yk-emph) backwards;
+        animation-delay: min(calc((sibling-index() - 1) * 14ms), 300ms);
+    }
+    /* messages that come after the channel opened (Discord had to fetch them) fade in rather than pop */
+    [data-list-id="chat-messages"] > li { animation: yk-fade var(--yk-mid) var(--yk-out) backwards; }
     li[class*="containerDefault_"] [class*="mainContent_"]::after { animation: yk-fade var(--yk-slow) var(--yk-out) .45s backwards; }
     /* the chosen row drawn in when the list appears; scrolled back into view later, it simply is chosen */
     :is(li[class*="containerDefault_"] > div[class*="modeSelected_"], [class*="privateChannels_"] [class*="interactiveSelected_"]) { animation: yk-wipe var(--yk-mid) var(--yk-emph); }
@@ -523,8 +563,8 @@ nav[class*="container_"], [class*="members_"][class*="scrollerBase_"] { animatio
         background-size: 1px var(--yk-caret-h, 1.1em); background-position: -1px 50%;
     }
 }
-@keyframes yk-out-fold { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); transform: translateY(-4px); } }
-@keyframes yk-out-sink { to { opacity: 0; transform: translateY(6px); } }
+@keyframes yk-out-fold { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); translate: 0 -4px; } }
+@keyframes yk-out-sink { to { opacity: 0; translate: 0 6px; } }
 @keyframes yk-out-fade { to { opacity: 0; } }
 [data-yk-leaving] { pointer-events: none !important; }
 [data-yk-leaving] [role="menu"] { animation: yk-out-fold var(--yk-fast) var(--yk-out) 70ms forwards; }
