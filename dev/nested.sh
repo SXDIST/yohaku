@@ -58,8 +58,13 @@ start)
   # last: what `demo` changes for recordings (the cursor hides itself); empty otherwise
   printf 'include optional=true "%s/demo.kdl"\n' "$RUN" >> "$RUN/config.kdl"
   "$NIRI" validate -c "$RUN/config.kdl" >/dev/null
+  # its own config home, as `window` has: run from inside a Yohaku session the stand would inherit the
+  # session's, and Settings → Fonts (services/Look.qml) would rewrite the session's fontconfig and themes.
+  # No DISPLAY: it would set the stand's cursor on your desktop's X11 apps (scripts/yohaku-xcursor)
+  env -u DISPLAY "$REPO/session/sync-config-home" "$RUN/config" >/dev/null
   # bin/ on PATH: the config's binds call `yohaku`
   env -u NIRI_SOCKET -u DISPLAY WAYLAND_DISPLAY="$SOCK" PATH="$REPO/bin:$PATH" \
+    XDG_CONFIG_HOME="$RUN/config" DCONF_PROFILE="$RUN/dconf/profile" \
     "$NIRI" -c "$RUN/config.kdl" -- env YOHAKU_DEV=1 "$REPO/bin/yohaku" >"$RUN/niri.log" 2>&1 &
   echo $! > "$RUN/niri.pid"
   for _ in $(seq 50); do ls "$XDG_RUNTIME_DIR"/niri.*."$(cat "$RUN/niri.pid")".sock >/dev/null 2>&1 && break; sleep 0.1; done
@@ -178,7 +183,7 @@ window)
   [ -f "$W/niri.pid" ] && kill -0 "$(cat "$W/niri.pid")" 2>/dev/null && { echo "already open"; exit 0; }
   : "${WAYLAND_DISPLAY:?run it from your Wayland session}"
   rm -rf "$W"; mkdir -p "$W"
-  "$REPO/session/sync-config-home" "$W/config" >/dev/null
+  env -u DISPLAY "$REPO/session/sync-config-home" "$W/config" >/dev/null   # no DISPLAY: see start
   # the host desktop may keep Alt+Space (a window menu) and Alt+Tab (switching) for itself, so in here the
   # launcher also gets Alt+D and the overview Alt+O
   [ -s "$HOME/.local/state/yohaku/niri.kdl" ] || { mkdir -p "$HOME/.local/state/yohaku"; cp "$REPO/niri/settings-default.kdl" "$HOME/.local/state/yohaku/niri.kdl"; }

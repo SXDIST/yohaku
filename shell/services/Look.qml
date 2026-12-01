@@ -11,11 +11,16 @@ import Quickshell.Io
 // icons at once too; Qt apps and the rest read them when they start.
 //
 // Only inside a Yohaku session (or a stand), where XDG_CONFIG_HOME is the session's own folder: anywhere
-// else the files would belong to another desktop, and nothing is written.
+// else the files would belong to another desktop, and nothing is written. A dev shell (YOHAKU_DEV) never
+// writes the running session's: a stand that inherited its XDG_CONFIG_HOME has prefs of its own (statePath
+// is per shell folder) and may run from a copy of the repo, so it once pointed the session's fontconfig at
+// a temporary worktree; when that went, the session's text turned to garbage (2026-12-01).
 Singleton {
     id: root
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || ""
+    readonly property bool session: configHome.replace(/\/+$/, "") === Quickshell.env("HOME") + "/.local/state/yohaku/config"
     readonly property bool own: /yohaku/.test(configHome) && !/\/\.config\/?$/.test(configHome)
+                                && !(session && Quickshell.env("YOHAKU_DEV") === "1")
     readonly property string path: configHome.replace(/\/+$/, "").replace(/\/[^/]+$/, "") + "/look.env"
     readonly property string sync: Quickshell.shellDir + "/../session/sync-config-home"
 
