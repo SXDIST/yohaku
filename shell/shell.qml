@@ -86,8 +86,27 @@ ShellRoot {
     Editor {}
     RecFrame {}
 
-    // qs -p <shell> ipc call yohaku <function> [arg]   (niri binds call these)
+    // The quick way in for niri's binds: `yohaku launcher` writes "toggle<TAB>launcher" into this FIFO
+    // (bin/yohaku), and the line calls the IpcHandler function of that name below. A `qs ipc` client takes
+    // 40-90 ms just to start, which a key press feels; a line through the FIFO arrives at once. One `cat`
+    // (~1 MB) reads it, holding the FIFO open for writing too, so it never sees an end.
+    Process {
+        readonly property string fifo: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/yohaku/"
+            + (Quickshell.env("WAYLAND_DISPLAY") || "wayland-0").replace(/^.*\//, "") + ".in"
+        running: true
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "sh", "-c",
+            'mkdir -p "${1%/*}" && rm -f "$1" && mkfifo -m 600 "$1" && exec cat 3<>"$1" <"$1"', "sh", fifo]
+        stdout: SplitParser {
+            onRead: line => {
+                const a = line.split("\t"), fn = a.shift();
+                if (typeof ipc[fn] === "function") ipc[fn](...a);
+            }
+        }
+    }
+
+    // qs -p <shell> ipc call yohaku <function> [arg]   (niri binds call these, through the FIFO above)
     IpcHandler {
+        id: ipc
         target: "yohaku"
         function toggle(name: string): void { Ui.toggle(name); }
         function close(): void { Ui.close(); }

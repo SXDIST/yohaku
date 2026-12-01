@@ -53,7 +53,12 @@ Lazy {
 
         // desktop entries are scanned asynchronously and arrive one by one: prepare once per batch
         readonly property var entries: DesktopEntries.applications.values
-        onEntriesChanged: Qt.callLater(prepare)
+        // (a change also comes with the window itself, carrying the list prepared on completion: skip it)
+        property var preparedFrom: []
+        onEntriesChanged: Qt.callLater(() => {
+            const a = entries || [], b = preparedFrom;
+            if (a.length !== b.length || a.some((e, i) => e !== b[i])) prepare();
+        })
         Component.onCompleted: { win.typedOn(); prepare(); }
         // typed into the start panel: the query goes on from there
         Connections { target: Ui; function onLauncherQueryChanged() { win.typedOn(); } }
@@ -64,6 +69,7 @@ Lazy {
         }
 
         function prepare() {
+            preparedFrom = Array.from(entries || []);
             apps = Search.prepareApps(entries);
             const open = Niri.windowList();
             windows = Search.prepareWindows(open);

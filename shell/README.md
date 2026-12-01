@@ -216,7 +216,10 @@ regenerates the seed (and `niri validate` it: KDL proportions must be floats, `1
 
 ## Keys and IPC
 
-niri binds call `yohaku <fn>` (`bin/yohaku`, on the session's `PATH`; it runs `qs -p <clone>/shell ipc call yohaku …`):
+niri binds call `yohaku <fn>` (`bin/yohaku`, on the session's `PATH`). What needs no answer goes as one line
+(`toggle<TAB>launcher`) into the shell's FIFO, `$XDG_RUNTIME_DIR/yohaku/<WAYLAND_DISPLAY>.in`, read by one `cat` the shell
+keeps (`shell.qml`): a `qs ipc` client takes 40-90 ms just to start, which a key press feels. With no shell reading
+it, and for what answers (`pref`, `ipc state`), it runs `qs -p <clone>/shell ipc call yohaku …`:
 
 | Bind | Call |
 |---|---|

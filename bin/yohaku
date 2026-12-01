@@ -17,6 +17,17 @@ self=$(readlink -f "$0")
 YOHAKU=${self%/bin/*}
 SHELL_DIR=$YOHAKU/shell
 call() { exec qs -p "$SHELL_DIR" ipc call yohaku "$@"; }
+# What needs no answer goes as one line into the shell's FIFO (shell.qml): a `qs ipc` client takes 40-90 ms
+# to start, which a key press feels. No shell reading it (none runs, the FIFO is left from one that died):
+# the write gives up after a moment and `qs ipc` says what is wrong.
+fast() {
+    display=${WAYLAND_DISPLAY:-wayland-0}; fifo=${XDG_RUNTIME_DIR:-/tmp}/yohaku/${display##*/}.in
+    line=$(printf '%s\t' "$@"); line=${line%?}
+    case $line in *"
+"*) return 1 ;; esac
+    [ -p "$fifo" ] && timeout 0.3 sh -c 'printf "%s\n" "$2" > "$1"' sh "$fifo" "$line"
+}
+send() { fast "$@" && exit 0; call "$@"; }
 case ${1:-} in
 "")       # jemalloc (Quickshell's allocator) makes 4 arenas per CPU and keeps what windows free for a while:
           # with one arena and a quick return the shell holds ~85 MB of its own after every window was open,
@@ -31,18 +42,18 @@ restart)  # the shell anew, from niri so it gets the session's environment (afte
               tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}" && kill "$p"
           done; sleep 0.5
           exec niri msg action spawn -- "$self" ;;
-launcher) call toggle launcher ;;
-keys)     call toggle keys ;;
-clipboard) call toggle clipboard ;;
-settings) call settings "${2:-}" ;;
-start|control|mixer|notifs|player|calendar|walls|lock|dnd|close) call "$1" ;;
+launcher) send toggle launcher ;;
+keys)     send toggle keys ;;
+clipboard) send toggle clipboard ;;
+settings) send settings "${2:-}" ;;
+start|control|mixer|notifs|player|calendar|walls|lock|dnd|close) send "$1" ;;
 shot)     case ${2:-} in
-              ""|screen|window) call shot "${2:-}" "" ;;
+              ""|screen|window) send shot "${2:-}" "" ;;
               edit) [ -f "${3:-}" ] || { echo "yohaku shot edit FILE" >&2; exit 2; }; call shot edit "$(realpath -- "$3")" ;;
               *) echo "yohaku shot [screen|window|edit FILE]" >&2; exit 2 ;;
           esac ;;
-dictate)  case ${2:-} in ""|toggle|stop|cancel|again) call dictate "${2:-toggle}" ;; *) echo "yohaku dictate [stop|cancel|again]" >&2; exit 2 ;; esac ;;
-record)   case ${2:-} in ""|pause|stop) call record "${2:-}" ;; *) echo "yohaku record [pause|stop]" >&2; exit 2 ;; esac ;;
+dictate)  case ${2:-} in ""|toggle|stop|cancel|again) send dictate "${2:-toggle}" ;; *) echo "yohaku dictate [stop|cancel|again]" >&2; exit 2 ;; esac ;;
+record)   case ${2:-} in ""|pause|stop) send record "${2:-}" ;; *) echo "yohaku record [pause|stop]" >&2; exit 2 ;; esac ;;
 pref)     [ $# -ge 2 ] || { echo "yohaku pref KEY [JSON]" >&2; exit 2; }
           # a leading space: qs ipc would read a value in [ ] as several arguments
           call pref "$2" "${3:+ $3}" ;;
@@ -60,7 +71,7 @@ files)    exec xdg-open "$HOME" ;;
 brightness)
           case ${2:-} in up) step=5%+ ;; down) step=5%- ;; *) echo "yohaku brightness up|down" >&2; exit 2 ;; esac
           # the shell knows the screens' dials (a backlight, DDC/CI) and shows the level; without it, the backlight
-          qs -p "$SHELL_DIR" ipc call yohaku brightStep "$2" 2>/dev/null && exit 0
+          fast brightStep "$2" || qs -p "$SHELL_DIR" ipc call yohaku brightStep "$2" 2>/dev/null && exit 0
           command -v brightnessctl >/dev/null || exit 0
           # -e: steps follow the eye (even at the dark end); -n: never all the way to black
           brightnessctl -q -e -n2 set "$step" || exit 0

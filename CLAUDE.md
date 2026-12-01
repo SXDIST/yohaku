@@ -63,7 +63,8 @@ banner and diagram from `docs/src/*.html`.
   which builds the session's own config home (`~/.local/state/yohaku/config`: links to `~/.config` except the
   themed entries from `themes/`). Nothing outside the Yohaku session is changed.
 - **Entry point for everything external** is `bin/yohaku` (finds the clone from its own path; niri binds,
-  scripts and generated binds call `yohaku …`, which is `qs -p <clone>/shell ipc call yohaku …`).
+  scripts and generated binds call `yohaku …`, which is `qs -p <clone>/shell ipc call yohaku …`; the binds' calls
+  go as a line through the shell's FIFO instead, since a `qs ipc` client takes 40-90 ms to start).
   `session/*.in` are templates (`@YOHAKU@`) rendered by `install.sh`.
 - **Helpers** in `scripts/` (screenshots + OCR, recording, wallpaper rendering, lyrics alignment, dictation
   live text, muffle, DDC, screencast portal, super-tap) run as separate processes the shell talks to.
