@@ -100,6 +100,8 @@ Lazy {
         }
         property var rows: []
         property int sel: -1
+        // chosen by the pointer: it goes when the pointer leaves; one chosen by the keys stays
+        property bool selByPointer: false
         function rebuild() {
             const out = [];
             let n = 0;
@@ -144,6 +146,7 @@ Lazy {
             do { i += d; } while (i >= 0 && i < rows.length && rows[i].kind === "chapter");
             if (i < 0 || i >= rows.length) return;
             sel = i;
+            selByPointer = false;
             list.positionViewAtIndex(i, ListView.Contain);
             if (i === 1) list.positionViewAtBeginning();          // the first chapter's title stays in view
         }
@@ -422,7 +425,8 @@ Lazy {
                     Arrive { on: !list.settled; delay: 200 + Math.min(index, 24) * 18 }
                     onActivated: win.activate(modelData)
                     onAlt: win.alt(modelData)
-                    onHovered: win.sel = index
+                    onHovered: { win.sel = index; win.selByPointer = true; }
+                    onUnhovered: if (win.sel === index && win.selByPointer) win.sel = -1
                 }
             }
 
