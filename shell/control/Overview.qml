@@ -163,16 +163,29 @@ Column {
             width: parent.width - Theme.px(44)
             Repeater {
                 model: [
-                    { num: Math.round(Sys.cpu * 100), unit: "%", cap: "Processor", v: Sys.cpu },
-                    { num: Math.round(Sys.mem * 100), unit: "%", cap: "Memory", v: Sys.mem },
-                    { num: Sys.gpuTemp < 0 ? "—" : Sys.gpuTemp, unit: Sys.gpuTemp < 0 ? "" : "°", cap: "Graphics", v: Math.max(0, Sys.gpuTemp) / 100 },
-                    { num: Math.round(Sys.disk * 100), unit: "%", cap: "Disk", v: Sys.disk }
+                    { num: Math.round(Sys.cpu * 100), unit: "%", cap: "Processor", v: Sys.cpu, key: "cpu" },
+                    { num: Math.round(Sys.mem * 100), unit: "%", cap: "Memory", v: Sys.mem, key: "mem" },
+                    { num: Sys.gpuTemp < 0 ? "—" : Sys.gpuTemp, unit: Sys.gpuTemp < 0 ? "" : "°", cap: "Graphics", v: Math.max(0, Sys.gpuTemp) / 100, key: "gpu" },
+                    { num: Math.round(Sys.disk * 100), unit: "%", cap: "Disk", v: Sys.disk, key: "disk" }
                 ]
                 Item {
                     id: stat
                     required property var modelData
                     required property int index
                     width: parent.width / 4; height: Theme.px(52)
+                    // a click: the Load panel at this page (load/Load.qml)
+                    Rectangle {
+                        x: stat.index > 0 ? 1 : -Theme.px(8); y: -Theme.px(6)
+                        width: parent.width - x + (stat.index < 3 ? 0 : Theme.px(8)); height: parent.height + Theme.px(12)
+                        color: statHit.pressed ? Theme.press : Theme.hover; opacity: statHit.containsMouse ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.mFast } }
+                    }
+                    MouseArea {
+                        id: statHit
+                        anchors.fill: parent; anchors.topMargin: -Theme.px(6); anchors.bottomMargin: -Theme.px(6)
+                        hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: { Ui.load = stat.modelData.key; Ui.show("load"); }
+                    }
                     Rectangle { visible: stat.index > 0; width: 1; height: parent.height; color: Theme.ink4 }
                     Column {
                         x: stat.index > 0 ? Theme.px(14) : 0

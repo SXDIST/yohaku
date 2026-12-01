@@ -4,10 +4,11 @@ import Quickshell.Wayland
 import qs
 import qs.calendar
 import qs.control
+import qs.load
 import qs.player
 
 // The bar. Left: mark, workspaces, window title. Centre: clock, date and weather (a click opens the
-// calendar). Right: tray, layout, volume, notifications.
+// calendar). Right: load meters (a click opens the Load panel), tray, layout, volume, notifications.
 // Only what matters right now; no "LABEL value" pairs.
 PanelWindow {
     id: bar
@@ -23,6 +24,7 @@ PanelWindow {
     Control { bar: bar }
     Player { bar: bar }
     Calendar { bar: bar }
+    Load { bar: bar; from: body.metersItem }
     MusicMenu { id: menu; bar: bar; from: body.musicItem }
     TrayMenu { id: trayMenu; bar: bar }
 }

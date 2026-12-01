@@ -38,6 +38,7 @@ Singleton {
     property alias barCpu: adapter.barCpu
     property alias barGpu: adapter.barGpu
     property alias barMem: adapter.barMem
+    property alias barStorage: adapter.barStorage        // the system disk: space in use, graph = how busy
     property alias barMeter: adapter.barMeter            // "both" · "number" · "graph"
     // shown only while true, in the signal colour (bar/Alerts.qml)
     property alias barNetLost: adapter.barNetLost

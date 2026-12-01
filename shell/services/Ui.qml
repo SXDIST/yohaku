@@ -26,8 +26,9 @@ Singleton {
         return "Super";
     }
 
-    property string open: ""            // the one popup that is open: "launcher", "control", "player", "calendar", "keys", "walls"
+    property string open: ""            // the one popup that is open: "launcher", "control", "player", "calendar", "load", "keys", "walls"
     property string page: ""            // drill-in page of the control centre: "network", "bluetooth", "sound"
+    property string load: "cpu"         // the Load panel's page: "cpu", "gpu", "mem", "disk" (kept while closed)
     property bool locked: false
     // the Settings window: a window of its own, open beside the popups
     property bool settings: false
@@ -48,6 +49,11 @@ Singleton {
     onOpenChanged: if (open !== "control") page = ""
 
     function toggle(name) { open = open === name ? "" : name; }
+    // a bar meter (or the control centre's numbers): the Load panel at that page; the same meter again closes it
+    function toggleLoad(kind) {
+        if (open === "load" && load === kind) { open = ""; return; }
+        load = kind; open = "load";
+    }
     function show(name) { open = name; }
     function close() { open = ""; }
     // byIdle: the idle timer locked it; then Settings → Lock screen's grace lets any key back in for a while

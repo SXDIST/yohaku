@@ -91,6 +91,8 @@ ShellRoot {
         function page(name: string): void { Ui.show("control"); Ui.page = name; }
         function player(): void { Ui.toggle("player"); }
         function calendar(): void { Ui.toggle("calendar"); }
+        // the Load panel at a page: cpu · gpu · mem · disk (the same page again closes it)
+        function load(page: string): void { Ui.toggleLoad(page || Ui.load); }
         function walls(): void { Ui.toggle("walls"); }
         // yohaku dictate [toggle|stop|cancel|again]: Voxtype starts or stops listening, throws it away, or types the last one again
         function dictate(what: string): void {
@@ -117,7 +119,7 @@ ShellRoot {
         function state(): string {
             return JSON.stringify({ open: Ui.open, page: Ui.page, locked: Ui.locked, settings: Ui.settings ? Ui.settingsPage : "",
                 watchers: { media: Media.watchers, cava: Cava.watchers, cavaFast: Cava.fastWatchers,
-                            lyrics: Lyrics.watchers, eq: Eq.watchers, sys: Sys.watchers, weather: Weather.watchers, dictation: Dictation.levelWatchers },
+                            lyrics: Lyrics.watchers, eq: Eq.watchers, sys: Sys.watchers, sysDetail: Sys.detail, weather: Weather.watchers, dictation: Dictation.levelWatchers },
                 dictation: { up: Dictation.up, state: Dictation.state } });
         }
     }

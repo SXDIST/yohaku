@@ -3,7 +3,8 @@ import qs
 import qs.components
 import qs.services
 
-// What the bar draws: mark, workspaces, window title · track, clock and weather · load meters, alerts, tray,
+// What the bar draws: mark, workspaces, window title · track, clock and weather · load meters (each opens the
+// Load panel), alerts, tray,
 // layout, volume, notifications. The bar's window (Bar.qml) holds one; Settings → Bar holds another as its live preview
 // (`preview`: nothing in it reacts to the pointer and it starts no spectrum of its own).
 Item {
@@ -11,6 +12,7 @@ Item {
     property var win: null                  // the bar's PanelWindow; null in the preview
     property bool preview: false
     readonly property Item musicItem: music
+    readonly property Item metersItem: meters
     signal menu()                           // right-click on the track
     signal trayMenu(var handle, real rightX) // right-click on a tray icon
     clip: root.preview          // the window clips itself; the preview needs its own edge
@@ -135,19 +137,8 @@ Item {
     Row {
         anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
         spacing: Theme.px(18)
-        // load meters: a click opens the control centre, like the cluster
-        Item {
-            visible: meters.any
-            anchors.verticalCenter: parent.verticalCenter
-            width: meters.implicitWidth; height: Theme.barH
-            Meters { id: meters; anchors.verticalCenter: parent.verticalCenter; open: sys.open }
-            MouseArea {
-                anchors.fill: parent; anchors.leftMargin: -Theme.s2; anchors.rightMargin: -Theme.s2
-                enabled: !root.preview
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { if (Ui.screen !== root.win.screen) Ui.show("control"); else Ui.toggle("control"); }
-            }
-        }
+        // load meters: a click on one opens the Load panel at its page (load/Load.qml)
+        Meters { id: meters; visible: any; win: root.win; preview: root.preview; anchors.verticalCenter: parent.verticalCenter }
         AlertRow { id: alerts; preview: root.preview; anchors.verticalCenter: parent.verticalCenter; visible: any }
         Tray { id: tray; visible: Prefs.barTray; anchors.verticalCenter: parent.verticalCenter; onMenuFor: (h, x) => root.trayMenu(h, x) }
         Rectangle { width: 1; height: Theme.px(14); color: Theme.ink4; anchors.verticalCenter: parent.verticalCenter; visible: tray.any && tray.visible }

@@ -15,6 +15,7 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | Control centre | while open | +25 MB while open; ~+10 MB stays after the first open |
 | Player | while open | +30 MB while open (60 fps spectrum, ~7 % CPU while music plays) |
 | Calendar | while open | +10 MB while open, nothing stays after it closes |
+| Load panel | while open | Sys samples its page's extras only while it shows: processes (one `sh` loop reading `/proc/*/stat` every 2 s, ~10 ms), `nvidia-smi pmon` on the Graphics page, `df` on the Disk page; no CPU change measurable against the panel closed |
 | Weather | while the bar shows it or the calendar is open | one request every 30 minutes; the last answer is cached |
 | Settings | while open (a normal window) | +34 MB open on one page, up to +80 MB after visiting all 16; ~+37 MB RSS stays after the first close, flat over further open/close cycles; 0 % CPU of its own while idle |
 | Dictation card | while Voxtype listens or writes, and ~1.5 s after | one small window; while it listens `voxtype-audio-bridge` (the mic level, ~100 lines a second, read 25 times a second into a 64-dot line) |
@@ -75,6 +76,8 @@ capture/             screenshots (services/Shot): Capture (the frozen screen: ar
                      levels: yohaku-shot levels, two parec, only while shown); scripts/yohaku-record runs the
                      recorder apart from the shell
 calendar/            the calendar under the clock: Calendar (the window), Month, WeatherView
+load/                the Load panel under the bar's meters: Load (the window, one page each for processor,
+                     graphics, memory, disk), LoadPage; services/Sys samples what it shows (Sys.detail)
 walls/               the wallpaper chooser on Super+W: Walls (the window), Tile (a thumbnail in dots); services/Wall
                      makes the wallpaper and lists the folder (scripts/yohaku-walls: freedesktop thumbnails)
 osd/                 Osd (volume, layout…), DictationCard (Voxtype listening and writing)
@@ -203,6 +206,7 @@ niri binds call `yohaku <fn>` (`bin/yohaku`, on the session's `PATH`; it runs `q
 | Mod+C | `control` (control centre; also a click on the bar's right cluster) |
 | Mod+M | `player` (also a click on the track in the bar; right-click: what the bar shows) |
 | none (set one in Settings → Shortcuts) | `calendar` (also a click on the clock, date or weather in the bar) |
+| none | `load cpu\|gpu\|mem\|disk` (the Load panel at that page; also a click on a meter in the bar or on a number in the control centre) |
 | Mod+N | `dnd` (Do not disturb) |
 | Mod+L | `lock` |
 | Mod+/ (and Mod+?) | `toggle keys`: every shortcut on one sheet (`hotkeys/Hotkeys.qml`), changed keys included; typing filters, Esc clears then closes |

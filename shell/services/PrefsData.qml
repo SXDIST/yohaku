@@ -112,6 +112,7 @@ JsonAdapter {
     property bool barGpu: false
     property bool barMem: false
     property string barMeter: "both"
+    property bool barStorage: false         // the disk meter: space in use, the graph how busy it is
 
     // ── added for the full Settings (2026-11-30) ────────────────────────
     // keyboard

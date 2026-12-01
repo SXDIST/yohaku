@@ -138,8 +138,9 @@ const PAGES = [
         { t: "switch", key: "barCpu", title: "Processor", sub: "How busy, over the last 20 seconds", kw: "cpu load usage meter monitor" },
         { t: "switch", key: "barGpu", title: "Graphics", sub: "NVIDIA, or AMD through the kernel; hidden when unknown", kw: "gpu video card load usage meter monitor" },
         { t: "switch", key: "barMem", title: "Memory", sub: "In use, apart from what can be freed", kw: "ram memory usage meter monitor" },
-        { t: "seg", key: "barMeter", title: "Shown as", opts: [["both", "Graph and number"], ["number", "Number"], ["graph", "Graph"]], kw: "cpu gpu ram meter" },
-        { t: "note", title: "Read every 2 seconds while shown; at 90% and up for a few seconds a meter turns the signal colour. Click for the control centre." },
+        { t: "switch", key: "barStorage", title: "Disk", sub: "Space in use on the system disk; the graph is how busy the disks are", kw: "disk storage drive ssd nvme space io usage meter monitor" },
+        { t: "seg", key: "barMeter", title: "Shown as", opts: [["both", "Graph and number"], ["number", "Number"], ["graph", "Graph"]], kw: "cpu gpu ram disk meter" },
+        { t: "note", title: "Read every 2 seconds while shown; at 90% and up for a few seconds a meter turns the signal colour (the disk: when 90% full). Click one for its details: threads, temperatures, the busiest apps, the disks." },
     ] },
     { title: "Always", rows: [
         { t: "switch", key: "barTray", title: "Tray", sub: "App icons, drawn in one ink" },
