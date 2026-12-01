@@ -23,15 +23,23 @@ Item {
     property real _ey: 0
     property real _eh: 0
 
+    // whatever goes wrong in measuring, the Texts still go and `done` still comes (what waits for it never hangs)
     function start(delay) {
         if (running || _todo.length) return;
         const todo = [];
         let n = 0;
-        for (const t of texts) {
-            if (!t || !t.visible || !t.text) continue;
-            const s = shown(t);
-            todo.push({ t: t, s: s });
-            n += s.length;
+        try {
+            for (const t of texts) {
+                if (!t || !t.visible || !t.text) continue;
+                const s = shown(t);
+                todo.push({ t: t, s: s });
+                n += s.length;
+            }
+        } catch (e) {
+            console.warn("Unwrite:", e);
+            for (const t of texts) if (t) t.text = "";
+            done();
+            return;
         }
         if (Theme._m === 0 || !n) { for (const x of todo) x.t.text = ""; done(); return; }
         _todo = todo;
@@ -51,7 +59,7 @@ Item {
             t.text = full.slice(0, m) + "…";
             if (t.truncated) hi = m - 1; else lo = m;
         }
-        const s = full.slice(0, lo).trimEnd() + "…";
+        const s = full.slice(0, lo).replace(/\s+$/, "") + "…";     // (QML's JS has no trimEnd)
         t.text = s;
         return s;
     }

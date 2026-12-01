@@ -85,7 +85,7 @@ Panel {
                         id: cell
                         required property var modelData
                         required property int index
-                        width: parent.width / card.buttons.length; height: parent.height
+                        width: parent ? parent.width / card.buttons.length : 0; height: parent ? parent.height : 0   // (no parent while it goes)
                         Rectangle { anchors.fill: parent; anchors.topMargin: 1; color: Theme.hover; opacity: hit.containsMouse ? 1 : 0
                             Behavior on opacity { NumberAnimation { duration: Theme.mFast } } }
                         Rectangle { visible: cell.index > 0; width: 1; height: parent.height; color: Theme.ink4 }

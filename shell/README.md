@@ -263,8 +263,11 @@ hand rests on the slider, one exchange at a time, since on NVIDIA each one can h
 Notifications column: the start panel's mirror at the right edge: how many and since when, Do not disturb, then the
 history by app (the one that spoke last first), newest first; a click does the notification's default action, its
 actions are words under it, × or Del throws one away, "Clear" beside an app clears that app. All of these write
-the lines away first: a caret backspaces each one from its end, the lowest in view first, the emptied line closes,
-and they go together once the last word is gone; Del's choice moves on to the next one. ↑↓ move · ↵ open.
+the lines away first: a caret backspaces each one from its end, the lowest in view first, and each emptied line
+closes on its own and goes then (lines out of view go at once); Del's choice moves on to the next one. While it is
+open the apps keep their order; a notification that comes grows in, one its app closes folds away.
+The lines are a ListModel changed line by line, never rebuilt, so a line keeps its animation while others come and go;
+each line that goes has its own deadline (a watchdog drops it should it never close). ↑↓ move · ↵ open.
 Player: ⇥ lyrics ⇄ equalizer · Space play/pause · ←→ seek 5 s (the step and the opening tab: Settings → Music). On the equalizer: drag a knob (frequency
 and gain), scroll on it to nudge the gain, double-click empty space to add a band, right-click to remove.
 Calendar: ←→ (or the wheel over the month) other months · Home this month · R fetch the weather again.
