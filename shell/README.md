@@ -78,7 +78,7 @@ capture/             screenshots (services/Shot): Capture (the frozen screen: ar
 calendar/            the calendar under the clock: Calendar (the window), Month, WeatherView
 load/                the Load panel under the bar's meters: Load (the window, one page each for processor,
                      graphics, memory, disk), LoadPage; services/Sys samples what it shows (Sys.detail)
-start/               the start panel under 余: Start (the window), DayDots (the day left), IndexRow
+start/               the start panel under 余: Start (the window), DayDots (the day left), IndexRow (a line of its index)
 walls/               the wallpaper chooser on Super+W: Walls (the window), Tile (a thumbnail in dots); services/Wall
                      makes the wallpaper and lists the folder (scripts/yohaku-walls: freedesktop thumbnails)
 share/               screen sharing: Share (the chooser an app's request opens), Source (a screen or window as a
@@ -240,15 +240,14 @@ Player: ⇥ lyrics ⇄ equalizer · Space play/pause · ←→ seek 5 s (the ste
 and gain), scroll on it to nudge the gain, double-click empty space to add a band, right-click to remove.
 Calendar: ←→ (or the wheel over the month) other months · Home this month · R fetch the weather again.
 Start panel: the page's margin, a column the height of the screen at its left edge. On top "Tuesday morning,
-Arima." beside `~/.face` in dots as a frontispiece (a click: Settings → Account), then what is left of
-the day (one dot per half hour, brighter while the sun is up, from the weather) and the file used last ("Left
-off at …", `~/.local/share/recently-used.xbel`). Then an index: the apps in chapters by category, ordered by
-use, each app's icon in the margin where a chapter has its numeral, the workspace an app is open on at the end of its dotted line, the home folders
-(`user-dirs.dirs`) as the last chapter. Typing filters it in place (the launcher's search; keyword-only matches
-only among the best few). The next three recent files are footnotes; the session is words, the same
-`Ui.session()` as the control centre. ↑↓ move · ↵ open (no match: the launcher gets the words) · ⇥ the
-launcher · Esc clear, then close · right-click an app to keep it in the first chapter ("Kept", `pins` in
-`launcher.json`), a footnote to open its folder.
+Arima." beside `~/.face` in dots as a frontispiece (a click: Settings → Account), then what is left of the day
+(one dot per half hour, brighter while the sun is up, from the weather) and the file used last ("Left off at …").
+Then the day's index, not the apps (those are the launcher's; typing opens it with the words): what is open now
+(each window, its app's icon in the margin, its workspace at the end of the dotted line), the files used today,
+yesterday, this week and earlier (`~/.local/share/recently-used.xbel`, only those still on disk; more than three
+from one folder in a day fold into "+N more in …"), and the home folders (`user-dirs.dirs`). At the foot the
+session, the same `Ui.session()` as the control centre. ↑↓ move · ↵ open (a window: go to it) · Esc close ·
+right-click a file to open its folder.
 
 Weather (`services/Weather.qml`): Open-Meteo, no account or key. The city is Settings → Bar → Weather's;
 left empty, GeoJS guesses it from the public address, kept only when that is in the system's time zone (a

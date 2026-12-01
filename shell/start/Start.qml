@@ -6,17 +6,16 @@ import Quickshell.Wayland
 import qs
 import qs.components
 import qs.services
-import "../launcher/search.js" as Search
+import "../services/binds.js" as B
 
-// Start: the page's margin (余白) that 余 in the bar opens, a column the height of the screen at its left edge.
-// On top, what is left (余): the day as dots, the half hours gone and the ones to come, and where you left off.
-// Then an index, as a book has: the apps in chapters by what they are for, no icons, the workspace an app
-// is open on at the end of its dotted line, and the home folders as the last chapter. Typing filters the index
-// in place. At the foot the files used lately as footnotes, and the session in words.
-// Lives only while open (see control/Control.qml for why it is a full-screen layer).
+// Start: the page's margin (余白) that 余 in the bar (or Super alone) opens, a column the height of the screen at
+// its left edge. On top, what is left (余): the day as dots, the half hours gone and the ones to come, and where
+// you left off. Then the day's index, as a book has: what is open now (each window on its workspace), the files
+// used today, yesterday, this week, and the home folders. Apps are the launcher's: typing opens it with the
+// words. At the foot, the session in words. Lives only while open (see control/Control.qml for why it is a
+// full-screen layer).
 //
-//   type: filter · ↑↓ move · ↵ open (no match: the launcher takes the words) · ⇥ the launcher · Esc clear, close
-//   right click: an app is kept in the first chapter or let go; a footnote opens its folder
+//   type: the launcher · ↑↓ move · ↵ open · Esc close · right click on a file: its folder
 Lazy {
     id: lazy
     exitMs: Math.round(700 * Theme._m) + Theme.mSlow     // the close plays the open backwards (components/Reverse)
@@ -43,7 +42,7 @@ Lazy {
 
         MouseArea { anchors.fill: parent; onClicked: Ui.close() }
 
-        Component.onCompleted: { Weather.watch(); prepare(); }
+        Component.onCompleted: { Weather.watch(); rebuild(); }
         Component.onDestruction: Weather.unwatch()
 
         readonly property string home: Quickshell.env("HOME")
@@ -83,90 +82,62 @@ Lazy {
             return s;
         }
 
-        // ── apps and places, as chapters ────────────────────────────────
-        readonly property var entries: DesktopEntries.applications.values
-        property var apps: []
-        property var places: []
-        onEntriesChanged: Qt.callLater(prepare)
-        Connections { target: Launches; function onPinsChanged() { Qt.callLater(win.rebuild); } }
-        function prepare() {
-            const list = Search.prepareApps(entries);
-            const ws = {};
-            for (const w of Niri.windowList()) { const id = String(w.appId).toLowerCase(); if (!(id in ws)) ws[id] = w.ws; }
-            for (const a of list) {
-                const id = [a.klass, a.key.toLowerCase(), a.name.toLowerCase()].find(k => k in ws);
-                a.ws = id ? ws[id] : 0;
-            }
-            apps = list;
-            rebuild();
-        }
-        // the chapters' names, and their order when nothing has been used yet
-        readonly property var chapterNames: ({ kept: "Kept", terminal: "Terminal", code: "Code", web: "The web", chat: "Talk",
-            media: "Listening and watching", graphics: "Pictures", office: "Writing", game: "Play", files: "Files",
-            network: "Network", tool: "Tools", system: "System", settings: "Settings", app: "Everything else", places: "Places" })
-        readonly property var chapterOrder: ["kept", "terminal", "code", "web", "chat", "media", "graphics", "office", "game",
-                                             "files", "network", "tool", "system", "settings", "app"]
+        // ── the day's index: open now · today · yesterday · this week · earlier · places ─
         function roman(n) {
             const r = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
             let s = "";
             for (const [v, l] of r) while (n >= v) { s += l; n -= v; }
             return s;
         }
-
+        // the windows, in workspace order, each with its app's icon
+        function windowRows() {
+            return Niri.windowList().map(w => {
+                const e = w.appId ? DesktopEntries.heuristicLookup(w.appId) : null;
+                const app = e ? e.name : w.appId;
+                return { kind: "window", id: w.id, name: w.title || app, hint: w.title && app !== w.title ? app : "",
+                         icon: e ? e.icon || "" : w.appId, side: w.ws ? String(w.ws).padStart(2, "0") : "" };
+            });
+        }
         property var rows: []
         property int sel: -1
-        property int matches: 0
         function rebuild() {
-            const q = input.text.trim(), uses = Launches.uses;
-            let rank = null;
-            if (q) {
-                rank = {};
-                // the launcher's search, but an index shows every match at once: what matched only by its generic
-                // name or keywords stays only among the best few
-                Search.run(q, apps, uses, 400).filter((r, i) => r.hl.length || i < 6).forEach((r, i) => rank[r.item.key] = { i: i, hl: r.hl });
-            }
-            const groups = {};
-            for (const a of apps) {
-                if (rank && !(a.key in rank)) continue;
-                const ch = Launches.pinned(a.key) ? "kept" : a.cat;
-                (groups[ch] = groups[ch] || []).push(a);
-            }
-            const ql = q.toLowerCase();
-            const pl = places.filter(p => !q || p.name.toLowerCase().indexOf(ql) >= 0);
-            const score = ch => groups[ch].reduce((s, a) => s + (uses[a.key] || 0), 0);
-            const best = ch => Math.min.apply(null, groups[ch].map(a => rank[a.key].i));
-            const order = Object.keys(groups).sort((x, y) => {
-                if (rank) return best(x) - best(y);                        // the best match's chapter first
-                if (x === "kept" || y === "kept") return x === "kept" ? -1 : 1;
-                return score(y) - score(x) || chapterOrder.indexOf(x) - chapterOrder.indexOf(y);
-            });
             const out = [];
             let n = 0;
-            // the folders: last, unless one's name starts with what was typed ("dow": Downloads before the apps)
-            const placesFirst = !!q && pl.some(p => p.name.toLowerCase().startsWith(ql));
-            const pushPlaces = () => {
-                out.push({ kind: "chapter", n: roman(++n), title: chapterNames.places });
-                for (const p of pl) {
-                    const at = q ? p.name.toLowerCase().indexOf(ql) : -1;
-                    out.push({ kind: "place", name: p.name, path: p.path, glyph: p.glyph, side: "",
-                               hl: at < 0 ? [] : Array.from({ length: ql.length }, (_, k) => at + k) });
-                }
+            const chapter = (title, list) => {
+                if (!list.length) return;
+                out.push({ kind: "chapter", n: roman(++n), title: title });
+                for (const r of list) out.push(r);
             };
-            if (pl.length && placesFirst) pushPlaces();
-            for (const ch of order) {
-                const list = groups[ch].slice().sort((a, b) => rank ? rank[a.key].i - rank[b.key].i
-                    : (uses[b.key] || 0) - (uses[a.key] || 0) || a.name.localeCompare(b.name));
-                out.push({ kind: "chapter", n: roman(++n), title: chapterNames[ch] || ch });
-                for (const a of list)
-                    out.push({ kind: "app", app: a, name: a.name, icon: a.icon, hl: rank ? rank[a.key].hl : [],
-                               side: a.ws ? String(a.ws).padStart(2, "0") : Launches.pinned(a.key) ? "kept" : "" });
-            }
-            if (pl.length && !placesFirst) pushPlaces();
+            chapter("Open now", windowRows());
+            // the file shown as "Left off at" is not listed again
+            const day = new Date(now); day.setHours(0, 0, 0, 0);
+            const t0 = day.getTime(), DAY = 86400000;
+            const files = recent.slice(1).map(r => {
+                const when = r.t >= t0 - DAY ? hm(r.t) : r.t >= t0 - 6 * DAY ? loc.toString(new Date(r.t), "ddd") : loc.toString(new Date(r.t), "d MMM");
+                return { kind: "file", name: r.name, hint: r.hint, path: r.path, dir: r.dir, glyph: r.glyph, side: when, t: r.t };
+            });
+            // many files of one folder in a day (a wallpaper hunt): its two latest, then one line for the rest
+            const fold = list => {
+                const per = {}, out = [];
+                for (const f of list) per[f.dir] = (per[f.dir] || 0) + 1;
+                const shown = {};
+                for (const f of list) {
+                    const k = shown[f.dir] = (shown[f.dir] || 0) + 1;
+                    if (per[f.dir] <= 3 || k <= 2) out.push(f);
+                    else if (k === 3) out.push({ kind: "place", name: "+" + (per[f.dir] - 2) + " more in " + f.hint, path: f.dir, glyph: "folder", side: "" });
+                }
+                return out;
+            };
+            chapter("Today", fold(files.filter(f => f.t >= t0)));
+            chapter("Yesterday", fold(files.filter(f => f.t < t0 && f.t >= t0 - DAY)));
+            chapter("This week", fold(files.filter(f => f.t < t0 - DAY && f.t >= t0 - 6 * DAY)));
+            chapter("Earlier", fold(files.filter(f => f.t < t0 - 6 * DAY)));
+            chapter("Places", places.map(p => ({ kind: "place", name: p.name, path: p.path, glyph: p.glyph, side: "" })));
             rows = out;
-            matches = out.filter(r => r.kind !== "chapter").length;
-            sel = q ? out.findIndex(r => r.kind !== "chapter") : -1;
-            list.positionViewAtBeginning();
+            if (sel >= rows.length || (sel >= 0 && rows[sel].kind === "chapter")) sel = -1;
         }
+        // windows open and close while it is open: the first chapter follows
+        Connections { target: Niri; function onGeometryChanged() { Qt.callLater(win.rebuild); } }
         function move(d) {
             if (!rows.length) return;
             let i = sel < 0 ? (d > 0 ? -1 : rows.length) : sel;
@@ -178,25 +149,11 @@ Lazy {
         }
         function activate(r) {
             if (!r) return;
-            if (r.kind === "app") launch(r.app);
+            if (r.kind === "window") { Niri.focusWindow(r.id); Ui.close(); }
+            else if (r.kind === "file") openPath(r.path);
             else if (r.kind === "place") openDir(r.path);
         }
-        function keep(r) {
-            if (r.kind !== "app") return;
-            Launches.togglePin(r.app.key);
-        }
-        function launch(a) {
-            Launches.count(a.key);
-            const e = a.entry;
-            let argv = Search.toArray(e.command);
-            if (!argv.length) e.execute();
-            else {
-                if (e.runInTerminal) argv = Prefs.termArgv(argv);
-                if (e.workingDirectory) argv = ["env", "-C", e.workingDirectory].concat(argv);
-                Niri.spawn(argv);
-            }
-            Ui.close();
-        }
+        function alt(r) { if (r && r.kind === "file") openDir(r.dir); }
         // a file with its default app; a folder in the file manager Settings → Default apps names (else the
         // system's); the trash with whatever handles trash:///
         function openPath(p) { Niri.spawn(["xdg-open", p]); Ui.close(); }
@@ -208,6 +165,7 @@ Lazy {
 
         // ── recent files (~/.local/share/recently-used.xbel) and the home folders ─
         property var recent: []
+        property var places: []
         property var _recentAll: []
         property var _placesAll: []
         FileView {
@@ -220,10 +178,11 @@ Lazy {
                     let p; try { p = decodeURIComponent(href.slice(7).replace(/&amp;/g, "&")); } catch (e) { continue; }
                     if (seen[p]) continue;
                     seen[p] = true;
-                    out.push({ path: p, t: Date.parse((chunk.match(/modified="([^"]+)"/) || [])[1] || "") || 0 });
+                    out.push({ path: p, t: Date.parse((chunk.match(/modified="([^"]+)"/) || [])[1] || "") || 0,
+                               mime: (chunk.match(/mime-type type="([^"]+)"/) || [])[1] || "" });
                 }
                 out.sort((a, b) => b.t - a.t);
-                win._recentAll = out.slice(0, 30);
+                win._recentAll = out.slice(0, 40);
                 win.checkFiles();
             }
         }
@@ -255,14 +214,23 @@ Lazy {
                     const ok = {};
                     for (const l of this.text.split("\n")) if (l) ok[l] = true;
                     win.places = win._placesAll.filter(p => ok[p.path]).concat([{ name: "Trash", glyph: "trash-2", path: "trash:///" }]);
-                    win.recent = win._recentAll.filter(r => ok[r.path]).slice(0, 4).map(r => {
+                    win.recent = win._recentAll.filter(r => ok[r.path]).slice(0, 16).map(r => {
                         const i = r.path.lastIndexOf("/"), dir = r.path.slice(0, Math.max(1, i));
-                        return { name: r.path.slice(i + 1), dir: dir, path: r.path, t: r.t,
+                        return { name: r.path.slice(i + 1), dir: dir, path: r.path, t: r.t, glyph: win.mimeIcon(r.mime),
                                  hint: dir === win.home ? "~" : dir.slice(dir.lastIndexOf("/") + 1) };
                     });
                     win.rebuild();
                 }
             }
+        }
+        function mimeIcon(m) {
+            if (m === "inode/directory") return "folder";
+            if (m.startsWith("image/")) return "image";
+            if (m.startsWith("audio/")) return "music-2";
+            if (m.startsWith("video/")) return "video";
+            if (m.startsWith("text/") || /pdf|document|opendocument|msword|epub/.test(m)) return "file-text";
+            if (/zip|tar|compress|archive|7z|rar/.test(m)) return "package";
+            return "file";
         }
         function ago(t) {
             const s = (now - t) / 1000;
@@ -274,7 +242,6 @@ Lazy {
         }
         function short(s, n) { return s.length <= n ? s : s.slice(0, Math.ceil(n * 0.6)) + "…" + s.slice(s.length - Math.floor(n * 0.4)); }
         readonly property var leftOff: recent.length ? recent[0] : null
-        readonly property var notes: recent.slice(1)
 
         // ── the session, in words: lock acts at once, the rest asks for a second click ─
         readonly property var actions: [["lock", "Lock", "lock"], ["suspend", "Sleep", "moon"], ["logout", "Log out", "log-out"],
@@ -386,68 +353,50 @@ Lazy {
                 }
             }
 
-            // ── the line to type into
+            // ── the line to type into: apps are the launcher's, which takes over from the first key
             Item {
                 id: query
                 y: head.y + head.height + Theme.px(26)
                 width: parent.width; height: Theme.px(64)
+                focus: true
+                Component.onCompleted: forceActiveFocus()
                 Rectangle { width: parent.width; height: 1; color: Theme.ink4 }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.ink4 }
+                Rectangle { anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: 1; color: Theme.hover; opacity: typeHit.containsMouse ? 1 : 0 }
                 Icon { x: panel.mark - 8; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 16; color: Theme.ink3 }
-                TextInput {
-                    id: input
-                    x: Theme.px(64); width: parent.width - x - count.width - Theme.px(44)
-                    anchors.verticalCenter: parent.verticalCenter
-                    focus: true
-                    Component.onCompleted: forceActiveFocus()
-                    color: Theme.ink
-                    selectionColor: Theme.ink4; selectedTextColor: Theme.ink
-                    font.family: Theme.fDisplay; font.pixelSize: Theme.px(24); font.weight: Font.Light
-                    clip: true
-                    cursorDelegate: Rectangle {
-                        width: 1; color: Theme.ink
-                        SequentialAnimation on opacity {
-                            loops: Animation.Infinite
-                            PauseAnimation { duration: 600 }
-                            NumberAnimation { to: 0; duration: 1 }
-                            PauseAnimation { duration: 500 }
-                            NumberAnimation { to: 1; duration: 1 }
-                        }
-                    }
-                    onTextChanged: win.rebuild()
-                    TypeOn {
-                        visible: !input.text
-                        to: "Find in the index…"
-                        color: Theme.ink3
-                        font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(24), weight: Font.Light, italic: true })
-                        delay: 200; step: 34
-                    }
-                    Keys.onPressed: ev => {
-                        const k = ev.key, q = input.text.trim();
-                        if (win.handing) {
-                            if (k === Qt.Key_Backspace) Ui.launcherQuery = Ui.launcherQuery.slice(0, -1);
-                            else if (/^[^\x00-\x1f\x7f]+$/.test(ev.text)) Ui.launch(ev.text);
-                            ev.accepted = true;
-                            return;
-                        }
-                        if (k === Qt.Key_Escape) { if (input.text) input.text = ""; else Ui.close(); }
-                        else if (k === Qt.Key_Down || (k === Qt.Key_N && ev.modifiers & Qt.ControlModifier)) win.move(1);
-                        else if (k === Qt.Key_Up || (k === Qt.Key_P && ev.modifiers & Qt.ControlModifier)) win.move(-1);
-                        else if (k === Qt.Key_Tab) win.toLauncher(input.text);
-                        else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
-                            if (win.sel >= 0) win.activate(win.rows[win.sel]);
-                            else if (q) win.toLauncher(input.text);     // nothing here: the launcher has the web and the terminal
-                        }
-                        else return;
-                        ev.accepted = true;
+                TypeOn {
+                    x: Theme.px(64); anchors.verticalCenter: parent.verticalCenter
+                    to: "Type to open…"
+                    color: Theme.ink3
+                    font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(24), weight: Font.Light, italic: true })
+                    delay: 200; step: 34
+                }
+                // the launcher's own key, as Settings → Shortcuts has it
+                Row {
+                    anchors { right: parent.right; rightMargin: Theme.px(28); verticalCenter: parent.verticalCenter }
+                    spacing: Theme.s1
+                    Repeater {
+                        model: B.pretty(B.keyOf("launcher", Prefs.binds), Ui.modKey)
+                        Key { required property string modelData; text: modelData; anchors.verticalCenter: parent.verticalCenter }
                     }
                 }
-                Text {
-                    id: count
-                    anchors { right: parent.right; rightMargin: Theme.px(28); verticalCenter: parent.verticalCenter }
-                    text: win.matches
-                    color: Theme.ink3; font.family: Theme.fMono; font.pixelSize: Theme.tLabel
-                    renderType: Text.NativeRendering
+                MouseArea { id: typeHit; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.IBeamCursor; onClicked: win.toLauncher("") }
+                Keys.onPressed: ev => {
+                    const k = ev.key;
+                    if (win.handing) {
+                        if (k === Qt.Key_Backspace) Ui.launcherQuery = Ui.launcherQuery.slice(0, -1);
+                        else if (/^[^\x00-\x1f\x7f]+$/.test(ev.text)) Ui.launch(ev.text);
+                        ev.accepted = true;
+                        return;
+                    }
+                    if (k === Qt.Key_Escape) Ui.close();
+                    else if (k === Qt.Key_Down || (k === Qt.Key_N && ev.modifiers & Qt.ControlModifier)) win.move(1);
+                    else if (k === Qt.Key_Up || (k === Qt.Key_P && ev.modifiers & Qt.ControlModifier)) win.move(-1);
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (win.sel >= 0) win.activate(win.rows[win.sel]); else win.toLauncher(""); }
+                    // a letter, a digit, a sign: the launcher, starting with it
+                    else if (ev.text && ev.text.trim() && !(ev.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) win.toLauncher(ev.text);
+                    else return;
+                    ev.accepted = true;
                 }
             }
 
@@ -472,79 +421,16 @@ Lazy {
                     current: index === win.sel
                     Arrive { on: !list.settled; delay: 200 + Math.min(index, 24) * 18 }
                     onActivated: win.activate(modelData)
-                    onAlt: win.keep(modelData)
+                    onAlt: win.alt(modelData)
                     onHovered: win.sel = index
-                }
-                // nothing matched: say so, and where the words can still go
-                Column {
-                    visible: !win.matches && input.text.trim() !== ""
-                    x: Theme.px(64); y: Theme.px(20)
-                    spacing: Theme.px(8)
-                    Text {
-                        text: "Nothing called “" + input.text.trim() + "” in the index."
-                        color: Theme.ink2; font.family: Theme.fDisplay; font.italic: true; font.pixelSize: Theme.px(16)
-                    }
-                    Row {
-                        spacing: Theme.s2
-                        Key { text: "↵"; anchors.verticalCenter: parent.verticalCenter }
-                        Label { text: "The launcher: the web, a terminal"; anchors.verticalCenter: parent.verticalCenter }
-                    }
                 }
             }
 
-            // ── foot: footnotes, then the session
+            // ── foot: the session
             Column {
                 id: foot
                 y: parent.height - height
                 width: parent.width
-                Rectangle { width: parent.width; height: 1; color: Theme.ink4 }
-                Item { width: 1; height: Theme.px(10); visible: win.notes.length > 0 }
-                Repeater {
-                    model: win.notes
-                    Item {
-                        id: note
-                        required property var modelData
-                        required property int index
-                        width: foot.width; height: Theme.px(28)
-                        Arrive { delay: 420 + note.index * 30 }
-                        Rectangle { anchors.fill: parent; color: Theme.hover; opacity: noteHit.containsMouse ? 1 : 0 }
-                        Text {
-                            anchors { right: parent.left; rightMargin: -Theme.px(50); baseline: noteName.baseline }
-                            text: "¹²³⁴⁵"[note.index + 0]
-                            color: Theme.ink3; font.family: Theme.fDisplay; font.pixelSize: Theme.px(15)
-                        }
-                        Text {
-                            id: noteName
-                            x: Theme.px(64); anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, parent.width - x - noteWhen.width - Theme.px(120))
-                            text: note.modelData.name
-                            elide: Text.ElideMiddle
-                            color: noteHit.containsMouse ? Theme.ink : Theme.ink2
-                            font.family: Theme.fUi; font.pixelSize: Theme.tSmall
-                        }
-                        Text {
-                            anchors { left: noteName.right; leftMargin: Theme.px(8); right: noteWhen.left; rightMargin: Theme.px(8); baseline: noteName.baseline }
-                            text: note.modelData.hint
-                            elide: Text.ElideRight
-                            color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.tSmall
-                        }
-                        Text {
-                            id: noteWhen
-                            anchors { right: parent.right; rightMargin: Theme.px(28); baseline: noteName.baseline }
-                            text: win.ago(note.modelData.t)
-                            color: Theme.ink3; font.family: Theme.fMono; font.pixelSize: Theme.tLabel
-                            renderType: Text.NativeRendering
-                        }
-                        MouseArea {
-                            id: noteHit
-                            anchors.fill: parent
-                            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            onClicked: m => { if (m.button === Qt.RightButton) win.openDir(note.modelData.dir); else win.openPath(note.modelData.path); }
-                        }
-                    }
-                }
-                Item { width: 1; height: Theme.px(10); visible: win.notes.length > 0 }
                 Rectangle { width: parent.width; height: 1; color: Theme.ink4 }
                 // the session: words, and the question in their place while one waits for its second click
                 Item {

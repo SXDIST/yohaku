@@ -104,7 +104,7 @@ const PAGES = [
         { t: "seg", key: "barScreensAll", title: "Screens", sub: "The main one is set in Displays", opts: [[true, "Every screen"], [false, "Main only"]], kw: "monitor multi" },
         { t: "switch", key: "barTitle", title: "Window title", sub: "Title of the focused window, after the workspaces" },
         { t: "seg", key: "barWorkspaces", title: "Workspaces", sub: "Empty ones fade; urgent ones turn the signal colour", opts: [["numbers", "Numbers"], ["dots", "Dots"]] },
-        { t: "note", title: "Click 余 (or press Super alone) for the start panel: what is left of the day, an index of the apps, recent files." },
+        { t: "note", title: "Click 余 (or press Super alone) for the start panel: what is left of the day, what is open, the files of the last days." },
     ] },
     { title: "Clock", rows: [
         { t: "custom", src: "ClockPreview.qml", preview: true, weight: 1 },

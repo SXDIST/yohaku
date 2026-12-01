@@ -1,14 +1,14 @@
 import QtQuick
 import qs
 import qs.components
-import "../launcher/search.js" as Search
 
 // A line of the start panel's index: a chapter ("IV.  Listening") or an entry under it, its name, a dotted
-// leader and on the right what it has now (the workspace it is open on, "kept"). In the margin, where a
-// chapter has its numeral, an entry has its icon: the app's in bone, a folder's from Lucide; quiet until chosen.
+// leader and on the right when or where (the time a file was used, the workspace a window is on). In the margin,
+// where a chapter has its numeral, an entry has its icon: a window's app's in bone, a file's or folder's from
+// Lucide; quiet until chosen.
 Item {
     id: root
-    required property var row                // {kind: "chapter", n, title} · {kind: "app"|"place", name, hl, side, icon|glyph}
+    required property var row                // {kind: "chapter", n, title} · {kind: "window"|"file"|"place", name, hint, side, icon|glyph}
     property bool current: false
     signal activated()
     signal alt()
@@ -35,7 +35,7 @@ Item {
         font.family: Theme.fDisplay; font.pixelSize: Theme.px(17); font.italic: true; font.weight: Font.Light
     }
 
-    // entry: the icon in the margin, then name · · · · side
+    // entry: the icon in the margin, then name hint · · · · side
     AppIcon {
         visible: !root.chapter && !!root.row.icon
         x: root.indent - Theme.px(40); anchors.verticalCenter: parent.verticalCenter
@@ -55,15 +55,22 @@ Item {
         visible: !root.chapter
         x: root.indent; anchors.verticalCenter: parent.verticalCenter
         width: Math.min(implicitWidth, parent.width - x - sideText.width - Theme.px(64))
-        text: root.chapter ? "" : Search.highlight(root.row.name, root.row.hl)
-        textFormat: Text.StyledText
-        elide: Text.ElideRight
+        text: root.chapter ? "" : root.row.name
+        elide: Text.ElideMiddle
         color: root.current ? Theme.ink : Theme.ink2
         font.family: Theme.fUi; font.pixelSize: Theme.tBody
     }
     Text {
+        id: hintText
+        visible: !root.chapter && !!text && nm.width + implicitWidth < root.width - root.indent - sideText.width - Theme.px(90)
+        anchors { left: nm.right; leftMargin: Theme.px(8); baseline: nm.baseline }
+        text: root.chapter ? "" : root.row.hint || ""
+        color: Theme.ink3
+        font.family: Theme.fUi; font.pixelSize: Theme.tSmall
+    }
+    Text {
         visible: !root.chapter
-        anchors { left: nm.right; leftMargin: Theme.px(10); right: sideText.left; rightMargin: Theme.px(10); baseline: nm.baseline }
+        anchors { left: hintText.visible ? hintText.right : nm.right; leftMargin: Theme.px(10); right: sideText.left; rightMargin: Theme.px(10); baseline: nm.baseline }
         text: "·  ".repeat(60)
         clip: true
         color: Theme.ink3; opacity: root.current ? 0.7 : 0.35
