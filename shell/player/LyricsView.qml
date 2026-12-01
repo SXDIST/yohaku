@@ -29,6 +29,13 @@ Item {
         running: root.running
         onTriggered: root.step(Math.min(0.1, frameTime))
     }
+    // back from the equalizer: the song went on meanwhile, so the lines start where they are now, not glide there
+    onVisibleChanged: {
+        if (!visible || !Lyrics.synced) return;
+        clock = Media.now();
+        const p = path(clock);
+        if (!isNaN(p)) list.contentY = p - list.anchorY;
+    }
 
     // where the view's anchor should be at time c: a monotone cubic through each line's middle at the time it
     // begins (tangents by harmonic mean), so the drift is continuous in place and in speed

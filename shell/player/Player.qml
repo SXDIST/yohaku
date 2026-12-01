@@ -35,6 +35,11 @@ Lazy {
 
         property string tab: Prefs.playerTab   // "lyrics" · "eq"; opens on Settings → Music's choice
         readonly property bool eq: tab === "eq"
+        // the switch between the two as one number, 0 lyrics … 1 equalizer: every size and place in the panel
+        // is drawn from it, so the whole panel moves as one and no animation restarts under another
+        property real mix: eq ? 1 : 0
+        Behavior on mix { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph } }
+        function fade(from, to) { return Math.max(0, Math.min(1, (mix - from) / (to - from))); }
 
         Component.onCompleted: { Media.watch(); Lyrics.watch(); Cava.watch(true); Eq.watch(); }
         Component.onDestruction: { Media.unwatch(); Lyrics.unwatch(); Cava.unwatch(true); Eq.unwatch(); }
@@ -45,7 +50,6 @@ Lazy {
             anchors.horizontalCenter: parent.horizontalCenter; y: Theme.barBottom ? parent.height - height - Theme.s2 : Theme.s2
             width: Theme.px(1240)
             height: head.height + body.height + spectrum.height
-            Behavior on height { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph } }
             clip: true
             focus: true
             Component.onCompleted: forceActiveFocus()
@@ -117,22 +121,26 @@ Lazy {
                 id: body
                 y: head.height
                 width: parent.width
-                height: win.eq ? Theme.px(300) : Math.max(Theme.px(470), np.implicitHeight)
-                Behavior on height { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph } }
-                NowPlaying { id: np; width: Theme.px(400); height: parent.height; compact: win.eq }   // implicitHeight is its own
+                readonly property real lyricsHeight: Math.max(Theme.px(470), np.fullHeight)
+                readonly property real eqHeight: Theme.px(300)
+                height: lyricsHeight + (eqHeight - lyricsHeight) * win.mix
+                NowPlaying { id: np; width: Theme.px(400); height: parent.height; mix: win.mix }
                 Rectangle { x: np.width; width: 1; height: parent.height; color: Theme.ink4 }
+                // each side keeps its own height while the body changes round it (the lyrics never re-centre
+                // mid-switch); the body clips them. The lyrics go out first, the equalizer comes in after.
                 Item {
                     x: np.width + 1; width: parent.width - x; height: parent.height
+                    clip: true
                     LyricsView {
-                        anchors.fill: parent
-                        opacity: win.eq ? 0 : 1; visible: opacity > 0
-                        Behavior on opacity { NumberAnimation { duration: Theme.mBase } }
+                        width: parent.width; height: body.lyricsHeight
+                        opacity: 1 - win.fade(0, 0.5); visible: opacity > 0
                     }
                     Loader {
-                        anchors.fill: parent
-                        active: win.eq
-                        opacity: win.eq ? 1 : 0; visible: opacity > 0
-                        Behavior on opacity { NumberAnimation { duration: Theme.mBase } }
+                        width: parent.width; height: body.eqHeight
+                        property bool seen: false        // made the first time it is asked for, then kept until the player closes
+                        active: win.eq || seen
+                        onLoaded: seen = true
+                        opacity: win.fade(0.4, 1); visible: opacity > 0
                         sourceComponent: EqView {}
                     }
                 }
@@ -143,12 +151,11 @@ Lazy {
                 id: spectrum
                 y: head.height + body.height
                 width: parent.width
-                readonly property int rows: win.eq ? 40 : 20
+                readonly property real rows: 20 + 20 * win.mix      // the matrix grows a row at a time
                 readonly property int dot: Theme.px(4)
                 readonly property int gap: Theme.px(3)
                 readonly property real mw: parent.width - Theme.px(48)
                 height: Theme.px(22) + rows * (dot + gap) - gap + Theme.px(10 + 14 + 14)
-                Behavior on height { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph } }
                 Rectangle { width: parent.width; height: 1; color: Theme.ink4 }
                 Spectrum {
                     id: sp
@@ -159,7 +166,8 @@ Lazy {
                     values: Cava.values; peakValues: Cava.peaks; showPeaks: true
                 }
                 EqOverlay {
-                    visible: win.eq && Eq.running && Eq.doc !== null
+                    visible: opacity > 0 && Eq.running && Eq.doc !== null
+                    opacity: win.fade(0.4, 1)
                     x: sp.x; y: sp.y; width: sp.width; height: sp.height
                 }
                 // log axis 20 Hz – 20 kHz, the same mapping as cava's bands and the EQ

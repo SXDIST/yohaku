@@ -5,23 +5,27 @@ import qs.components
 import qs.services
 
 // Left column of the player. Lyrics mode: a 336 px cover in dots over the track. Equalizer mode
-// (`compact`): the cover steps back to 120 px with the title beside it, and the controls move up.
+// (`mix` = 1): the cover steps back to 120 px with the title beside it, and the controls move up.
 Item {
     id: root
-    property bool compact: false
+    // 0 = the lyrics layout … 1 = the equalizer layout. The player runs this one number and everything here
+    // follows it, so nothing is laid out twice: each layout keeps its own text, and the two cross over.
+    property real mix: 0
     readonly property var p: Media.active
     readonly property int pad: Theme.px(32)
-    readonly property int coverSize: compact ? Theme.px(120) : Theme.px(336)
+    readonly property int big: Theme.px(336)
+    readonly property int small: Theme.px(120)
+    function lerp(a, b) { return a + (b - a) * mix; }
+    function clamp(v) { return Math.max(0, Math.min(1, v)); }
 
     component Ease: NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
 
     Cover {
         id: cover
         x: root.pad; y: Theme.px(28)
-        width: root.coverSize; height: width
-        Behavior on width { Ease {} }
+        width: root.lerp(root.big, root.small); height: width
         source: Media.artUrl
-        texels: Math.floor((Theme.px(336) + gap) / (dotSize + gap))   // one texel per dot at full size
+        texels: Math.floor((root.big + gap) / (dotSize + gap))   // one texel per dot at full size
         Text {
             anchors.centerIn: parent
             visible: !Media.has
@@ -29,58 +33,82 @@ Item {
         }
     }
 
-    Column {
-        id: meta
-        x: root.compact ? cover.x + Theme.px(120 + 20) : root.pad
-        y: root.compact ? Theme.px(28) : cover.y + Theme.px(336 + 24)
-        width: root.width - x - root.pad
-        Behavior on x { Ease {} }
-        Behavior on y { Ease {} }
-        // the track types itself as the OSD's words do: the title, then the artist, then the album; the next
-        // track backspaces each to what the two share and types the rest. A title that fits on its line types
-        // in Typed (each character fades in, a caret after it); a longer one types into a Text that can elide.
-        Typer { id: titleTyper; target: Media.has ? Media.title : "Nothing playing"; step: 40 }
-        Typer { id: artistTyper; target: Media.artist; step: 26; on: titleTyper.typed === titleTyper.target }
-        Typer { id: albumTyper; target: Media.album; step: 22; on: artistTyper.typed === artistTyper.target }
-        TextMetrics { id: titleAll; font: title.font; text: titleTyper.target }
+    // the track types itself as the OSD's words do: the title, then the artist, then the album; the next
+    // track backspaces each to what the two share and types the rest
+    Typer { id: titleTyper; target: Media.has ? Media.title : "Nothing playing"; step: 40 }
+    Typer { id: artistTyper; target: Media.artist; step: 26; on: titleTyper.typed === titleTyper.target }
+    Typer { id: albumTyper; target: Media.album; step: 22; on: artistTyper.typed === artistTyper.target }
+
+    // the track in one layout. A title that fits on its line types in Typed (each character fades in, a caret
+    // after it); a longer one, or the compact one (two lines), types into a Text that can elide.
+    component Meta: Column {
+        id: m
+        property bool compact: false
+        property string full: ""          // the whole title, to know whether it fits
+        property string title: ""
+        property string artist: ""
+        property string album: ""
+        property bool typing: false
+        transformOrigin: Item.TopLeft
+        // never `visible: false`: a hidden Column lays its (then hidden) lines out to 0, and the controls under
+        // the wide layout are placed from its height. At opacity 0 it costs nothing to draw anyway.
+        TextMetrics { id: all; font: tt.font; text: m.full }
         Typed {
-            id: titleTyped
-            visible: !title.visible
-            text: titleTyper.typed
-            color: title.color
-            font: title.font
+            visible: !tt.visible
+            text: m.title
+            color: tt.color
+            font: tt.font
             Rectangle {
                 x: parent.advance + Theme.px(5); anchors.verticalCenter: parent.verticalCenter
-                width: 1; height: Math.round(title.font.pixelSize * 0.8); color: parent.color
-                opacity: titleTyper.running ? 1 : 0
+                width: 1; height: Math.round(tt.font.pixelSize * 0.8); color: parent.color
+                opacity: m.typing ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
             }
         }
         Text {
-            id: title
-            visible: root.compact || titleAll.advanceWidth > meta.width
+            id: tt
+            visible: m.compact || all.advanceWidth > m.width
             width: parent.width
-            text: titleTyper.typed
-            elide: Text.ElideRight; maximumLineCount: root.compact ? 2 : 1; wrapMode: root.compact ? Text.Wrap : Text.NoWrap
+            text: m.title
+            elide: Text.ElideRight; maximumLineCount: m.compact ? 2 : 1; wrapMode: m.compact ? Text.Wrap : Text.NoWrap
             color: Media.has ? Theme.ink : Theme.ink3
             font.family: Theme.fDisplay; font.weight: Font.Light; font.italic: !Media.has
-            font.pixelSize: root.compact ? Theme.px(26) : Theme.px(34)
-            Behavior on font.pixelSize { Ease {} }
+            font.pixelSize: m.compact ? Theme.px(26) : Theme.px(34)
             lineHeight: 1.05
         }
-        Text { topPadding: Theme.px(6); width: parent.width; elide: Text.ElideRight; visible: Media.artist !== ""; text: artistTyper.typed; color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(15) }
-        Text { topPadding: Theme.px(3); width: parent.width; elide: Text.ElideRight; visible: Media.album !== ""; text: albumTyper.typed; color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(12.5) }
+        Text { topPadding: Theme.px(6); width: parent.width; elide: Text.ElideRight; visible: Media.artist !== ""; text: m.artist; color: Theme.ink2; font.family: Theme.fUi; font.pixelSize: Theme.px(15) }
+        Text { topPadding: Theme.px(3); width: parent.width; elide: Text.ElideRight; visible: Media.album !== ""; text: m.album; color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(12.5) }
+    }
+    // both ride the same path and the same apparent size (the title's 34 → 26 px), one fading out, one in
+    readonly property real metaX: lerp(pad, pad + small + Theme.px(20))
+    readonly property real metaY: lerp(Theme.px(28) + big + Theme.px(24), Theme.px(28))
+    readonly property real metaScale: lerp(1, 26 / 34)
+    Meta {
+        id: wide
+        x: root.metaX; y: root.metaY; width: root.width - root.pad * 2
+        scale: root.metaScale
+        opacity: root.clamp(1 - root.mix / 0.55)
+        full: titleTyper.target; title: titleTyper.typed; artist: artistTyper.typed; album: albumTyper.typed; typing: titleTyper.running
+    }
+    Meta {
+        compact: true
+        x: root.metaX; y: root.metaY; width: root.width - root.pad * 2 - root.small - Theme.px(20)
+        scale: root.metaScale * 34 / 26
+        opacity: root.clamp((root.mix - 0.45) / 0.55)
+        full: titleTyper.target; title: titleTyper.typed; artist: artistTyper.typed; album: albumTyper.typed; typing: titleTyper.running
     }
 
-    // what the column needs: the player sizes its body from this
-    implicitHeight: controls.y + controls.height + Theme.px(26)
+    // where the controls sit in the lyrics layout: under the track (eased when a track brings more or fewer
+    // lines), and what that layout needs in all; the player sizes its body from fullHeight
+    property real controlsY: Theme.px(28) + big + Theme.px(24) + wide.height + Theme.px(22)
+    Behavior on controlsY { Ease {} }
+    readonly property real fullHeight: controlsY + controls.height + Theme.px(26)
 
-    // progress and controls: under the cover in compact mode, under the track otherwise
+    // progress and controls: under the track in the lyrics layout, under the cover in the equalizer one
     Column {
         id: controls
         x: root.pad; width: root.width - root.pad * 2
-        y: root.compact ? cover.y + Theme.px(120 + 22) : meta.y + meta.height + Theme.px(22)
-        Behavior on y { Ease {} }
+        y: root.lerp(root.controlsY, Theme.px(28) + root.small + Theme.px(22))
         spacing: Theme.px(20)
         Row {
             width: parent.width; spacing: Theme.px(12)
