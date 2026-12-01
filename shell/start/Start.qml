@@ -294,7 +294,13 @@ Lazy {
                     font.family: Theme.fCjk; font.pixelSize: Theme.px(40)
                 }
                 FileView { id: hasFace; property bool ok: false; path: Ui.demo ? "" : win.home + "/.face"; printErrors: false; onLoaded: ok = true }
-                Rectangle { anchors.fill: parent; anchors.margins: -Theme.px(4); color: "transparent"; border.width: 1; border.color: Theme.ink4; visible: faceHit.containsMouse }
+                // under the pointer a frame closes in round it
+                Glow { id: faceGlow; lit: faceHit.containsMouse }
+                Rectangle {
+                    anchors.fill: parent; anchors.margins: -Theme.px(8) + Theme.px(4) * faceGlow.v
+                    color: "transparent"; border.width: 1; border.color: faceGlow.mix(Theme.ink4, Theme.ink3)
+                    opacity: faceGlow.v; visible: opacity > 0
+                }
                 MouseArea { id: faceHit; anchors.fill: parent; anchors.margins: -Theme.px(4); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Ui.showSettings("account") }
             }
 
@@ -341,11 +347,13 @@ Lazy {
                         id: offText
                         width: Math.min(implicitWidth, parent.width)
                         to: win.leftOff ? "Left off at " + win.short(win.leftOff.name, 30) + ", " + win.ago(win.leftOff.t) + "." : ""
-                        color: offHit.containsMouse ? Theme.ink : Theme.ink2
+                        color: offGlow.mix(Theme.ink2, Theme.ink)
                         font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(15), italic: true })
                         delay: 520; step: 18
                     }
-                    Rectangle { anchors.top: offText.bottom; anchors.topMargin: Theme.px(2); width: offText.width; height: 1; color: Theme.ink3; visible: offHit.containsMouse }
+                    Glow { id: offGlow; lit: offHit.containsMouse }
+                    // the underline is drawn from the left as the pointer comes, and fades as it goes
+                    Rectangle { anchors.top: offText.bottom; anchors.topMargin: Theme.px(2); width: offText.width * (offGlow.lit ? offGlow.v : 1); height: 1; color: Theme.ink3; opacity: offGlow.v; visible: opacity > 0 }
                     MouseArea {
                         id: offHit
                         anchors.fill: offText
@@ -365,12 +373,13 @@ Lazy {
                 Component.onCompleted: forceActiveFocus()
                 Rectangle { width: parent.width; height: 1; color: Theme.ink4 }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.ink4 }
-                Rectangle { anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: 1; color: Theme.hover; opacity: typeHit.containsMouse ? 1 : 0 }
-                Icon { x: panel.mark - 8; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 16; color: Theme.ink3 }
+                Glow { id: typeGlow; lit: typeHit.containsMouse }
+                Rectangle { anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: 1; color: Theme.hover; opacity: typeGlow.v; visible: opacity > 0 }
+                Icon { x: panel.mark - 8; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 16; color: typeGlow.mix(Theme.ink3, Theme.ink) }
                 TypeOn {
                     x: Theme.px(64); anchors.verticalCenter: parent.verticalCenter
                     to: "Type to open…"
-                    color: Theme.ink3
+                    color: typeGlow.mix(Theme.ink3, Theme.ink2)
                     font: Qt.font({ family: Theme.fDisplay, pixelSize: Theme.px(24), weight: Font.Light, italic: true })
                     delay: 200; step: 34
                 }
@@ -450,20 +459,21 @@ Lazy {
                                 id: act
                                 required property var modelData
                                 width: actRow.implicitWidth; height: actRow.implicitHeight
+                                Glow { id: actGlow; lit: actHit.containsMouse }
                                 Row {
                                     id: actRow
                                     spacing: Theme.px(6)
                                     Icon {
                                         anchors.verticalCenter: parent.verticalCenter
                                         name: act.modelData[2]; size: 14
-                                        color: actHit.containsMouse ? Theme.ink : Theme.ink3
+                                        color: actGlow.mix(Theme.ink3, Theme.ink)
                                     }
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: act.modelData[1]
-                                        color: actHit.containsMouse ? Theme.ink : Theme.ink3
+                                        color: actGlow.mix(Theme.ink3, Theme.ink)
                                         font.family: Theme.fUi; font.pixelSize: Theme.tSmall
-                                        Rectangle { anchors.top: parent.bottom; anchors.topMargin: Theme.px(3); width: parent.width; height: 1; color: Theme.ink3; visible: actHit.containsMouse }
+                                        Rectangle { anchors.top: parent.bottom; anchors.topMargin: Theme.px(3); width: parent.width * (actGlow.lit ? actGlow.v : 1); height: 1; color: Theme.ink3; opacity: actGlow.v; visible: opacity > 0 }
                                     }
                                 }
                                 MouseArea { id: actHit; anchors.fill: parent; anchors.margins: -Theme.px(6); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.session(act.modelData[0]) }
