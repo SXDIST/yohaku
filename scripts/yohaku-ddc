@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""yohaku-ddc: glide a monitor's brightness over DDC/CI while a slider moves, without ddcutil's delay.
+
+Reads lines "BUS LEVEL [FROM]" on stdin: the I2C bus number ddcutil found, the level wanted (0..100) and,
+the first time a bus is named, the level it has now. The monitor does not jump there: the level glides
+towards the wanted one ~50 times a second, fast at first and slower at the end (an ease-out with ~90 ms
+time constant, at most 3 % a tick), in whole percents, so a fast drag or a 5 % key step looks like a fade, not a jump.
+
+A DDC/CI write is one short I2C message (VESA DDC/CI 1.1, Set VCP Feature): ~1 ms on the wire, while each
+`ddcutil setvcp` costs ~280 ms of probing and, on NVIDIA, can hold the compositor 65–165 ms. The spec asks
+for 50 ms between messages; most monitors take one every 20 ms, and a bus that refuses one falls back to
+the spec's pace. A bus that refuses the raw write altogether (no access to /dev/i2c-N, no ACK) gets the
+wanted level through ddcutil in one step.
+
+The shell (services/Bright.qml) runs this while the brightness moves and closes stdin when the hand has
+rested; the glide in progress still ends on the last level before it exits.
+"""
+import fcntl
+import os
+import selectors
+import subprocess
+import sys
+import time
+
+I2C_SLAVE = 0x0703
+DDC_ADDR = 0x37            # the monitor's DDC/CI address (0x6E written as 8 bits)
+FAST = 0.02                # seconds between two messages to one monitor, when it keeps up
+SLOW = 0.05                # the spec's pace, for a monitor that refused a message at FAST
+EASE = 0.2                 # share of the remaining way taken each tick (~90 ms time constant at FAST)
+MOST = 3                   # percent a tick at most: a long way is a steady fade, not one big first step
+
+fds = {}                   # bus -> fd
+gap = {}                   # bus -> seconds between messages
+broken = set()             # buses that need ddcutil
+cur = {}                   # bus -> level the glide is at (float)
+sent = {}                  # bus -> last level written
+want = {}                  # bus -> level wanted
+last = {}                  # bus -> monotonic time of the last write
+
+
+def message(level):
+    body = [0x51, 0x84, 0x03, 0x10, level >> 8, level & 0xFF]
+    check = 0x6E
+    for b in body:
+        check ^= b
+    return bytes(body + [check])
+
+
+def raw(bus, level):
+    if bus not in fds:
+        fd = os.open("/dev/i2c-" + bus, os.O_RDWR)
+        fcntl.ioctl(fd, I2C_SLAVE, DDC_ADDR)
+        fds[bus] = fd
+    os.write(fds[bus], message(level))
+
+
+def write(bus, level):
+    if bus not in broken:
+        try:
+            raw(bus, level)
+            return
+        except OSError:
+            # a monitor may miss one message, or need the spec's pace: wait, retry, keep that pace
+            gap[bus] = SLOW
+            time.sleep(SLOW)
+            try:
+                raw(bus, level)
+                return
+            except (OSError, KeyError):
+                broken.add(bus)
+    subprocess.run(["ddcutil", "--bus", bus, "--noverify", "setvcp", "10", str(level)],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def tick(bus, now):
+    """One step of the glide on a bus that is due; True while it still has a way to go."""
+    if bus in broken:                                  # ddcutil is too slow to glide: straight there
+        cur[bus] = want[bus]
+    else:
+        left = want[bus] - cur[bus]
+        step = max(-MOST, min(MOST, left * EASE))
+        if abs(step) < 1:                              # whole percents: at least one a tick
+            step = max(-1, min(1, left))
+        cur[bus] += step
+    level = round(cur[bus])
+    if level != sent.get(bus):
+        write(bus, level)
+        sent[bus] = level
+        last[bus] = time.monotonic()
+    return cur[bus] != want[bus]
+
+
+def main():
+    sel = selectors.DefaultSelector()
+    sel.register(sys.stdin, selectors.EVENT_READ)
+    buf, open_ = "", True
+    while True:
+        moving = [b for b in want if cur[b] != want[b]]
+        if not open_ and not moving:
+            break
+        now = time.monotonic()
+        timeout = max(0, min(last.get(b, 0) + gap.get(b, FAST) - now for b in moving)) if moving else None
+        if open_ and sel.select(timeout):
+            chunk = os.read(sys.stdin.fileno(), 4096).decode(errors="replace")
+            if not chunk:
+                open_ = False
+                sel.unregister(sys.stdin)
+            buf += chunk
+            *lines, buf = buf.split("\n")
+            for line in lines:
+                p = line.split()
+                if len(p) not in (2, 3) or not all(x.isdigit() for x in p):
+                    continue
+                bus, level = p[0], max(0, min(100, int(p[1])))
+                if bus not in cur:                     # where it starts from: what the shell says, else there
+                    cur[bus] = float(max(0, min(100, int(p[2])))) if len(p) == 3 else float(level)
+                    sent[bus] = round(cur[bus])
+                want[bus] = level
+        elif not open_ and timeout:
+            time.sleep(timeout)
+        now = time.monotonic()
+        for bus in [b for b in want if cur[b] != want[b]]:
+            if now - last.get(bus, 0) >= gap.get(bus, FAST):
+                tick(bus, now)
+
+
+if __name__ == "__main__":
+    main()

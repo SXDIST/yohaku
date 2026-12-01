@@ -8,7 +8,9 @@ import Quickshell.Io
 //
 // On NVIDIA every DDC/CI exchange can hold the compositor for 65–165 ms (see NiriConf.dials), so DDC is asked only
 // for screens not seen before and when a level changes: the dials and the last DDC levels stay in the state dir
-// (NiriConf). A slider moves its dial at once; the screen is told when the hand rests, one exchange at a time.
+// (NiriConf). A slider moves the screen with the hand: a monitor through scripts/yohaku-ddc (raw DDC/CI writes,
+// gliding to the level ~50 times a second, no ddcutil probing and no compositor stall), a backlight through
+// brightnessctl, one at a time.
 Singleton {
     id: root
     readonly property var dials: NiriConf.dials                  // {output: {kind: "backlight" | "ddc", dev}}
@@ -86,33 +88,77 @@ Singleton {
     function _known() { if (_afterFind) { const d = _afterFind; _afterFind = ""; _looking.stop(); step(d, true); } }
 
     // ── changes ─────────────────────────────────────────────────────────
-    property var _pending: ({})
+    property var _pending: ({})                  // what _setter still has to tell
     function set(name, v) {
         if (!dials[name]) return;
         v = Math.max(1, Math.min(100, Math.round(v)));
+        if (level[name] === v) return;
+        const was = level[name];                     // where the helper's glide starts, if known
         const lv = Object.assign({}, level); lv[name] = v; level = lv;
+        const d = dials[name];
+        if (d.kind === "ddc" && !_stand) _keep.restart();
+        if (!_safe(name)) return;
+        if (!Ui.live) { console.log("dev, not done: " + name + " → " + v + "%"); return; }
+        if (d.kind === "ddc" && _ddcWorks) { _ddcSend(d.dev + " " + v + (was !== undefined ? " " + was : "") + "\n"); return; }
         const p = Object.assign({}, _pending); p[name] = v; _pending = p;
-        _rest.restart();
+        _tell();
     }
-    Timer { id: _rest; interval: 250; onTriggered: root._tell() }
+    // the last DDC levels go to the state dir when the hand rests (a file write per step is not needed)
+    Timer {
+        id: _keep; interval: 500
+        onTriggered: {
+            const kept = Object.assign({}, NiriConf.levels);
+            for (const n in root.dials) if (root.dials[n].kind === "ddc" && root.level[n] !== undefined) kept[n] = root.level[n];
+            if (JSON.stringify(kept) !== JSON.stringify(NiriConf.levels)) { NiriConf.levels = kept; NiriConf.keepDials(); }
+        }
+    }
+    // a backlight (and DDC when the helper cannot run): one command at a time, the latest level next
     function _tell() {
         if (_setter.running) return;                 // when it is done, the rest goes
-        const p = _pending, cmds = [], kept = Object.assign({}, NiriConf.levels);
+        const p = _pending, cmds = [];
         _pending = {};
-        let ddc = false;
         for (const n in p) {
-            if (!_safe(n)) continue;
             const d = dials[n];
+            if (!d || !_safe(n)) continue;
             if (d.kind === "backlight") cmds.push("brightnessctl -q -d " + d.dev + " set " + p[n] + "%");
-            else { cmds.push("ddcutil --bus " + d.dev + " --noverify setvcp 10 " + p[n]); kept[n] = p[n]; ddc = true; }
+            else cmds.push("ddcutil --bus " + d.dev + " --noverify setvcp 10 " + p[n]);
         }
-        if (ddc && !_stand) { NiriConf.levels = kept; NiriConf.keepDials(); }
         if (!cmds.length) return;
-        if (!Ui.live) { console.log("dev, not done: " + cmds.join("; ")); return; }
         _setter.command = ["sh", "-c", cmds.join("; ")];
         _setter.running = true;
     }
-    Process { id: _setter; onExited: if (Object.keys(root._pending).length) _rest.restart() }
+    Process { id: _setter; onExited: if (Object.keys(root._pending).length) root._tell() }
+
+    // DDC while the hand moves: scripts/yohaku-ddc gets "BUS LEVEL [FROM]" lines and glides at the monitor's pace;
+    // it runs only while the brightness moves and leaves 3 s after the last step (stdin closed, last level written)
+    property bool _ddcWorks: true
+    property bool _ddcUp: false
+    property string _ddcFirst: ""                // lines sent before the helper was up
+    function _ddcSend(line) {
+        _ddcIdle.restart();
+        if (_ddcUp) { _ddc.write(line); return; }
+        _ddcFirst += line;
+        if (!_ddc.running) { _ddc.stdinEnabled = true; _ddc.running = true; }
+    }
+    // from here on new lines wait in _ddcFirst: the closing helper is started again when it has gone
+    Timer { id: _ddcIdle; interval: 3000; onTriggered: { root._ddcUp = false; _ddc.stdinEnabled = false; } }
+    Process {
+        id: _ddc
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "python3", "-I", Quickshell.shellDir + "/../scripts/yohaku-ddc"]
+        onStarted: { root._ddcUp = true; if (root._ddcFirst) { write(root._ddcFirst); root._ddcFirst = ""; } }
+        onExited: code => {
+            root._ddcUp = false;
+            if (code === 0) { if (root._ddcFirst) Qt.callLater(() => { _ddc.stdinEnabled = true; _ddc.running = true; }); return; }
+            // no python3, or it broke: ddcutil from now on, starting with the levels the hand left
+            console.warn("yohaku-ddc exited with " + code + ": brightness goes through ddcutil");
+            root._ddcWorks = false;
+            root._ddcFirst = "";
+            const p = Object.assign({}, root._pending);
+            for (const n in root.dials) if (root.dials[n].kind === "ddc" && root.level[n] !== undefined) p[n] = root.level[n];
+            root._pending = p;
+            root._tell();
+        }
+    }
 
     // a brightness key: the focused screen's dial (else the first), 5 % a press, never quite black
     property string _afterFind: ""
