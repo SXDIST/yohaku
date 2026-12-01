@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Yohaku installer. Run it from the clone, as yourself (not root); it asks for sudo only for what needs it.
 #
-#   ./install.sh            check what is missing, then install for this user and add "Yohaku" to the
-#                           login screen
-#   ./install.sh --deps     also install the missing packages with your package manager (asks for sudo);
-#                           on Arch also wtype-git from the AUR through paru or yay (the repos' wtype 0.4 loses letters)
+#   ./install.sh            check what is missing, install the packages the session needs with your package
+#                           manager (asks for sudo), then install for this user and add "Yohaku" to the login screen
+#   ./install.sh --deps     also the recommended packages (parts of Settings use them); on Arch also wtype-git
+#                           from the AUR through paru or yay (the repos' wtype 0.4 loses letters)
 #   ./install.sh --check    only say what is missing
-#   ./install.sh --no-session   everything but the login-screen entry (no sudo at all)
+#   ./install.sh --no-session   everything but the login-screen entry (sudo only for missing packages)
 #   ./install.sh --uninstall    remove what install.sh added (your settings in ~/.local/state stay)
 #
 # What it puts where: ~/.local/bin/yohaku (a link to bin/yohaku), ~/.config/systemd/user/yohaku.service,
@@ -55,12 +55,13 @@ fi
 
 # ── what is needed ─────────────────────────────────────────────────────────────────────────────────
 # command → package names: arch | fedora | opensuse | debian/ubuntu ("-" where the distro has none)
-# Required: without these the session does not start or the shell has no sound, network or players.
+# Required: without these the session does not start or the shell has no sound, network, players or screen
+# sharing (scripts/yohaku-screencast is Python). install.sh installs them itself.
 required=(
   "niri          niri               niri               niri               niri"
   "qs            quickshell         quickshell         quickshell         -"
   "wpctl         wireplumber        wireplumber        wireplumber        wireplumber"
-  "pw-play       pipewire           pipewire-utils     pipewire-tools     pipewire-bin"
+  "pw-play       pipewire-audio     pipewire-utils     pipewire-tools     pipewire-bin"
   "playerctl     playerctl          playerctl          playerctl          playerctl"
   "wl-copy       wl-clipboard       wl-clipboard       wl-clipboard       wl-clipboard"
   "notify-send   libnotify          libnotify          libnotify-tools    libnotify-bin"
@@ -68,6 +69,7 @@ required=(
   "xdg-mime      xdg-utils          xdg-utils          xdg-utils          xdg-utils"
   "fc-list       fontconfig         fontconfig         fontconfig         fontconfig"
   "qt6ct         qt6ct              qt6ct              qt6ct              qt6ct"
+  "python3       python             python3            python3            python3"
 )
 # Recommended: a part of Settings or the bar needs them, and says so when they are missing.
 optional=(
@@ -106,7 +108,7 @@ elif command -v zypper >/dev/null; then distro=opensuse
 elif command -v apt-get >/dev/null; then distro=debian; fi
 col() { case $distro in arch) echo "$2";; fedora) echo "$3";; opensuse) echo "$4";; debian) echo "$5";; *) echo "-";; esac; }
 
-missing_pkgs=() missing_req=0
+missing_pkgs=() req_pkgs=() opt_pkgs=() missing_req=0
 check() { # list kind
   local -n list=$1; local kind=$2 line
   for line in "${list[@]}"; do
@@ -119,7 +121,9 @@ check() { # list kind
     else command -v "$what" >/dev/null 2>&1 && continue; fi
     if [ "$kind" = required ]; then note "missing: $what${pkg:+ ($pkg)}"; missing_req=1
     else note "not installed: $what — ${why% }"; fi
-    [ "$pkg" != - ] && missing_pkgs+=("$pkg")
+    [ "$pkg" = - ] && continue
+    missing_pkgs+=("$pkg")
+    if [ "$kind" = required ]; then req_pkgs+=("$pkg"); else opt_pkgs+=("$pkg"); fi
   done
 }
 
@@ -156,17 +160,32 @@ case $distro in
   debian) command -v qs >/dev/null || note "(Quickshell is not packaged for Debian/Ubuntu: build it from https://quickshell.org/docs/guide/install-setup/)" ;;
 esac
 
-if [ ${#missing_pkgs[@]} -gt 0 ]; then
-  skip='phinger-cursors\|wl-mirror'; [ $wtype_git = 1 ] && [ -n "$aur" ] && skip="$skip\\|wtype"   # wtype-git below
-  pkgs=$(printf '%s\n' "${missing_pkgs[@]}" | grep -vx "$skip" | sort -u | tr '\n' ' ')
+pkg_install() { # names… → this distro's install command (nothing where install.sh knows none)
   case $distro in
-    arch) cmd="sudo pacman -S --needed $pkgs" ;; fedora) cmd="sudo dnf install $pkgs" ;;
-    opensuse) cmd="sudo zypper install $pkgs" ;; debian) cmd="sudo apt-get install $pkgs" ;; *) cmd="" ;;
+    arch) echo "sudo pacman -S --needed $*" ;; fedora) echo "sudo dnf install $*" ;;
+    opensuse) echo "sudo zypper install $*" ;; debian) echo "sudo apt-get install $*" ;;
   esac
-  if [ -n "$cmd" ] && [ -n "${pkgs// }" ]; then
-    if [ $deps = 1 ] && [ $mode = install ]; then say "Installing packages"; $cmd || true
-    else note "to install them: $cmd"; fi
-  fi
+}
+# What the session needs is installed right away; the recommended packages only with --deps.
+req=$(printf '%s\n' "${req_pkgs[@]}" | sort -u | tr '\n' ' ')
+cmd=$(pkg_install $req)
+if [ -n "${req// }" ] && [ -n "$cmd" ]; then
+  if [ $mode = install ]; then
+    say "Installing what Yohaku needs"
+    # Quickshell on Fedora comes from a COPR
+    [ $distro = fedora ] && [[ " $req " == *" quickshell "* ]] && { sudo dnf copr enable -y errornointernet/quickshell || true; }
+    $cmd || true
+    say "Checking again"; missing_req=0 req_pkgs=()
+    check required required
+    [ $missing_req = 0 ] && note "everything the session needs is here"
+  else note "to install what is needed: $cmd"; fi
+fi
+skip='phinger-cursors\|wl-mirror'; [ $wtype_git = 1 ] && [ -n "$aur" ] && skip="$skip\\|wtype"   # wtype-git below
+opt=$(printf '%s\n' "${opt_pkgs[@]}" | { grep -vx "$skip" || true; } | sort -u | tr '\n' ' ')
+cmd=$(pkg_install $opt)
+if [ -n "${opt// }" ] && [ -n "$cmd" ]; then
+  if [ $deps = 1 ] && [ $mode = install ]; then say "Installing the recommended packages"; $cmd || true
+  else note "recommended, for parts of Settings: $cmd (or ./install.sh --deps)"; fi
 fi
 if [ $wtype_git = 1 ]; then
   if [ -n "$aur" ] && [ $deps = 1 ] && [ $mode = install ]; then

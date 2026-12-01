@@ -167,12 +167,13 @@ You need niri 25.08 or newer and Quickshell 0.3 or newer. Then:
 ```sh
 git clone https://github.com/SXDIST/yohaku ~/.local/share/yohaku-src   # anywhere you like
 cd ~/.local/share/yohaku-src
-./install.sh          # says what is missing; add --deps to install it with your package manager
+./install.sh          # installs what the session needs, then Yohaku; --deps adds the recommended packages
 ```
 
-Log out and pick **Yohaku** on the login screen. `install.sh` adds only three things: `~/.local/bin/yohaku`,
-`~/.config/systemd/user/yohaku.service` and `/usr/share/wayland-sessions/yohaku.desktop` (the one step that
-asks for sudo; `--no-session` skips it). The session keeps its own config home in `~/.local/state/yohaku`:
+Log out and pick **Yohaku** on the login screen. Missing packages the session needs are installed with your
+package manager first (sudo; `--check` only lists them). Then `install.sh` adds only three things:
+`~/.local/bin/yohaku`, `~/.config/systemd/user/yohaku.service` and `/usr/share/wayland-sessions/yohaku.desktop`
+(sudo again; `--no-session` skips it). The session keeps its own config home in `~/.local/state/yohaku`:
 your `~/.config` is linked in, never changed, so another desktop on the same computer is not affected.
 
 Move the clone and run `./install.sh` again. `./install.sh --uninstall` removes what it added.
@@ -181,8 +182,8 @@ Packages, by distribution (the installer prints the exact line for yours):
 
 | | needed | for parts of Settings |
 |---|---|---|
-| Arch | `niri quickshell wireplumber pipewire playerctl wl-clipboard libnotify networkmanager xdg-utils fontconfig qt6ct` | `kitty cava bluez-utils brightnessctl ddcutil power-profiles-daemon zenity imagemagick wlsunset fprintd grim tesseract-data-eng translate-shell python-pillow wf-recorder ffmpeg adw-gtk3`, AUR `phinger-cursors wl-mirror` |
-| Fedora | the same names; Quickshell from the `errornointernet/quickshell` COPR | |
+| Arch | `niri quickshell wireplumber pipewire-audio playerctl wl-clipboard libnotify networkmanager xdg-utils fontconfig qt6ct python` | `kitty cava bluez-utils brightnessctl ddcutil power-profiles-daemon zenity imagemagick wlsunset fprintd grim tesseract-data-eng translate-shell python-pillow wf-recorder ffmpeg adw-gtk3`, AUR `phinger-cursors wl-mirror` |
+| Fedora | the same names; Quickshell from the `errornointernet/quickshell` COPR, which the installer enables | |
 | openSUSE, Debian/Ubuntu | see `./install.sh --check` | Quickshell may need building: [quickshell.org](https://quickshell.org/docs/guide/install-setup/) |
 
 Typed dictation needs wtype 0.5 or newer: 0.4 loses letters of Russian and other non-Latin text in Chromium and
