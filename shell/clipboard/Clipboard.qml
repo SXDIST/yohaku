@@ -89,14 +89,17 @@ Lazy {
         // ── what is shown ───────────────────────────────────────────────
         readonly property var tabs: ["All", "Pinned", "Text", "Pictures"]
         property int tab: 0
-        readonly property var words: input.text.toLowerCase().split(/\s+/).filter(w => w)
+        // the query's words. build() splits the text itself: onTextChanged runs before this binding catches up,
+        // and a list built from it would lag a keystroke behind (an emptied query still filtering by the last word)
+        function wordsOf(t) { return t.toLowerCase().split(/\s+/).filter(w => w); }
+        readonly property var words: wordsOf(input.text)
         property int shown: 0                     // entries that match
         function tabOk(it) {
             return tab === 0 || (tab === 1 ? pinned(it) : tab === 2 ? it.kind !== "image" : it.kind === "image");
         }
         // [{key, rid, title, count, n, first}]: chapters (rid "") and entries
         function build() {
-            const out = [], w = words;
+            const out = [], w = wordsOf(input.text);
             const list = live.filter(it => tabOk(it) && C.matches(it, w, appName(it.app)));
             shown = list.length;
             let n = 0;
@@ -122,7 +125,7 @@ Lazy {
         // the list's model follows build() by inserting, moving and removing, so lines that stay keep their
         // delegate (a line being written away goes on), and the list can animate what comes and goes
         ListModel { id: rows }
-        property bool quiet: true                 // no add / displace animation: the first fill, a typed query, a tab
+        property bool quiet: true                 // no add / displace animation: the first fill (the rows Arrive), lines already closed
         function rebuild() {
             const next = build();
             const keys = {};
@@ -154,7 +157,7 @@ Lazy {
             for (let k = Math.min(i, rows.count - 1); k >= 0; k--) if (rows.get(k).rid && !wiping[rows.get(k).rid]) return k;
             return -1;
         }
-        function requery() { quiet = true; selId = ""; sel = -1; rebuild(); sel = firstEntry(0); list.positionViewAtBeginning(); }
+        function requery() { selId = ""; sel = -1; rebuild(); sel = firstEntry(0); list.positionViewAtBeginning(); }
 
         property int sel: -1
         property string selId: ""
@@ -438,13 +441,35 @@ Lazy {
                         model: rows
                         property bool settled: false
                         Timer { interval: 600; running: true; onTriggered: list.settled = true }
+                        // a query typed or wiped, another tab, a new copy: lines that come fade and rise into place one
+                        // after another (as they Arrive on open), lines that stay slide to their new place, lines that
+                        // go fade quickly where they were
                         add: Transition {
+                            id: comeIn
                             enabled: !win.quiet
-                            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.mBase; easing.type: Easing.OutCubic }
+                            SequentialAnimation {
+                                PropertyAction { property: "opacity"; value: 0 }
+                                PauseAnimation { duration: Math.round(Math.min(12, Math.max(0, comeIn.ViewTransition.index - (comeIn.ViewTransition.targetIndexes[0] || 0))) * 18 * Theme._m) }
+                                ParallelAnimation {
+                                    NumberAnimation { property: "opacity"; to: 1; duration: Theme.mBase; easing.type: Easing.OutCubic }
+                                    NumberAnimation { property: "y"; from: comeIn.ViewTransition.destination.y + Theme.px(4); to: comeIn.ViewTransition.destination.y
+                                                      duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
+                                }
+                            }
+                        }
+                        remove: Transition {
+                            enabled: !win.quiet
+                            NumberAnimation { property: "opacity"; to: 0; duration: Theme.mFast; easing.type: Easing.InCubic }
                         }
                         displaced: Transition {
                             enabled: !win.quiet
                             NumberAnimation { property: "y"; duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
+                            NumberAnimation { property: "opacity"; to: 1; duration: Theme.mFast }      // one caught fading in or out
+                        }
+                        move: Transition {
+                            enabled: !win.quiet
+                            NumberAnimation { property: "y"; duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeEmph }
+                            NumberAnimation { property: "opacity"; to: 1; duration: Theme.mFast }
                         }
                         delegate: ClipRow {
                             id: row
