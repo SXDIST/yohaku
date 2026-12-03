@@ -21,6 +21,7 @@ Row {
         property bool warn: true
         property bool mono: false
         property bool square: false          // REC: a filled square instead of an icon
+        property real maxText: 0             // > 0: a longer text ends in "…" (it must never reach the clock)
         signal clicked()
         visible: on || opacity > 0.01
         opacity: on ? 1 : 0
@@ -37,6 +38,8 @@ Row {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: a.text
+                width: a.maxText > 0 ? Math.min(implicitWidth, a.maxText) : implicitWidth
+                elide: Text.ElideRight
                 color: a.warn ? Theme.signal : hit.containsMouse ? Theme.ink : Theme.ink2
                 font.family: a.mono ? Theme.fMono : Theme.fUi; font.pixelSize: Theme.px(a.mono ? 11.5 : 12.5)
                 font.weight: a.mono ? Font.Medium : Font.Normal
@@ -54,7 +57,7 @@ Row {
         opacity: !on ? 0 : Dictation.busy ? 0.55 : 1
         onClicked: if (Dictation.listening) Dictation.stop() }
     Alert { id: off; on: Alerts.offline; icon: "wifi-off"; text: "Offline" }
-    Alert { id: mic; on: Alerts.mic; icon: "mic"; text: Alerts.micApps.join(", ") }
+    Alert { id: mic; on: Alerts.mic; icon: "mic"; text: Alerts.micApps.join(", "); maxText: Theme.px(200) }
     Alert { id: disk; on: Alerts.disk; icon: "hard-drive"; text: Alerts.diskText }
     Alert { id: upd; on: Alerts.update; icon: "package"; warn: false; mono: true
         text: String(Alerts.updates); onClicked: Alerts.runUpdates() }

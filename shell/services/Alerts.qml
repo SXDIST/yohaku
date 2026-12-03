@@ -34,10 +34,14 @@ Singleton {
     PwObjectTracker { objects: root._inStreams }     // binds only these (their properties say what they record)
     readonly property var micApps: {
         const out = [];
+        const sinks = Pipewire.nodes.values.filter(n => n.isSink && !n.isStream).map(n => n.name);
         for (const n of _inStreams) {
             const p = n.properties || {};
             if (p["stream.capture.sink"] === "true" || p["stream.monitor"] === "true" || p["resample.peaks"] === "true") continue;
-            if (String(p["target.object"] || "").endsWith(".monitor")) continue;
+            const target = String(p["target.object"] || "");
+            if (target.endsWith(".monitor") || sinks.includes(target)) continue;     // a sink's sound (Vesktop's screen share)
+            // loopbacks are plumbing, not an app: venmic's take each app's sound for a shared screen
+            if (String(p["node.virtual"]) === "true" || /^venmic-/.test(n.name || "")) continue;
             const app = p["application.name"] || n.description || n.name || "";
             // parec --monitor-stream (the lyrics aligner, "Yohaku lyrics") marks its stream as none of the above
             if (/^(cava|angelos-cava|easyeffects|pavucontrol|pw-record|parec|Yohaku lyrics)$/i.test(app) || /cava/i.test(n.name)) continue;
