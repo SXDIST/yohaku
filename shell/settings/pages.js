@@ -93,8 +93,8 @@ const PAGES = [
         { t: "seg", key: "fontHint", title: "Hinting", sub: "Fits letters to the pixel grid: sharper, a little less true to the face", opts: [["none", "None"], ["slight", "Slight"], ["medium", "Medium"], ["full", "Full"]] },
     ] },
   ] },
-{ id: "wallpaper", group: "Look", icon: "image", title: "Wallpaper", sub: "Our live eye, or any picture drawn the Yohaku way: dots or letters in bone, or as it is.",
-  groups: [ { title: "", rows: [ { t: "custom", src: "WallpaperPage.qml", kw: "wallpaper background picture image dots ascii photo ink invert placement folder chooser super w eye live animated cursor blink" } ] } ] },
+{ id: "wallpaper", group: "Look", icon: "image", title: "Wallpaper", sub: "Any picture, drawn the Yohaku way: dots or letters in bone, or as it is.",
+  groups: [ { title: "", rows: [ { t: "custom", src: "WallpaperPage.qml", kw: "wallpaper background picture image dots ascii photo ink invert placement folder chooser super w" } ] } ] },
 { id: "bar", group: "Look", icon: "panel-top", title: "Bar", sub: "What the bar shows, and when. Quiet by default: things appear only while they matter.",
   top: "BarPreview.qml",
   groups: [

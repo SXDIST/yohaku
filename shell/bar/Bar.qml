@@ -7,7 +7,6 @@ import qs.control
 import qs.load
 import qs.notifications
 import qs.player
-import qs.services
 import qs.start
 
 // The bar. Left: mark (a click opens the start panel), workspaces, window title. Centre: clock, date and weather (a click opens the
@@ -22,13 +21,6 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "yohaku-bar"
     WlrLayershell.layer: WlrLayer.Top
-
-    // the live eye also sees the pointer over the bar (Settings → Wallpaper → Eye)
-    HoverHandler {
-        enabled: Prefs.wallEye
-        onPointChanged: if (hovered && bar.screen) Wall.gaze(bar.screen.x + point.position.x,
-            bar.screen.y + (Theme.barBottom ? bar.screen.height - bar.height : 0) + point.position.y)
-    }
 
     BarBody { id: body; anchors.fill: parent; win: bar; onMenu: menu.open = !menu.open; onTrayMenu: (h, x) => trayMenu.show(h, x) }
 

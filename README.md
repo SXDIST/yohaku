@@ -76,12 +76,6 @@ and the bands over the live spectrum.
 
 ### 壁 &nbsp;Wallpaper
 
-The wallpaper of a fresh install is ours and alive: a close-up of a drawn eye under black hair, a red iris
-with a cat's slit, on grey. It
-watches the pointer over the desktop and the bar, on every screen, blinks now and then by itself, glances
-aside when nothing has moved for a while, and blinks when you click the desktop. It is worked out on the
-graphics card each frame it moves and costs nothing while it is still. Settings → Wallpaper → Eye brings it back.
-
 Super+W opens a folder of pictures as dot thumbnails, the chosen one at the side exactly as it will look on
 your screen. Tab turns the style: **dots**, **letters**, or the photo as it is; then placement, a negative and
 how much ink. Enter, and the desktop takes it.
@@ -256,8 +250,8 @@ yohaku help
 is left out rather than greyed.
 
 - **Look**: size, motion and its speed, high contrast, film grain; fonts of the shell and of apps (with
-  smoothing and hinting); wallpaper (the live eye, or a picture as dots, letters or the photo; placement,
-  negative, ink, the chooser's folder); the bar (each item, position, clock format, weather, which screens); the lock screen;
+  smoothing and hinting); wallpaper (dots, letters or the photo, placement, negative, ink, the chooser's
+  folder); the bar (each item, position, clock format, weather, which screens); the lock screen;
   notifications (position, sound, history, per app: shown, quiet or off).
 - **Devices**: displays (arrangement by dragging, resolution, refresh rate, scale, rotation, flipping, VRR,
   brightness over DDC/CI or the backlight, the main screen, night light); sound; keyboard (layouts with
@@ -307,10 +301,7 @@ whole shell is about 155 MB and uses next to no CPU; the measured cost of each p
 - Icons: [Lucide](https://lucide.dev) (ISC). Fuzzy search: [fuzzysort](https://github.com/farzher/fuzzysort)
   (MIT, `shell/launcher/fuzzysort.LICENSE`). The lone-Super detector follows
   [AngelOS](https://github.com/MixaDoDs/AngelOS-Dotfiles)' meta-tap.py by MixaDoDs (MIT, `scripts/yohaku-supertap.LICENSE`).
-- The live eye is a picture generated for Yohaku with
-  [Animagine XL 4.0](https://huggingface.co/cagliostrolab/animagine-xl-4.0) (CreativeML Open RAIL++-M);
-  `dev/eye/` makes it again.
-- The moon wallpaper is made from
+- The default wallpaper is made from
   [*Full Moon 2010*](https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg) by Gregory H. Revera,
   [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); `shell/assets/wall.png` is shared under the
   same licence.

@@ -42,18 +42,9 @@ Singleton {
                                     : ["-s", String(Math.max(3, Math.round(8 * f)))]);
     }
 
-    // ── the live eye (wallpaper/Eye): where the pointer is, in global px, as the wallpapers see it ──
-    // Only the wallpaper (and the bar) hear the pointer, so the eye watches it over the desktop and keeps
-    // looking where it left; a click on the desktop blinks every eye.
-    property real gazeX: 0
-    property real gazeY: 0
-    property bool gazeSeen: false
-    signal blink()
-    function gaze(x, y) { gazeX = x; gazeY = y; gazeSeen = true; }
-
     function make() {
         error = "";
-        if (!Prefs.wallSource || Prefs.wallMode === "photo" || Prefs.wallMode === "eye") return;
+        if (!Prefs.wallSource || Prefs.wallMode === "photo") return;
         const args = styleArgs(Prefs.wallMode, Prefs.wallPlace, Prefs.wallInk, Prefs.wallInvert, target.width, target.height, true);
         // the file's name says what it was made from: a shell that starts (or reloads) sees the settings arrive
         // as changes, and must not make the same wallpaper again (two shells, the stand's and yours, would then
