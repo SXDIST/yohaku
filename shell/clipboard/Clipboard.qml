@@ -430,7 +430,7 @@ Lazy {
                 // body: the list on the left, the chosen entry on the right
                 Item {
                     width: parent.width
-                    height: Theme.px(600)
+                    height: Math.min(Theme.px(600), panel.parent.height - Theme.px(48 + 96 + 52 + 80))   // fits a short screen
 
                     ScrollList {
                         id: list

@@ -162,6 +162,10 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   show only while true: offline (after 4 s), REC with the time (niri screencasts), the app using the microphone
   (PipeWire capture streams, visualizers left out), a local disk ≥ 90 % full (`df` every 10 min), updates
   (`checkupdates` + Flatpak, daily; off by default; a click runs them in a terminal), battery when low.
+  The bar's three groups never overlap, whatever the output's scale or width: the right group keeps its size, the
+  clock leaves the centre line to the left when the right group reaches it, the track narrows (wide visualizer →
+  narrow, artist, then title cut) or goes, and the window title takes what is left. The launcher and the clipboard
+  history likewise narrow and shorten to fit a small screen.
 - **Notifications**: the corner (`notifPos`), "Send a test" (only to Yohaku's own daemon; on the stand only
   after `reload --private-bus`), "Clear the list".
 - **Lock & power**: dim 20 s before the lock (`dimFirst`, a black layer per screen, any input stops it), lock

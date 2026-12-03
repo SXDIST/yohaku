@@ -19,9 +19,10 @@
 #   (start and reload also run dev/lint.sh: shell conventions a reload would not catch)
 #   dev/nested.sh window [--live]   the same, but in a window on your desktop to try by hand (see below)
 #   dev/nested.sh window stop
+#   YOHAKU_STAND=NAME dev/nested.sh …   a second stand of its own (run dir, sockets) beside one already up
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-RUN=${XDG_RUNTIME_DIR:?}/yohaku-dev
+RUN=${XDG_RUNTIME_DIR:?}/yohaku-dev${YOHAKU_STAND:+-$YOHAKU_STAND}
 SHOTS=$REPO/dev/shots
 NIRI=/usr/bin/niri
 mkdir -p "$SHOTS"
@@ -45,7 +46,7 @@ case ${1:-} in
 start)
   [ -f "$RUN/niri.pid" ] && kill -0 "$(cat "$RUN/niri.pid")" 2>/dev/null && { echo "already running"; exit 0; }
   rm -rf "$RUN"; mkdir -p "$RUN/shots"
-  SOCK=yohaku-dev-weston
+  SOCK=yohaku-dev-weston${YOHAKU_STAND:+-$YOHAKU_STAND}
   weston --backend=headless --renderer=gl --width=2560 --height=1440 --socket="$SOCK" \
     --shell=kiosk --no-config --log="$RUN/weston.log" >/dev/null 2>&1 &
   echo $! > "$RUN/weston.pid"

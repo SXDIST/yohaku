@@ -11,13 +11,16 @@ Item {
     id: root
     property bool open: false
     property real squeeze: 1                // Settings' preview: narrower text, the bar's look in less room
+    property real room: Infinity            // the widest it may be (BarBody: what the clock and the right leave)
     signal clicked()
     signal menu()
 
     readonly property bool showViz: Prefs.barViz !== "off"
-    readonly property bool wide: Prefs.barViz === "wide"
+    // short of room the wide visualizer turns narrow, then the artist goes, then the title is cut shorter
+    readonly property bool wide: Prefs.barViz === "wide" && room >= Theme.px(300)
     readonly property bool lyrics: Prefs.barText === "lyrics" && Lyrics.synced
-    readonly property bool showText: Prefs.barText !== "none"
+    readonly property bool showText: Prefs.barText !== "none" && textRoom >= Theme.px(64)
+    readonly property real textRoom: room - (showViz ? viz.implicitWidth + row.spacing : 0)
 
     implicitWidth: row.implicitWidth
     implicitHeight: Theme.barH
@@ -72,6 +75,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.px(10)
         Spectrum {
+            id: viz
             visible: root.showViz
             anchors.verticalCenter: parent.verticalCenter
             cols: root.wide ? 40 : 5; rows: root.wide ? 6 : 4
@@ -85,13 +89,15 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.px(8)
             Text {
-                width: Math.min(implicitWidth, Theme.px(280) * root.squeeze); elide: Text.ElideRight
+                width: Math.min(implicitWidth, Theme.px(280) * root.squeeze, root.textRoom - (artist.visible ? artist.width + parent.spacing : 0))
+                elide: Text.ElideRight
                 text: Media.title; color: root.open ? Theme.ink : Theme.ink2
                 font: lineA.font
             }
             Text {
-                visible: Media.artist !== ""
-                width: Math.min(implicitWidth, Theme.px(160) * root.squeeze); elide: Text.ElideRight
+                id: artist
+                visible: Media.artist !== "" && root.textRoom >= Theme.px(320)
+                width: Math.min(implicitWidth, Theme.px(160) * root.squeeze, root.textRoom * 0.4); elide: Text.ElideRight
                 text: Media.artist; color: Theme.ink3
                 font: lineA.font
             }
@@ -102,7 +108,7 @@ Item {
             id: lyric
             visible: root.showText && root.lyrics
             anchors.verticalCenter: parent.verticalCenter
-            readonly property real cap: Theme.px(360) * root.squeeze
+            readonly property real cap: Math.min(Theme.px(360) * root.squeeze, root.textRoom)
             width: Math.min(cap, Math.ceil(full.implicitWidth)); height: Theme.barH
             Behavior on width { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
             clip: true

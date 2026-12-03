@@ -74,23 +74,36 @@ Item {
                 Behavior on opacity { NumberAnimation { duration: Theme.mBase } }
             }
         }
-        Workspaces { output: root.win && root.win.screen ? root.win.screen.name : ""; height: parent.height }
+        Workspaces { id: spaces; output: root.win && root.win.screen ? root.win.screen.name : ""; height: parent.height }
+        // the title takes what the centre leaves; with too little it goes
         WindowTitle {
-            visible: Prefs.barTitle
+            visible: Prefs.barTitle && root.titleRoom >= Theme.px(48)
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, Theme.px(root.preview ? 220 : 560))
+            width: Math.min(implicitWidth, Theme.px(root.preview ? 220 : 560), root.titleRoom)
         }
     }
+
+    // The three groups never overlap, at any scale or width. The right one is as wide as it is; the centre
+    // stays on the screen's centre line while it can, then moves left out of the right one's way; the track
+    // narrows (Music.room) or goes when even that is not enough; the window title takes what is left of the left.
+    readonly property int gap: Theme.s5
+    readonly property real leftEnd: left.x + mark.width + left.spacing + spaces.width     // the mark and workspaces
+    readonly property real centreMax: tail.x - gap                                         // the right group's edge
+    readonly property real musicRoom: centreMax - (leftEnd + gap) - clock.width - 1 - centre.spacing * 2
+    readonly property real titleRoom: centre.x - gap - (leftEnd + left.spacing)
 
     // centre: the clock on the screen's centre line; while a track is on, the track and the clock are
     // centred together
     Row {
-        anchors.centerIn: parent
+        id: centre
+        anchors.verticalCenter: parent.verticalCenter
+        x: Math.round(Math.max(root.leftEnd + root.gap, Math.min((root.width - width) / 2, root.centreMax - width)))
         spacing: Theme.s3
         Music {
             id: music
             squeeze: root.preview ? 0.45 : 1
-            visible: Media.has
+            room: root.musicRoom
+            visible: Media.has && root.musicRoom >= Theme.px(40)
             anchors.verticalCenter: parent.verticalCenter
             open: !!root.win && Ui.open === "player" && Ui.screen === root.win.screen
             onClicked: { if (Ui.screen !== root.win.screen) Ui.show("player"); else Ui.toggle("player"); }
@@ -158,6 +171,7 @@ Item {
     function openHere(name) { if (Ui.screen !== root.win.screen) Ui.show(name); else Ui.toggle(name); }
     function isOpen(name) { return !!root.win && Ui.open === name && Ui.screen === root.win.screen; }
     Row {
+        id: tail
         anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
         spacing: Theme.px(18)
         // load meters: a click on one opens the Load panel at its page (load/Load.qml)

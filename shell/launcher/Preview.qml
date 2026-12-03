@@ -14,6 +14,7 @@ Item {
     property real calc: NaN
     property int uses: 0
     property real last: 0
+    property real maxHeight: Infinity        // the icon's field shrinks (down to a point) to keep the whole within it
 
     readonly property bool isCalc: !!row && row.kind === "calc"
     readonly property bool isWindow: !!item && item.kind === "window"
@@ -58,8 +59,15 @@ Item {
 
         // the field: faint dot grid, the icon in dots, corner ticks
         Item {
+            id: field
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Theme.px(300); height: width
+            // the rest of the side: everything but this field (summed apart, so the size does not depend on itself)
+            readonly property real rest: {
+                let h = Theme.px(34 + 30);
+                for (const c of body.children) if (c !== field && c.visible) h += c.height;
+                return h;
+            }
+            width: Math.round(Math.max(Theme.px(120), Math.min(Theme.px(300), root.maxHeight - rest))); height: width
             AppIcon {
                 anchors.fill: parent
                 dots: true; cells: 50; inset: 0.1

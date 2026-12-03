@@ -33,7 +33,9 @@ Lazy {
         property Region passThrough: Region {}
 
         readonly property int limit: 50
-        readonly property int visibleRows: 7
+        // a short screen (or a large scale) shows fewer rows and a smaller icon, so the whole panel fits
+        readonly property real bodyRoom: height - Theme.px(48 + 96 + 52 + 48)
+        readonly property int visibleRows: Math.max(3, Math.min(7, Math.floor((bodyRoom - Theme.s2 * 2) / Theme.px(64))))
         property int tab: 0                       // 0 apps · 1 windows
         property var apps: []
         property var windows: []
@@ -181,10 +183,10 @@ Lazy {
         Panel {
             id: panel
             leaving: !lazy.shown
-            width: Theme.px(1240)
+            width: Math.min(Theme.px(1240), parent.width - Theme.px(48))   // a small screen (or a large scale) narrows it
             height: col.implicitHeight
             x: Math.round((parent.width - width) / 2)
-            y: Theme.px(220) + (panel.gone ? Theme.px(10) : 0)
+            y: Math.max(Theme.px(24), Math.min(Theme.px(220), parent.height - height - Theme.px(24))) + (panel.gone ? Theme.px(10) : 0)
             opacity: panel.gone ? 0 : 1
             Behavior on y { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: panel.out ? Theme.easeOut : Theme.easeEmph } }
             Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
@@ -423,6 +425,7 @@ Lazy {
 
                     Preview {
                         id: preview
+                        maxHeight: win.bodyRoom
                         x: leftCol.width + 1
                         width: parent.width - x
                         row: win.actions ? null : win.rows[win.sel] || null
