@@ -51,7 +51,6 @@ Column {
                     id: small
                     alive: true
                     dpr: small.Window.window ? small.Window.window.devicePixelRatio : 1
-                    pitch: 1
                     hasTarget: look.hovered
                     target: look.point.position
                     HoverHandler { id: look }
@@ -149,7 +148,7 @@ Column {
             { t: "seg", key: "wallPlace", title: "Placement", sub: "On one side leaves an empty margin on the other",
               opts: [["right", "Right"], ["left", "Left"], ["fill", "Fill"], ["fit", "Fit"]], when: P => P.wallMode !== "photo" && P.wallMode !== "eye" },
             { t: "slider", key: "wallInk", title: "Ink", sub: "How bright the dots or letters are", min: 0.2, max: 1, step: 0.02,
-              fmt: v => Math.round(v * 100) + "%", when: P => P.wallMode !== "photo" },
+              fmt: v => Math.round(v * 100) + "%", when: P => P.wallMode !== "photo" && P.wallMode !== "eye" },
             { t: "seg", key: "wallInvert", title: "Negative", sub: "Auto turns bright pictures over, so black stays the ground",
               opts: [["auto", "Auto"], ["on", "On"], ["off", "Off"]], when: P => P.wallMode !== "photo" && P.wallMode !== "eye" },
             { t: "note", title: "Choose a picture first: the bundled wallpaper is made already.", when: P => !P.wallSource && P.wallMode !== "eye" },

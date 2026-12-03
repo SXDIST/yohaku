@@ -76,8 +76,8 @@ and the bands over the live spectrum.
 
 ### 壁 &nbsp;Wallpaper
 
-The wallpaper of a fresh install is ours and alive: a drawn, anime-like eye in bone line art, with a tall
-red iris, its highlights, a winged lash line and a thin brow, in dots too fine to see as dots. It
+The wallpaper of a fresh install is ours and alive: a close-up of a drawn eye under black hair, a red iris
+with a cat's slit, on grey. It
 watches the pointer over the desktop and the bar, on every screen, blinks now and then by itself, glances
 aside when nothing has moved for a while, and blinks when you click the desktop. It is worked out on the
 graphics card each frame it moves and costs nothing while it is still. Settings → Wallpaper → Eye brings it back.
@@ -307,7 +307,10 @@ whole shell is about 155 MB and uses next to no CPU; the measured cost of each p
 - Icons: [Lucide](https://lucide.dev) (ISC). Fuzzy search: [fuzzysort](https://github.com/farzher/fuzzysort)
   (MIT, `shell/launcher/fuzzysort.LICENSE`). The lone-Super detector follows
   [AngelOS](https://github.com/MixaDoDs/AngelOS-Dotfiles)' meta-tap.py by MixaDoDs (MIT, `scripts/yohaku-supertap.LICENSE`).
-- The default wallpaper is made from
+- The live eye is a picture generated for Yohaku with
+  [Animagine XL 4.0](https://huggingface.co/cagliostrolab/animagine-xl-4.0) (CreativeML Open RAIL++-M);
+  `dev/eye/` makes it again.
+- The moon wallpaper is made from
   [*Full Moon 2010*](https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg) by Gregory H. Revera,
   [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); `shell/assets/wall.png` is shared under the
   same licence.

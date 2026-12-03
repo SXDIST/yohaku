@@ -2,8 +2,8 @@ import QtQuick
 import qs
 import qs.services
 
-// The live eye (Settings → Wallpaper → Eye): shaders/eye.frag draws it as the wallpaper's dots; this item only
-// says where it looks, how open it is and how wide the pupil.
+// The live eye (Settings → Wallpaper → Eye): a drawn picture (assets/eye/, made by dev/eye/) that
+// shaders/gaze.frag moves; this item only says where it looks, how open it is and how wide the slit.
 //
 // It looks at `target` (this item's coordinates) as if that point stood `depth` in front of the screen, on a
 // critically damped spring: quick, no overshoot. blink() shuts and opens it in a third of a second. With
@@ -17,10 +17,11 @@ ShaderEffect {
     property bool hasTarget: false
     property bool alive: false
     property real dpr: 1
-    // device px from one dot to the next: 2 on a 1440 px tall screen, no gap, so the dots read as a fine texture
-    property real pitch: Math.max(1, Math.round(2 * height * dpr / 1440))
 
     readonly property real depth: height * 0.7
+    // where the eye is on the item: the picture (2560×1440) fills it as PreserveAspectCrop does
+    readonly property real _k: Math.max(width / 2560, height / 1440)
+    readonly property point eyeAt: Qt.point(width / 2 + (1250 - 1280) * _k, height / 2 + (705 - 720) * _k)
     // the eye's resting state
     property real lookX: 0
     property real lookY: 0
@@ -28,18 +29,25 @@ ShaderEffect {
     property real pupilNow: 0.4
 
     // what the shader reads
-    property vector2d size: Qt.vector2d(width * dpr, height * dpr)
-    property real cell: pitch
-    property real dotSize: pitch
-    property vector2d centre: Qt.vector2d(0.5, 0.54)
-    property real span: 2.3
+    property vector2d size: Qt.vector2d(width, height)
     property vector2d look: Qt.vector2d(lookX, lookY)
     property real open: openness
     property real pupil: pupilNow
-    property real ink: Prefs.wallInk
-    property vector4d bone: Qt.vector4d(Theme.ink.r, Theme.ink.g, Theme.ink.b, 1)
-    property vector4d red: Qt.vector4d(Theme.signal.r, Theme.signal.g, Theme.signal.b, 1)
-    fragmentShader: Qt.resolvedUrl("../shaders/eye.frag.qsb")
+    property var base: baseImg
+    property var eyeball: ballImg
+    // the picture, decoded no larger than needed here (the shader reads it by fractions, so any size will do)
+    Image {
+        id: baseImg
+        source: Qt.resolvedUrl("../assets/eye/base.webp")
+        visible: false; cache: false; smooth: true
+        sourceSize.width: Math.min(2560, Math.ceil(eye.width * eye.dpr))
+    }
+    Image {
+        id: ballImg
+        source: Qt.resolvedUrl("../assets/eye/eyeball.webp")
+        visible: false; cache: false; smooth: true
+    }
+    fragmentShader: Qt.resolvedUrl("../shaders/gaze.frag.qsb")
 
     // ── where it wants to be ─────────────────────────────────────────────
     property real _tx: 0
@@ -61,7 +69,7 @@ ShaderEffect {
     function aim(moved) {
         let tx = 0, ty = 0, near = 0;
         if (hasTarget) {
-            const dx = target.x - width * centre.x, dy = height * centre.y - target.y;
+            const dx = target.x - eyeAt.x, dy = eyeAt.y - target.y;
             tx = Math.atan2(dx, depth);
             ty = Math.atan2(dy, depth);
             near = Math.exp(-Math.hypot(dx, dy) / (height * 0.3));

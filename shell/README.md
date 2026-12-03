@@ -62,7 +62,7 @@ components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label,
                      IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
                      icon in bone, or as dots), Scroll / ScrollList (+ SmoothWheel: see Scrolling below), Unwrite
                      (a caret backspaces any Text away, wrapped or elided: the notifications column's Clear)
-shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), wallswap.frag (the desktop wallpaper changing), eye.frag (the live eye), icon.frag (app icons), fade.frag; .qsb built by
+shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), wallswap.frag (the desktop wallpaper changing), gaze.frag (the live eye), icon.frag (app icons), fade.frag; .qsb built by
                      scripts/build-shaders.sh
 services/NiriConf    what niri gets from Settings → ~/.local/state/yohaku/niri.kdl (see Settings below)
 services/binds.js    the shortcuts Settings can change, as niri/config.kdl binds them
@@ -151,11 +151,14 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   through, so Super Q can be taken. Esc cancels, Backspace clears; a key another action had moves here (that
   one is left without a key). Letters and digits are named by their place, so a Russian layout or Shift gives
   `Mod+Shift+1`, as niri wants. Media keys only show.
-- **Wallpaper**: the live eye (the default: `wallpaper/Eye` + `shaders/eye.frag`, all procedural, drawn
-  anime-like: line art on black, a tall iris with a dark top, a light crescent and drawn highlights; a sphere
-  whose iris turns towards the pointer as if it stood 0.7 of the screen's height in front, on a critically damped
-  spring; the upper lid comes down to the lower one in a third of a second, so a shut eye is the lash line's
-  downward arc; twelve ink levels through the ordered dither on 2 px dots without a gap at 1440 px, read as tone). niri gives no pointer to a surface placed within the backdrop, so a
+- **Wallpaper**: the live eye (the default: `wallpaper/Eye` + `shaders/gaze.frag` over a generated picture in
+  `assets/eye/`, ~290 KB of WebP, made by `dev/eye/`). Two layers: the picture, transparent where the eyeball
+  shows (lashes and hair inside the opening stay in it, in front), and the eyeball with those lashes taken out.
+  Looking displaces the eyeball, most at the iris and not at all at the lids and corners, so only the picture's
+  own pixels show; the iris turns towards the pointer as if it stood 0.7 of the screen's height in front, on a
+  critically damped spring. A blink pulls the upper lid's edge down to the lower one, the picture above it
+  sliding with it; the slit widens as the pointer comes near.
+  niri gives no pointer to a surface placed within the backdrop, so a
   clear window on the background layer (`yohaku-wallpaper-eye`, only in this style) hears it and passes it on
   as `Wall.gaze`, in global px, so every output's eye looks the same way; the bar passes it on too. A click
   there is `Wall.blink()`. The lock screen and this page's preview show it alive as well.
