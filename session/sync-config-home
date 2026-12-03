@@ -63,9 +63,11 @@ look() {
   for v in 3.0 4.0; do
     [[ -L $OV/gtk-$v ]] && rm -f "$OV/gtk-$v"      # never write through a link into ~/.config
     mkdir -p "$OV/gtk-$v"
-    rm -f "$OV/gtk-$v/gtk.css" "$OV/gtk-$v/settings.ini"
+    rm -f "$OV/gtk-$v/gtk.css" "$OV/gtk-$v/settings.ini" "$OV/gtk-$v/grain.png"
     if [[ $THEME_APPS == 1 ]]; then
       fonts_in "$THEMES/gtk-$v/gtk.css" > "$OV/gtk-$v/gtk.css"
+      # the film grain the sheet's url("grain.png") finds beside it (GTK 4: Files)
+      [[ -f $THEMES/gtk-$v/grain.png ]] && link "$THEMES/gtk-$v/grain.png" "$OV/gtk-$v/grain.png"
     fi
     sed -e "s/^gtk-font-name=.*/gtk-font-name=$APP_FONT $APP_FONT_SIZE/" \
         -e "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$ICON_THEME/" \

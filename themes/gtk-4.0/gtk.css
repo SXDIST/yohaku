@@ -142,25 +142,421 @@ row:selected, .navigation-sidebar row:selected { background-color: rgb(205 196 1
 .navigation-sidebar row:hover:not(:selected) { background-color: rgb(205 196 186 / 5%); }
 .navigation-sidebar row:selected { box-shadow: inset 2px 0 #cdc4ba; }
 
+/* under a dialog the page dims: libadwaita doubles --shade-color there, which at 50 % turned it black */
+floating-sheet > dimming, bottom-sheet > dimming { background-color: rgb(0 0 0 / 62%); }
 popover > contents, popover.menu > contents, .osd, toast { box-shadow: 0 0 0 1px rgb(205 196 186 / 16%), 0 8px 24px rgb(0 0 0 / 50%); }
-tooltip { background-color: #131211; color: #cdc4ba; box-shadow: 0 0 0 1px rgb(205 196 186 / 16%); }
 
 tabbar tab:selected, notebook > header tab:checked { box-shadow: inset 0 -1px #cdc4ba; }
 selection, text selection, label selection { background-color: #cdc4ba; color: #0b0a09; }
 
-/* Files (Nautilus 51). Its icons come from the Yohaku icon theme (themes/icons): bone lines, so no drop shadow
-   under them; thumbnails stay pictures. A selected item: the 9 % lift and a hairline box, as in Strata. */
-.nautilus-grid-view gridview > child.activatable:hover,
+/* ── Files (Nautilus 51) ─────────────────────────────────────────────────────────────────────────────────
+   Dressed as the shell's own windows: the sidebar and the toolbars on the panel surface with the film grain
+   (grain.png: the shell's grain baked onto #0b0a09, a copy of themes/zen/grain-base.png), the files on the void,
+   parts told apart by hairlines. Where you are reads as a title: the current folder in Literata italic, the
+   rest of the path quiet. What is chosen is wiped in with bone from the left (a list row, a menu item under the
+   pointer) or, in the grid, has its name inverted under a hairline box. Icons come from the Yohaku icon theme
+   (themes/icons): bone lines, so no drop shadow; on a bone fill they turn black. Pictures are warm grey until
+   looked at, as the shell draws covers.
+   Motion, in the shell's timings (140 / 240 / 420 ms, ease-out and emphasised): a folder's items rise one after
+   another as it opens (GTK reuses the item widgets while scrolling, so scrolling moves nothing), the sidebar's
+   places likewise when a window opens, the folder's name settles into the path bar, menus drop open with their
+   items arriving in turn, the empty-folder page and the status line rise.
+   Rules hang on Nautilus's own classes, or on .nautilus-window and .nautilus-file-chooser (the window Nautilus
+   draws for the portal's Open / Save dialogs; popovers and dialogs live inside both), so other apps are
+   untouched. GTK has no :is(), hence the pairs. Nautilus's own style.css sits under this file (APPLICATION <
+   USER priority): what it sets is set again here. */
+
+@keyframes yk-rise    { from { opacity: 0; transform: translateY(8px); } to {} }
+@keyframes yk-rise-s  { from { opacity: 0; transform: translateY(4px); } to {} }
+@keyframes yk-in-left { from { opacity: 0; transform: translateX(-6px); } to {} }
+@keyframes yk-drop    { from { opacity: 0; transform: translateY(-6px); } to {} }
+@keyframes yk-fade    { from { opacity: 0; } to {} }
+@keyframes yk-settle  { from { opacity: 0; letter-spacing: 0.18em; } to {} }
+@keyframes yk-bar     { from { box-shadow: inset 0 0 #cdc4ba; } to {} }
+
+/* the ground: grain under the sidebar and the toolbars, the files on the void */
+.nautilus-window .sidebar-pane, .nautilus-file-chooser .sidebar-pane, .nautilus-window headerbar,
+.nautilus-file-chooser headerbar, .nautilus-window tabbar .box, .nautilus-file-chooser tabbar .box,
+.nautilus-window actionbar > revealer > box, .nautilus-file-chooser actionbar > revealer > box {
+  background-color: #0b0a09; background-image: url("grain.png"); background-size: 256px 256px; background-repeat: repeat;
+}
+.nautilus-window .sidebar-pane, .nautilus-file-chooser .sidebar-pane { box-shadow: inset -1px 0 rgb(205 196 186 / 16%); }
+.nautilus-window .content-pane, .nautilus-file-chooser .content-pane, .nautilus-window tabview,
+.nautilus-file-chooser tabview { background-color: #000000; }
+.nautilus-window headerbar, .nautilus-file-chooser headerbar { box-shadow: inset 0 -1px rgb(205 196 186 / 16%); }
+.nautilus-window headerbar button.image-button, .nautilus-file-chooser headerbar button.image-button,
+.nautilus-window headerbar menubutton > button, .nautilus-file-chooser headerbar menubutton > button,
+.nautilus-window headerbar splitbutton > button, .nautilus-file-chooser headerbar splitbutton > button {
+  color: rgb(205 196 186 / 72%); transition: color 140ms cubic-bezier(.2, .8, .2, 1), background-color 140ms cubic-bezier(.2, .8, .2, 1);
+}
+.nautilus-window headerbar button.image-button:hover, .nautilus-file-chooser headerbar button.image-button:hover,
+.nautilus-window headerbar menubutton > button:hover, .nautilus-file-chooser headerbar menubutton > button:hover,
+.nautilus-window headerbar splitbutton > button:hover, .nautilus-file-chooser headerbar splitbutton > button:hover,
+.nautilus-window headerbar button:checked, .nautilus-file-chooser headerbar button:checked { color: #cdc4ba; }
+
+/* the sidebar: a table of contents. Its title in tracked capitals, as Settings' */
+.nautilus-window .sidebar-pane headerbar .title, .nautilus-file-chooser .sidebar-pane headerbar .title {
+  font-family: "Inter"; font-style: normal; font-size: 8.5pt; font-weight: 500; letter-spacing: 0.24em;
+  text-transform: uppercase; color: rgb(205 196 186 / 58%); min-width: 72px;
+}
+.nautilus-window .navigation-sidebar, .nautilus-file-chooser .navigation-sidebar { background: none; padding: 6px 0; }
+.nautilus-window .navigation-sidebar > row, .nautilus-file-chooser .navigation-sidebar > row {
+  margin: 0; padding: 7px 14px; min-height: 22px; color: rgb(205 196 186 / 72%);
+  box-shadow: inset 0 0 #cdc4ba;
+  transition: background-color 140ms cubic-bezier(.2, .8, .2, 1), color 140ms cubic-bezier(.2, .8, .2, 1),
+              box-shadow 240ms cubic-bezier(.05, .7, .1, 1);
+  animation: yk-in-left 420ms cubic-bezier(.05, .7, .1, 1) backwards;
+}
+.nautilus-window .navigation-sidebar > row image, .nautilus-file-chooser .navigation-sidebar > row image { opacity: 0.62; transition: opacity 140ms cubic-bezier(.2, .8, .2, 1); }
+.nautilus-window .navigation-sidebar > row:hover, .nautilus-file-chooser .navigation-sidebar > row:hover { color: #cdc4ba; }
+.nautilus-window .navigation-sidebar > row:hover image, .nautilus-file-chooser .navigation-sidebar > row:hover image,
+.nautilus-window .navigation-sidebar > row:selected image,
+.nautilus-file-chooser .navigation-sidebar > row:selected image { opacity: 1; }
+.nautilus-window .navigation-sidebar > row:selected, .nautilus-file-chooser .navigation-sidebar > row:selected { color: #cdc4ba; background-color: rgb(205 196 186 / 9%); box-shadow: inset 2px 0 #cdc4ba; }
+.nautilus-window .navigation-sidebar > row:selected label,
+.nautilus-file-chooser .navigation-sidebar > row:selected label { font-weight: 500; }
+.nautilus-window .navigation-sidebar > separator, .nautilus-file-chooser .navigation-sidebar > separator { margin: 7px 14px; background-color: rgb(205 196 186 / 10%); min-height: 1px; }
+.nautilus-window .navigation-sidebar > row:nth-child(2),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(2) { animation-delay: 20ms; }
+.nautilus-window .navigation-sidebar > row:nth-child(3),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(3) { animation-delay: 40ms; }
+.nautilus-window .navigation-sidebar > row:nth-child(4),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(4) { animation-delay: 60ms; }
+.nautilus-window .navigation-sidebar > row:nth-child(5),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(5) { animation-delay: 80ms; }
+.nautilus-window .navigation-sidebar > row:nth-child(6),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(6) { animation-delay: 100ms; }
+.nautilus-window .navigation-sidebar > row:nth-child(7),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(7) { animation-delay: 120ms; }
+.nautilus-window .navigation-sidebar > row:nth-child(8),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(8) { animation-delay: 140ms; }
+.nautilus-window .navigation-sidebar > row:nth-child(9),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(9) { animation-delay: 160ms; }
+.nautilus-window .navigation-sidebar > row:nth-child(10),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(10) { animation-delay: 180ms; }
+.nautilus-window .navigation-sidebar > row:nth-child(11),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(11) { animation-delay: 200ms; }
+.nautilus-window .navigation-sidebar > row:nth-child(12),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(12) { animation-delay: 220ms; }
+.nautilus-window .navigation-sidebar > row:nth-child(n+13),
+.nautilus-file-chooser .navigation-sidebar > row:nth-child(n+13) { animation-delay: 240ms; }
+.nautilus-window .navigation-sidebar .sidebar-button, .nautilus-file-chooser .navigation-sidebar .sidebar-button { color: rgb(205 196 186 / 58%); background: none; }
+.nautilus-window .navigation-sidebar .sidebar-button:hover,
+.nautilus-file-chooser .navigation-sidebar .sidebar-button:hover { color: #cdc4ba; }
+/* the disk usage under a drive's name: a hairline rail, the used part bone */
+.disk-space-free { color: rgb(205 196 186 / 16%); }
+.disk-space-used { color: #cdc4ba; }
+
+/* the path: quiet steps, the folder you are in as a title */
+.nautilus-pathbar { background: none; box-shadow: none; }
+.nautilus-pathbar > scrolledwindow undershoot.left, .nautilus-pathbar > scrolledwindow undershoot.right { background: none; border: none; }
+.nautilus-path-button {
+  margin: 3px 1px; padding: 2px 7px; color: rgb(205 196 186 / 58%); background: none;
+  transition: color 140ms cubic-bezier(.2, .8, .2, 1), background-color 140ms cubic-bezier(.2, .8, .2, 1);
+}
+.nautilus-path-button:hover { color: #cdc4ba; background-color: rgb(205 196 186 / 5%); }
+.nautilus-path-button label, .nautilus-path-button image { opacity: 1; }
+.nautilus-path-button.current-dir { color: #cdc4ba; background: none; }
+.nautilus-path-button.current-dir label {
+  font-family: "Literata"; font-style: italic; font-weight: 300; font-size: 13.5pt;
+  font-variation-settings: "wght" 340; /* Nautilus makes this label bold with a Pango attribute; the axis wins */
+  animation: yk-settle 420ms cubic-bezier(.05, .7, .1, 1);
+}
+.nautilus-pathbar label.dim-label, .nautilus-pathbar > box > label { color: rgb(205 196 186 / 22%); }
+.nautilus-pathbar > menubutton > button { color: rgb(205 196 186 / 58%); background: none; }
+.nautilus-pathbar > menubutton > button:hover { color: #cdc4ba; }
+
+/* typing a place or a search: hairline boxes; the path in mono, the prompt in Literata italic */
+.nautilus-window headerbar entry, .nautilus-file-chooser headerbar entry, .nautilus-query-editor {
+  background-color: #000000; box-shadow: inset 0 0 0 1px rgb(205 196 186 / 16%); outline: none;
+  transition: box-shadow 140ms cubic-bezier(.2, .8, .2, 1);
+  animation: yk-fade 240ms cubic-bezier(.2, .8, .2, 1);
+}
+.nautilus-window headerbar entry:focus-within, .nautilus-file-chooser headerbar entry:focus-within,
+.nautilus-query-editor:focus-within { box-shadow: inset 0 0 0 1px #cdc4ba; }
+.nautilus-window headerbar .linked > entry > text, .nautilus-file-chooser headerbar .linked > entry > text { font-family: "JetBrains Mono"; font-size: 10pt; }
+.nautilus-query-editor entry { background: none; box-shadow: none; }
+.nautilus-window headerbar entry text:focus-visible, .nautilus-file-chooser headerbar entry text:focus-visible,
+.nautilus-query-editor :focus-visible { outline: none; }
+.nautilus-window headerbar entry text > placeholder, .nautilus-file-chooser headerbar entry text > placeholder {
+  font-family: "Literata"; font-style: italic; font-weight: 300; color: rgb(205 196 186 / 46%);
+}
+
+/* the views: Nautilus greys its accent inside them; bone again, and no rounding */
+.nautilus-list-view listview, .nautilus-grid-view gridview, .nautilus-network-view listview {
+  --accent-bg-color: #cdc4ba; --accent-color: #cdc4ba;
+}
+.nautilus-grid-view gridview > child, .nautilus-grid-view .nautilus-view-cell,
+.nautilus-list-view columnview > listview > row, .nautilus-network-view listview > row, .nautilus-window rubberband,
+.nautilus-file-chooser rubberband, .nautilus-image.file-thumbnail { border-radius: 0; }
+.nautilus-window rubberband, .nautilus-file-chooser rubberband { border: 1px solid #cdc4ba; background-color: rgb(205 196 186 / 6%); }
+
+/* items arrive: a folder's first items rise one after another, every one within 0.4 s */
+.nautilus-grid-view gridview > child, .nautilus-list-view columnview > listview > row,
+.nautilus-network-view listview > row {
+  animation: yk-rise 420ms cubic-bezier(.05, .7, .1, 1) backwards;
+}
+.nautilus-list-view columnview > listview > row, .nautilus-network-view listview > row { animation-name: yk-rise-s; }
+.nautilus-window gridview > child:nth-child(2), .nautilus-file-chooser gridview > child:nth-child(2),
+.nautilus-window columnview > listview > row:nth-child(2),
+.nautilus-file-chooser columnview > listview > row:nth-child(2) { animation-delay: 14ms; }
+.nautilus-window gridview > child:nth-child(3), .nautilus-file-chooser gridview > child:nth-child(3),
+.nautilus-window columnview > listview > row:nth-child(3),
+.nautilus-file-chooser columnview > listview > row:nth-child(3) { animation-delay: 28ms; }
+.nautilus-window gridview > child:nth-child(4), .nautilus-file-chooser gridview > child:nth-child(4),
+.nautilus-window columnview > listview > row:nth-child(4),
+.nautilus-file-chooser columnview > listview > row:nth-child(4) { animation-delay: 42ms; }
+.nautilus-window gridview > child:nth-child(5), .nautilus-file-chooser gridview > child:nth-child(5),
+.nautilus-window columnview > listview > row:nth-child(5),
+.nautilus-file-chooser columnview > listview > row:nth-child(5) { animation-delay: 56ms; }
+.nautilus-window gridview > child:nth-child(6), .nautilus-file-chooser gridview > child:nth-child(6),
+.nautilus-window columnview > listview > row:nth-child(6),
+.nautilus-file-chooser columnview > listview > row:nth-child(6) { animation-delay: 70ms; }
+.nautilus-window gridview > child:nth-child(7), .nautilus-file-chooser gridview > child:nth-child(7),
+.nautilus-window columnview > listview > row:nth-child(7),
+.nautilus-file-chooser columnview > listview > row:nth-child(7) { animation-delay: 84ms; }
+.nautilus-window gridview > child:nth-child(8), .nautilus-file-chooser gridview > child:nth-child(8),
+.nautilus-window columnview > listview > row:nth-child(8),
+.nautilus-file-chooser columnview > listview > row:nth-child(8) { animation-delay: 98ms; }
+.nautilus-window gridview > child:nth-child(9), .nautilus-file-chooser gridview > child:nth-child(9),
+.nautilus-window columnview > listview > row:nth-child(9),
+.nautilus-file-chooser columnview > listview > row:nth-child(9) { animation-delay: 112ms; }
+.nautilus-window gridview > child:nth-child(10), .nautilus-file-chooser gridview > child:nth-child(10),
+.nautilus-window columnview > listview > row:nth-child(10),
+.nautilus-file-chooser columnview > listview > row:nth-child(10) { animation-delay: 126ms; }
+.nautilus-window gridview > child:nth-child(11), .nautilus-file-chooser gridview > child:nth-child(11),
+.nautilus-window columnview > listview > row:nth-child(11),
+.nautilus-file-chooser columnview > listview > row:nth-child(11) { animation-delay: 140ms; }
+.nautilus-window gridview > child:nth-child(12), .nautilus-file-chooser gridview > child:nth-child(12),
+.nautilus-window columnview > listview > row:nth-child(12),
+.nautilus-file-chooser columnview > listview > row:nth-child(12) { animation-delay: 154ms; }
+.nautilus-window gridview > child:nth-child(13), .nautilus-file-chooser gridview > child:nth-child(13),
+.nautilus-window columnview > listview > row:nth-child(13),
+.nautilus-file-chooser columnview > listview > row:nth-child(13) { animation-delay: 168ms; }
+.nautilus-window gridview > child:nth-child(14), .nautilus-file-chooser gridview > child:nth-child(14),
+.nautilus-window columnview > listview > row:nth-child(14),
+.nautilus-file-chooser columnview > listview > row:nth-child(14) { animation-delay: 182ms; }
+.nautilus-window gridview > child:nth-child(15), .nautilus-file-chooser gridview > child:nth-child(15),
+.nautilus-window columnview > listview > row:nth-child(15),
+.nautilus-file-chooser columnview > listview > row:nth-child(15) { animation-delay: 196ms; }
+.nautilus-window gridview > child:nth-child(16), .nautilus-file-chooser gridview > child:nth-child(16),
+.nautilus-window columnview > listview > row:nth-child(16),
+.nautilus-file-chooser columnview > listview > row:nth-child(16) { animation-delay: 210ms; }
+.nautilus-window gridview > child:nth-child(17), .nautilus-file-chooser gridview > child:nth-child(17),
+.nautilus-window columnview > listview > row:nth-child(17),
+.nautilus-file-chooser columnview > listview > row:nth-child(17) { animation-delay: 224ms; }
+.nautilus-window gridview > child:nth-child(18), .nautilus-file-chooser gridview > child:nth-child(18),
+.nautilus-window columnview > listview > row:nth-child(18),
+.nautilus-file-chooser columnview > listview > row:nth-child(18) { animation-delay: 238ms; }
+.nautilus-window gridview > child:nth-child(19), .nautilus-file-chooser gridview > child:nth-child(19),
+.nautilus-window columnview > listview > row:nth-child(19),
+.nautilus-file-chooser columnview > listview > row:nth-child(19) { animation-delay: 252ms; }
+.nautilus-window gridview > child:nth-child(20), .nautilus-file-chooser gridview > child:nth-child(20),
+.nautilus-window columnview > listview > row:nth-child(20),
+.nautilus-file-chooser columnview > listview > row:nth-child(20) { animation-delay: 266ms; }
+.nautilus-window gridview > child:nth-child(21), .nautilus-file-chooser gridview > child:nth-child(21),
+.nautilus-window columnview > listview > row:nth-child(21),
+.nautilus-file-chooser columnview > listview > row:nth-child(21) { animation-delay: 280ms; }
+.nautilus-window gridview > child:nth-child(22), .nautilus-file-chooser gridview > child:nth-child(22),
+.nautilus-window columnview > listview > row:nth-child(22),
+.nautilus-file-chooser columnview > listview > row:nth-child(22) { animation-delay: 294ms; }
+.nautilus-window gridview > child:nth-child(23), .nautilus-file-chooser gridview > child:nth-child(23),
+.nautilus-window columnview > listview > row:nth-child(23),
+.nautilus-file-chooser columnview > listview > row:nth-child(23) { animation-delay: 308ms; }
+.nautilus-window gridview > child:nth-child(24), .nautilus-file-chooser gridview > child:nth-child(24),
+.nautilus-window columnview > listview > row:nth-child(24),
+.nautilus-file-chooser columnview > listview > row:nth-child(24) { animation-delay: 322ms; }
+.nautilus-window gridview > child:nth-child(n+25), .nautilus-file-chooser gridview > child:nth-child(n+25),
+.nautilus-window columnview > listview > row:nth-child(n+25),
+.nautilus-file-chooser columnview > listview > row:nth-child(n+25) { animation-delay: 336ms; }
+
+/* the grid: a lift under the pointer; the chosen item a hairline box with its name inverted */
+.nautilus-grid-view gridview > child {
+  box-shadow: inset 0 0 0 1px transparent;
+  transition: background-color 140ms cubic-bezier(.2, .8, .2, 1), box-shadow 140ms cubic-bezier(.2, .8, .2, 1);
+}
+.nautilus-grid-view gridview > child.activatable:hover { background-color: rgb(205 196 186 / 5%); }
+.nautilus-grid-view gridview > child:selected, .nautilus-grid-view gridview > child:selected:hover {
+  background-color: rgb(205 196 186 / 7%); box-shadow: inset 0 0 0 1px rgb(205 196 186 / 46%);
+}
+.nautilus-grid-view .icon-ui-labels-box label {
+  padding: 1px 4px; color: rgb(205 196 186 / 86%);
+  transition: background-color 140ms cubic-bezier(.2, .8, .2, 1), color 140ms cubic-bezier(.2, .8, .2, 1);
+}
+.nautilus-grid-view gridview > child:hover .icon-ui-labels-box label { color: #cdc4ba; }
+.nautilus-grid-view gridview > child:selected .icon-ui-labels-box label { background-color: #cdc4ba; color: #0b0a09; }
+.nautilus-grid-view .nautilus-image:not(.file-thumbnail) {
+  transition: transform 240ms cubic-bezier(.05, .7, .1, 1);
+}
+.nautilus-grid-view gridview > child.activatable:hover .nautilus-image { transform: translateY(-2px); }
+
+/* the list: a lift under the pointer; the chosen row filled with bone from the left */
+.nautilus-list-view columnview > listview > row, .nautilus-window popover.menu modelbutton,
+.nautilus-file-chooser popover.menu modelbutton {
+  background-image: linear-gradient(#cdc4ba, #cdc4ba); background-repeat: no-repeat; background-position: left top;
+  background-size: 0% 100%;
+  transition: background-color 140ms cubic-bezier(.2, .8, .2, 1), color 140ms cubic-bezier(.2, .8, .2, 1),
+              background-size 240ms cubic-bezier(.05, .7, .1, 1);
+}
 .nautilus-list-view columnview > listview > row.activatable:hover { background-color: rgb(205 196 186 / 5%); }
-.nautilus-grid-view gridview > child:selected,
-.nautilus-list-view columnview > listview > row:selected { background-color: rgb(205 196 186 / 9%); }
-.nautilus-grid-view gridview > child:selected { box-shadow: inset 0 0 0 1px rgb(205 196 186 / 58%); }
-.nautilus-list-view columnview > listview > row:selected { box-shadow: inset 2px 0 #cdc4ba; }
-.nautilus-image:not(.file-thumbnail) { filter: none; }
-.nautilus-image.file-thumbnail { box-shadow: 0 0 0 1px rgb(205 196 186 / 16%); }
-.nautilus-list-view .numeric { font-family: "JetBrains Mono"; font-size: 0.9em; }
-.nautilus-list-view columnview > header > button { font-size: 0.8em; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; }
-.nautilus-path-button.current-dir label { font-weight: 500; }
+.nautilus-list-view columnview > listview > row:selected,
+.nautilus-list-view columnview > listview > row:selected:hover {
+  background-color: transparent; color: #0b0a09; background-size: 100% 100%;
+}
+.nautilus-list-view columnview > listview > row:selected label { color: #0b0a09; }
+.nautilus-list-view columnview > listview > row:selected .nautilus-image:not(.file-thumbnail) { filter: brightness(0.06); }
+.nautilus-list-view columnview > listview > row:selected button.star { color: #0b0a09; }
+.nautilus-list-view .numeric, .nautilus-list-view .dim-label { font-family: "JetBrains Mono"; font-size: 9pt; }
+.nautilus-list-view columnview > header {
+  background: none; box-shadow: inset 0 -1px rgb(205 196 186 / 10%);
+}
+.nautilus-list-view columnview > header > button {
+  background: none; padding: 8px 6px; color: rgb(205 196 186 / 58%);
+  font-size: 8pt; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase;
+  transition: color 140ms cubic-bezier(.2, .8, .2, 1);
+}
+.nautilus-list-view columnview > header > button:hover { color: #cdc4ba; }
+.nautilus-list-view columnview > header > button > box > sort-indicator { color: #cdc4ba; min-width: 10px; }
+
+/* pictures: warm grey until looked at, as the shell draws covers; a hairline frame, no checkerboard */
+.nautilus-image { filter: none; }
+.nautilus-image.file-thumbnail {
+  background: #0b0a09; box-shadow: 0 0 0 1px rgb(205 196 186 / 16%);
+  filter: grayscale(1) sepia(0.22) brightness(0.96) contrast(1.08);
+  transition: filter 240ms cubic-bezier(.2, .8, .2, 1);
+}
+gridview > child:hover .nautilus-image.file-thumbnail, gridview > child:selected .nautilus-image.file-thumbnail,
+columnview > listview > row:hover .nautilus-image.file-thumbnail,
+columnview > listview > row:selected .nautilus-image.file-thumbnail {
+  filter: grayscale(0) sepia(0) brightness(1) contrast(1);
+}
+
+/* an empty folder, no results: one quiet line in Literata italic, as the shell's empty states */
+.nautilus-window statuspage, .nautilus-file-chooser statuspage { animation: yk-rise 420ms cubic-bezier(.05, .7, .1, 1); }
+.nautilus-window statuspage > scrolledwindow > viewport > box > clamp > box > image.icon,
+.nautilus-file-chooser statuspage > scrolledwindow > viewport > box > clamp > box > image.icon { opacity: 0.22; -gtk-icon-size: 64px; }
+.nautilus-window statuspage .title, .nautilus-file-chooser statuspage .title {
+  font-family: "Literata"; font-style: italic; font-weight: 300; font-size: 19pt; color: rgb(205 196 186 / 72%);
+}
+.nautilus-window statuspage .description, .nautilus-file-chooser statuspage .description { color: rgb(205 196 186 / 46%); }
+.nautilus-window statuspage button.pill, .nautilus-file-chooser statuspage button.pill { border-radius: 0; box-shadow: inset 0 0 0 1px rgb(205 196 186 / 16%); background: none; }
+.nautilus-window statuspage button.pill:hover, .nautilus-file-chooser statuspage button.pill:hover { background-color: rgb(205 196 186 / 5%); }
+
+/* the status line over the corner: a small hairline label in mono */
+.floating-bar {
+  border-radius: 0; padding: 2px 4px; margin: 10px;
+  background-color: #0b0a09; background-image: none; box-shadow: 0 0 0 1px rgb(205 196 186 / 16%);
+  font-family: "JetBrains Mono"; font-size: 8.5pt; color: rgb(205 196 186 / 72%);
+  animation: yk-rise-s 240ms cubic-bezier(.05, .7, .1, 1);
+}
+.floating-bar:backdrop { background-color: #0b0a09; }
+
+/* menus: the shell's panel (grain, hairline, corner ticks); a menu drops open, its items arrive in turn;
+   the item under the pointer is wiped in with bone from the left */
+.nautilus-window popover > contents,
+.nautilus-window popover > arrow, .nautilus-file-chooser popover > arrow {
+  background-color: #0b0a09; border-radius: 0;
+}
+.nautilus-window popover > arrow, .nautilus-file-chooser popover > arrow { border: 1px solid rgb(205 196 186 / 16%); }
+.nautilus-window popover > contents, .nautilus-file-chooser popover > contents { padding: 6px; box-shadow: 0 0 0 1px rgb(205 196 186 / 16%), 0 14px 36px rgb(0 0 0 / 60%); }
+.nautilus-window popover > contents, .nautilus-file-chooser popover > contents,
+.nautilus-window floating-sheet > sheet, .nautilus-file-chooser floating-sheet > sheet {
+  background-image:
+    linear-gradient(#7c7670, #7c7670), linear-gradient(#7c7670, #7c7670),
+    linear-gradient(#7c7670, #7c7670), linear-gradient(#7c7670, #7c7670),
+    linear-gradient(#7c7670, #7c7670), linear-gradient(#7c7670, #7c7670),
+    linear-gradient(#7c7670, #7c7670), linear-gradient(#7c7670, #7c7670),
+    url("grain.png");
+  background-size: 9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px, 256px 256px;
+  background-position: left top, left top, right top, right top, left bottom, left bottom, right bottom, right bottom, left top;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+}
+.nautilus-window popover > contents > *, .nautilus-file-chooser popover > contents > * { animation: yk-drop 240ms cubic-bezier(.05, .7, .1, 1); }
+.nautilus-window popover.menu modelbutton, .nautilus-file-chooser popover.menu modelbutton {
+  min-height: 28px; padding: 0 12px; border-radius: 0; color: rgb(205 196 186 / 86%);
+  animation: yk-in-left 240ms cubic-bezier(.05, .7, .1, 1) backwards;
+}
+/* (GTK marks the item it would act on :selected, the first one as soon as a menu opens: by keys it gets the
+   sidebar's lift and bar, under the pointer the bone) */
+.nautilus-window popover.menu modelbutton:selected { color: #cdc4ba; background-color: rgb(205 196 186 / 7%); box-shadow: inset 2px 0 #cdc4ba; }
+.nautilus-window popover.menu modelbutton:hover, .nautilus-file-chooser popover.menu modelbutton:hover { background-color: transparent; color: #0b0a09; background-size: 100% 100%; box-shadow: none; }
+.nautilus-window popover.menu modelbutton:disabled, .nautilus-file-chooser popover.menu modelbutton:disabled { color: rgb(205 196 186 / 34%); }
+.nautilus-window popover.menu modelbutton accelerator, .nautilus-file-chooser popover.menu modelbutton accelerator {
+  font-family: "JetBrains Mono"; font-size: 8.5pt; color: rgb(205 196 186 / 46%); margin-left: 24px;
+}
+.nautilus-window popover.menu modelbutton:hover accelerator,
+.nautilus-file-chooser popover.menu modelbutton:hover accelerator { color: rgb(11 10 9 / 62%); }
+.nautilus-window popover.menu modelbutton:hover check, .nautilus-file-chooser popover.menu modelbutton:hover check,
+.nautilus-window popover.menu modelbutton:hover radio, .nautilus-file-chooser popover.menu modelbutton:hover radio { color: #0b0a09; box-shadow: inset 0 0 0 1px rgb(11 10 9 / 60%); }
+.nautilus-window popover.menu modelbutton:hover arrow, .nautilus-file-chooser popover.menu modelbutton:hover arrow { color: #0b0a09; }
+.nautilus-window popover.menu modelbutton:nth-child(2), .nautilus-file-chooser popover.menu modelbutton:nth-child(2) { animation-delay: 18ms; }
+.nautilus-window popover.menu modelbutton:nth-child(3), .nautilus-file-chooser popover.menu modelbutton:nth-child(3) { animation-delay: 36ms; }
+.nautilus-window popover.menu modelbutton:nth-child(4), .nautilus-file-chooser popover.menu modelbutton:nth-child(4) { animation-delay: 54ms; }
+.nautilus-window popover.menu modelbutton:nth-child(5), .nautilus-file-chooser popover.menu modelbutton:nth-child(5) { animation-delay: 72ms; }
+.nautilus-window popover.menu modelbutton:nth-child(6), .nautilus-file-chooser popover.menu modelbutton:nth-child(6) { animation-delay: 90ms; }
+.nautilus-window popover.menu modelbutton:nth-child(n+7),
+.nautilus-file-chooser popover.menu modelbutton:nth-child(n+7) { animation-delay: 108ms; }
+.nautilus-window popover.menu separator, .nautilus-file-chooser popover.menu separator { margin: 5px 0; background-color: rgb(205 196 186 / 10%); min-height: 1px; }
+.nautilus-window popover.menu box > label.title, .nautilus-file-chooser popover.menu box > label.title,
+.nautilus-window popover .heading, .nautilus-file-chooser popover .heading {
+  font-size: 8pt; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; color: rgb(205 196 186 / 46%);
+}
+/* the view menu's zoom row and toggles in the menu: hairline buttons */
+.nautilus-window popover button, .nautilus-file-chooser popover button { border-radius: 0; }
+.nautilus-window popover button.circular, .nautilus-file-chooser popover button.circular,
+.nautilus-window popover .linked > button, .nautilus-file-chooser popover .linked > button {
+  background: none; box-shadow: inset 0 0 0 1px rgb(205 196 186 / 16%);
+}
+.nautilus-window popover button.circular:hover, .nautilus-file-chooser popover button.circular:hover,
+.nautilus-window popover .linked > button:hover, .nautilus-file-chooser popover .linked > button:hover { background-color: rgb(205 196 186 / 7%); }
+
+/* tabs: tracked into the toolbar, the open one underlined with a hairline drawn in */
+.nautilus-window tabbar tab, .nautilus-file-chooser tabbar tab {
+  border-radius: 0; color: rgb(205 196 186 / 58%); box-shadow: inset 0 0 #cdc4ba;
+  transition: color 140ms cubic-bezier(.2, .8, .2, 1), box-shadow 240ms cubic-bezier(.05, .7, .1, 1), background-color 140ms cubic-bezier(.2, .8, .2, 1);
+}
+.nautilus-window tabbar tab:hover, .nautilus-file-chooser tabbar tab:hover { color: #cdc4ba; background-color: rgb(205 196 186 / 5%); }
+.nautilus-window tabbar tab:selected, .nautilus-file-chooser tabbar tab:selected { color: #cdc4ba; background-color: rgb(205 196 186 / 7%); box-shadow: inset 0 -2px #cdc4ba; }
+.nautilus-window tabbar tab:selected label, .nautilus-file-chooser tabbar tab:selected label { font-family: "Literata"; font-style: italic; }
+.nautilus-window taboverview card, .nautilus-file-chooser taboverview card { border-radius: 0; }
+
+/* dialogs (Properties, Preferences, rename, conflicts): the shell's sheet with grain and a hairline */
+.nautilus-window floating-sheet > sheet, .nautilus-file-chooser floating-sheet > sheet {
+  border-radius: 0; outline: none; background-color: #0b0a09;
+  box-shadow: 0 0 0 1px rgb(205 196 186 / 16%), 0 18px 48px rgb(0 0 0 / 60%);
+}
+/* the sheet's own header sits on the sheet (its corner ticks stay in view) */
+.nautilus-window floating-sheet headerbar, .nautilus-file-chooser floating-sheet headerbar { background: none; }
+.nautilus-window dialog headerbar .title, .nautilus-file-chooser dialog headerbar .title { font-family: "Literata"; font-weight: 300; font-size: 14pt; }
+.nautilus-properties .title-2, .nautilus-properties .title-3 {
+  font-family: "Literata"; font-style: italic; font-weight: 400;
+}
+.nautilus-properties .image-frame { border-radius: 0; box-shadow: 0 0 0 1px rgb(205 196 186 / 16%); }
+.nautilus-window .boxed-list > row, .nautilus-file-chooser .boxed-list > row { transition: background-color 140ms cubic-bezier(.2, .8, .2, 1); }
+
+/* toasts ("Moved to trash", undo): a hairline label on the panel surface */
+.nautilus-window toast, .nautilus-file-chooser toast {
+  border-radius: 0; background-color: #0b0a09; color: #cdc4ba;
+  box-shadow: 0 0 0 1px rgb(205 196 186 / 16%), 0 10px 28px rgb(0 0 0 / 60%);
+}
+.nautilus-window toast button, .nautilus-file-chooser toast button { border-radius: 0; }
+
+/* file operations: the progress pie and its rows in bone, square */
+.nautilus-progress-indicator menubutton > button { border-radius: 0; }
+.nautilus-progress-indicator.needs-attention > menubutton > button { animation: yk-bar 1.2s cubic-bezier(.05, .7, .1, 1); }
+
+/* scrollbars: a hairline that widens under the pointer */
+.nautilus-window scrollbar slider, .nautilus-file-chooser scrollbar slider {
+  border-radius: 0; min-width: 2px; min-height: 2px; background-color: rgb(205 196 186 / 34%);
+  transition: min-width 140ms cubic-bezier(.2, .8, .2, 1), min-height 140ms cubic-bezier(.2, .8, .2, 1), background-color 140ms cubic-bezier(.2, .8, .2, 1);
+}
+.nautilus-window scrollbar.hovering slider, .nautilus-file-chooser scrollbar.hovering slider,
+.nautilus-window scrollbar slider:hover, .nautilus-file-chooser scrollbar slider:hover { min-width: 6px; min-height: 6px; background-color: rgb(205 196 186 / 60%); }
+.nautilus-window scrollbar slider:active, .nautilus-file-chooser scrollbar slider:active { background-color: #cdc4ba; }
+
+/* tooltips: small bone labels, as everywhere in Yohaku */
+tooltip { background-color: #cdc4ba; color: #0b0a09; box-shadow: none; border-radius: 0; padding: 3px 7px; }
+tooltip > * { animation: yk-fade 140ms cubic-bezier(.2, .8, .2, 1); }
 
 /* Share Screen (xdg-desktop-portal-gnome 51: screencastdialog.ui, screencastwidget.ui), laid out as the shell's
    control centre: one sheet, its parts told apart by hairlines that run edge to edge, the chosen part filled
