@@ -33,9 +33,10 @@ Lazy {
         property Region passThrough: Region {}
 
         readonly property int limit: 50
-        // a short screen (or a large scale) shows fewer rows and a smaller icon, so the whole panel fits
-        readonly property real bodyRoom: height - Theme.px(48 + 96 + 52 + 48)
-        readonly property int visibleRows: Math.max(3, Math.min(7, Math.floor((bodyRoom - Theme.s2 * 2) / Theme.px(64))))
+        // the panel has one height whatever is shown: nine rows tall (lower than Settings), fewer on a short
+        // screen (or at a large scale), so the whole panel fits; the body is exactly that many rows
+        readonly property int visibleRows: Math.max(3, Math.min(9, Math.floor((height - Theme.px(64 + 48 + 96 + 52) - Theme.s2 * 2) / Theme.px(64))))
+        readonly property real bodyH: visibleRows * Theme.px(64) + Theme.s2 * 2
         property int tab: 0                       // 0 apps · 1 windows
         property var apps: []
         property var windows: []
@@ -186,7 +187,8 @@ Lazy {
             width: Math.min(Theme.px(1240), parent.width - Theme.px(48))   // a small screen (or a large scale) narrows it
             height: col.implicitHeight
             x: Math.round((parent.width - width) / 2)
-            y: Math.max(Theme.px(24), Math.min(Theme.px(220), parent.height - height - Theme.px(24))) + (panel.gone ? Theme.px(10) : 0)
+            // centred on the screen like Settings
+            y: Math.max(Theme.px(24), Math.round((parent.height - height) / 2)) + (panel.gone ? Theme.px(10) : 0)
             opacity: panel.gone ? 0 : 1
             Behavior on y { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: panel.out ? Theme.easeOut : Theme.easeEmph } }
             Behavior on opacity { NumberAnimation { duration: Theme.mBase; easing.type: Easing.OutCubic } }
@@ -295,7 +297,7 @@ Lazy {
                 // body: the rows on the left, the selected item on the right
                 Item {
                     width: parent.width
-                    height: Math.max(leftCol.implicitHeight, preview.implicitHeight)
+                    height: win.bodyH
 
                     Column {
                         id: leftCol
@@ -352,7 +354,8 @@ Lazy {
                             currentIndex: win.sel
                             highlightMoveDuration: 0
                             highlightFollowsCurrentItem: true
-                            preferredHighlightBegin: 0; preferredHighlightEnd: height - topMargin - bottomMargin
+                            // the range is in view space, where the rows start below topMargin: a fully shown row is inside it
+                            preferredHighlightBegin: topMargin; preferredHighlightEnd: height - bottomMargin
                             highlightRangeMode: ListView.ApplyRange
                             Behavior on height { NumberAnimation { duration: Theme.mBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
@@ -375,7 +378,11 @@ Lazy {
                                     // rows slide under a still pointer, and those must not steal the selection
                                     onPositionChanged: m => {
                                         const p = mapToItem(null, m.x, m.y);
-                                        if (win.pointer && (p.x !== win.pointer.x || p.y !== win.pointer.y)) win.sel = row.index;
+                                        // and only a row shown whole: one peeking past the edge would scroll the list
+                                        // under the pointer, and the next row would peek in its place
+                                        const top = row.y - list.contentY, whole = top >= list.topMargin - 0.5
+                                                    && top + row.height <= list.height - list.bottomMargin + 0.5;
+                                        if (whole && win.pointer && (p.x !== win.pointer.x || p.y !== win.pointer.y)) win.sel = row.index;
                                         win.pointer = p;
                                     }
                                     onClicked: { win.sel = row.index; win.accept(false); }
@@ -425,7 +432,7 @@ Lazy {
 
                     Preview {
                         id: preview
-                        maxHeight: win.bodyRoom
+                        height: win.bodyH
                         x: leftCol.width + 1
                         width: parent.width - x
                         row: win.actions ? null : win.rows[win.sel] || null

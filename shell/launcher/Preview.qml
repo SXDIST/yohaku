@@ -14,11 +14,19 @@ Item {
     property real calc: NaN
     property int uses: 0
     property real last: 0
-    property real maxHeight: Infinity        // the icon's field shrinks (down to a point) to keep the whole within it
 
     readonly property bool isCalc: !!row && row.kind === "calc"
     readonly property bool isWindow: !!item && item.kind === "window"
-    implicitHeight: body.implicitHeight + Theme.px(34 + 30)
+    // the height is the launcher's (fixed); the icon's field takes what the fullest item (a one-line name,
+    // a two-line description, four facts, two action rows) leaves, so it keeps one size from item to item
+    FontMetrics { id: fmName; font.family: Theme.fDisplay; font.pixelSize: Theme.px(38); font.weight: Font.Light }
+    FontMetrics { id: fmDesc; font.family: Theme.fDisplay; font.pixelSize: Theme.px(17); font.weight: Font.Light; font.italic: true }
+    FontMetrics { id: fmFact; font.family: Theme.fMono; font.pixelSize: Theme.px(12) }
+    readonly property real fullRest: Math.ceil(Theme.px(28 + 24)          // padding above and below
+        + Theme.px(22) + fmName.height                                    // gap under the field, the name
+        + Theme.px(8) + 2 * fmDesc.height                                 // the description
+        + Theme.px(18) + 4 * fmFact.height + 3 * Theme.px(8)              // the facts
+        + Theme.px(20) + 1 + Theme.px(14) + 2 * Theme.px(26) + Theme.px(4))   // the actions
 
     // the reveal restarts whenever another item is shown
     readonly property string key: isCalc ? "calc" : (item ? item.key : "")
@@ -44,30 +52,23 @@ Item {
         const it = item;
         if (!it) return [];
         if (it.kind === "window") return [["Go to window", "↵"]];
-        const out = [["Open", "↵"]];
-        if (it.openOn) out.push(["Go to its window", ""]);
-        const a = it.entry.actions || [];
-        for (let i = 0; i < a.length && out.length < 4; i++) out.push([a[i].name, ""]);
-        if (out.length > 1) out[1][1] = "⇥";            // Tab lists them all
-        return out;
+        // Enter, and what Tab lists, on one line
+        const more = it.openOn ? ["Go to its window"] : [];
+        for (const a of it.entry.actions || []) more.push(a.name);
+        return more.length ? [["Open", "↵"], [more.join("  ·  "), "⇥"]] : [["Open", "↵"]];
     }
 
     Column {
         id: body
-        x: Theme.px(40); y: Theme.px(34)
+        x: Theme.px(40); y: Theme.px(28)
         width: parent.width - Theme.px(80)
 
         // the field: faint dot grid, the icon in dots, corner ticks
         Item {
             id: field
             anchors.horizontalCenter: parent.horizontalCenter
-            // the rest of the side: everything but this field (summed apart, so the size does not depend on itself)
-            readonly property real rest: {
-                let h = Theme.px(34 + 30);
-                for (const c of body.children) if (c !== field && c.visible) h += c.height;
-                return h;
-            }
-            width: Math.round(Math.max(Theme.px(120), Math.min(Theme.px(300), root.maxHeight - rest))); height: width
+            // sized against the fullest item, not the shown one, so it keeps one size from item to item
+            width: Math.round(Math.max(Theme.px(64), Math.min(Theme.px(300), root.height - root.fullRest))); height: width
             AppIcon {
                 anchors.fill: parent
                 dots: true; cells: 50; inset: 0.1
@@ -86,19 +87,19 @@ Item {
             }
             Ticks { color: Theme.ink3 }
         }
-        Item { width: 1; height: Theme.px(30) }
+        Item { width: 1; height: Theme.px(22) }
 
         Text {
             width: parent.width
             text: root.isCalc ? "= " + root.calc : (root.item ? root.item.name : "")
-            wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+            elide: Text.ElideRight
             color: Theme.ink
             font.family: Theme.fDisplay; font.pixelSize: Theme.px(38); font.weight: Font.Light
             font.letterSpacing: -Theme.px(38) * 0.01
         }
         Text {
             width: parent.width
-            topPadding: Theme.px(10)
+            topPadding: Theme.px(8)
             visible: text !== ""
             text: root.isCalc ? "Arithmetic in the query line"
                 : !root.item ? "" : root.isWindow ? (root.item.app || "") : (root.item.comment || root.item.generic || "")
@@ -109,8 +110,8 @@ Item {
 
         Grid {
             visible: root.facts.length > 0
-            topPadding: Theme.px(24)
-            columns: 2; rowSpacing: Theme.px(9); columnSpacing: 0
+            topPadding: Theme.px(18)
+            columns: 2; rowSpacing: Theme.px(8); columnSpacing: 0
             Repeater {
                 model: root.facts.length * 2
                 Text {
@@ -126,10 +127,10 @@ Item {
             }
         }
 
-        Item { width: 1; height: Theme.px(28); visible: root.acts.length > 0 }
+        Item { width: 1; height: Theme.px(20); visible: root.acts.length > 0 }
         Rectangle { width: parent.width; height: 1; color: Theme.ink4; visible: root.acts.length > 0 }
         Column {
-            topPadding: Theme.px(18)
+            topPadding: Theme.px(14)
             width: parent.width
             spacing: Theme.px(4)
             Repeater {
