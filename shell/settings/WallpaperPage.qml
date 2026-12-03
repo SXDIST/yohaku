@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs
 import qs.components
 import qs.services
+import qs.wallpaper
 
 // The Wallpaper page: what it is now, a picture to make it from, and how. Any change remakes it (services/Wall,
 // half a second after the last one) and the new one fades in; Ctrl Z works as anywhere. Super+W chooses among
@@ -23,7 +24,8 @@ Column {
         onRunningChanged: Ui.picking = running
         command: ["zenity", "--file-selection", "--title=Choose a picture",
                   "--file-filter=Pictures | *.png *.jpg *.jpeg *.webp *.avif *.bmp *.tif *.tiff *.gif", "--file-filter=All files | *"]
-        stdout: StdioCollector { onStreamFinished: { const p = text.trim(); if (p) Edits.set("wallSource", p, "Picture"); } }
+        // a picture chosen while the eye is up is wanted on the desktop: drawn in dots
+        stdout: StdioCollector { onStreamFinished: { const p = text.trim(); if (p) Edits.setMany(Prefs.wallEye ? { wallSource: p, wallMode: "dots" } : { wallSource: p }, "Picture"); } }
     }
     Process {
         id: folderChooser
@@ -41,9 +43,25 @@ Column {
             width: Math.min(parent.width, Theme.px(640)); height: width * root.target.height / root.target.width
             color: Theme.bg; border.width: 1; border.color: Theme.ink4
             clip: true
+            // the live eye, alive here too: it follows the pointer over the preview and blinks at a click
+            Loader {
+                anchors.fill: parent; anchors.margins: 1
+                active: Prefs.wallEye
+                sourceComponent: Eye {
+                    id: small
+                    alive: true
+                    dpr: small.Window.window ? small.Window.window.devicePixelRatio : 1
+                    pitch: 3
+                    hasTarget: look.hovered
+                    target: look.point.position
+                    HoverHandler { id: look }
+                    TapHandler { onTapped: small.blink() }
+                }
+            }
             Image {
                 anchors.fill: parent; anchors.margins: 1
-                source: Prefs.wallUrl
+                visible: !Prefs.wallEye
+                source: Prefs.wallEye ? "" : Prefs.wallUrl
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true; cache: false
                 // shrunk ~2.0x (not exactly), nearest filtering beats against the dot grid into light and dark
@@ -60,7 +78,7 @@ Column {
             // a click on it chooses another picture
             Rectangle {
                 anchors.fill: parent; color: Theme.scrim
-                opacity: prevHit.containsMouse && !root.making ? 0.8 : 0
+                opacity: prevHit.containsMouse && !root.making && !Prefs.wallEye ? 0.8 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.mFast } }
                 Row {
                     anchors.centerIn: parent; spacing: Theme.px(10)
@@ -70,7 +88,7 @@ Column {
             }
             Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: prevHit.containsMouse ? Theme.ink2 : Theme.ink4
                 Behavior on border.color { ColorAnimation { duration: Theme.mFast } } }
-            MouseArea { id: prevHit; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !chooser.running; onClicked: chooser.running = true }
+            MouseArea { id: prevHit; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; enabled: !chooser.running && !Prefs.wallEye; onClicked: chooser.running = true }
         }
         Column {
             x: preview.width + Theme.px(32)
@@ -126,15 +144,15 @@ Column {
         width: parent.width
         number: 1
         group: ({ title: "Style", rows: [
-            { t: "seg", key: "wallMode", title: "Drawn as", sub: "Dots and letters are bone ink on black; a photo stays as it is",
-              opts: [["dots", "Dots"], ["ascii", "Letters"], ["photo", "Photo"]] },
+            { t: "seg", key: "wallMode", title: "Drawn as", sub: "The eye is ours and alive: it watches the pointer and blinks at a click on the desktop. Dots and letters are a picture in bone ink; a photo stays as it is",
+              opts: [["eye", "Eye"], ["dots", "Dots"], ["ascii", "Letters"], ["photo", "Photo"]] },
             { t: "seg", key: "wallPlace", title: "Placement", sub: "On one side leaves an empty margin on the other",
-              opts: [["right", "Right"], ["left", "Left"], ["fill", "Fill"], ["fit", "Fit"]], when: P => P.wallMode !== "photo" },
+              opts: [["right", "Right"], ["left", "Left"], ["fill", "Fill"], ["fit", "Fit"]], when: P => P.wallMode !== "photo" && P.wallMode !== "eye" },
             { t: "slider", key: "wallInk", title: "Ink", sub: "How bright the dots or letters are", min: 0.2, max: 1, step: 0.02,
               fmt: v => Math.round(v * 100) + "%", when: P => P.wallMode !== "photo" },
             { t: "seg", key: "wallInvert", title: "Negative", sub: "Auto turns bright pictures over, so black stays the ground",
-              opts: [["auto", "Auto"], ["on", "On"], ["off", "Off"]], when: P => P.wallMode !== "photo" },
-            { t: "note", title: "Choose a picture first: the bundled wallpaper is made already.", when: P => !P.wallSource },
+              opts: [["auto", "Auto"], ["on", "On"], ["off", "Off"]], when: P => P.wallMode !== "photo" && P.wallMode !== "eye" },
+            { t: "note", title: "Choose a picture first: the bundled wallpaper is made already.", when: P => !P.wallSource && P.wallMode !== "eye" },
         ] })
     }
 }

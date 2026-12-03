@@ -76,6 +76,11 @@ and the bands over the live spectrum.
 
 ### 壁 &nbsp;Wallpaper
 
+The wallpaper of a fresh install is ours and alive: an eye drawn in the shell's dots, with a red iris. It
+watches the pointer over the desktop and the bar, on every screen, blinks now and then by itself, glances
+aside when nothing has moved for a while, and blinks when you click the desktop. It is worked out on the
+graphics card each frame it moves and costs nothing while it is still. Settings → Wallpaper → Eye brings it back.
+
 Super+W opens a folder of pictures as dot thumbnails, the chosen one at the side exactly as it will look on
 your screen. Tab turns the style: **dots**, **letters**, or the photo as it is; then placement, a negative and
 how much ink. Enter, and the desktop takes it.
@@ -250,8 +255,8 @@ yohaku help
 is left out rather than greyed.
 
 - **Look**: size, motion and its speed, high contrast, film grain; fonts of the shell and of apps (with
-  smoothing and hinting); wallpaper (dots, letters or the photo, placement, negative, ink, the chooser's
-  folder); the bar (each item, position, clock format, weather, which screens); the lock screen;
+  smoothing and hinting); wallpaper (the live eye, or a picture as dots, letters or the photo; placement,
+  negative, ink, the chooser's folder); the bar (each item, position, clock format, weather, which screens); the lock screen;
   notifications (position, sound, history, per app: shown, quiet or off).
 - **Devices**: displays (arrangement by dragging, resolution, refresh rate, scale, rotation, flipping, VRR,
   brightness over DDC/CI or the backlight, the main screen, night light); sound; keyboard (layouts with

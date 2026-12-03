@@ -8,6 +8,7 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | Part | Lives | Cost |
 |---|---|---|
 | Wallpaper, bar (per output) | always | ~155 MB Pss for the whole process at idle |
+| Live eye (the wallpaper's Eye style) | while chosen | one more clear window per output that hears the pointer (~+12 MB RSS); frames only while it moves or blinks (a blink every 3–9 s: ~20 frames of one quad); no CPU change measurable at rest |
 | Launcher | while open | +29 MB while open; ~+12 MB stays after the first close (compiled QML, icons). The app list is read at idle 2 s after start (no measurable cost), so the first open takes one frame (~65 ms), not ~0.5 s |
 | OSD | ~1.5 s after a change | +7 MB while visible |
 | Notification cards | while a card is shown | one small window |
@@ -61,7 +62,7 @@ components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label,
                      IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
                      icon in bone, or as dots), Scroll / ScrollList (+ SmoothWheel: see Scrolling below), Unwrite
                      (a caret backspaces any Text away, wrapped or elided: the notifications column's Clear)
-shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), wallswap.frag (the desktop wallpaper changing), icon.frag (app icons), fade.frag; .qsb built by
+shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag (covers, wallpaper thumbnails), wallswap.frag (the desktop wallpaper changing), eye.frag (the live eye), icon.frag (app icons), fade.frag; .qsb built by
                      scripts/build-shaders.sh
 services/NiriConf    what niri gets from Settings → ~/.local/state/yohaku/niri.kdl (see Settings below)
 services/binds.js    the shortcuts Settings can change, as niri/config.kdl binds them
@@ -150,7 +151,14 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   through, so Super Q can be taken. Esc cancels, Backspace clears; a key another action had moves here (that
   one is left without a key). Letters and digits are named by their place, so a Russian layout or Shift gives
   `Mod+Shift+1`, as niri wants. Media keys only show.
-- **Wallpaper**: a picture (zenity file chooser), drawn as dots, letters or the photo itself; placement, ink,
+- **Wallpaper**: the live eye (the default: `wallpaper/Eye` + `shaders/eye.frag`, all procedural; a sphere whose
+  iris turns towards the pointer as if it stood 0.7 of the screen's height in front, on a critically damped
+  spring; lids that meet in a third of a second for a blink; four ink levels through the ordered dither, 5 px
+  dots with a 1 px gap on a 1440 px screen). niri gives no pointer to a surface placed within the backdrop, so a
+  clear window on the background layer (`yohaku-wallpaper-eye`, only in this style) hears it and passes it on
+  as `Wall.gaze`, in global px, so every output's eye looks the same way; the bar passes it on too. A click
+  there is `Wall.blink()`. The lock screen and this page's preview show it alive as well.
+  Or a picture (zenity file chooser), drawn as dots, letters or the photo itself; placement, ink,
   negative. Any change remakes it with `scripts/yohaku-wall` half a second later (`--grid`: dots stay at the
   dot grid, 1280×720 in shaded 2 px dots, ~150 KB). A photo is decoded at screen size. The lock screen uses the same.
   The file's name carries a hash of what it was made from, so a shell that starts or reloads does not make it again.

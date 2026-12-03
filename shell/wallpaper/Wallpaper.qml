@@ -12,6 +12,8 @@ import qs.services
 // such an image: Qt would then upscale it on the CPU. A photo (Settings → Wallpaper → Photo) is the opposite. Grain is a separate tiled layer, not baked in.
 // A new wallpaper comes down the screen as a dithered curtain over the old one (shaders/wallswap.frag): two
 // images take turns, the next one loads unseen and the old one is let go when the curtain is down.
+// The live eye (wallpaper/Eye, Prefs.wallEye) is drawn over them instead: it fades in, then the pictures are let
+// go; it follows the pointer over the desktop of any output (Wall.gaze) and blinks at a click there.
 PanelWindow {
     id: w
     anchors { top: true; bottom: true; left: true; right: true }
@@ -26,11 +28,14 @@ PanelWindow {
     readonly property bool turning: turn.running
     function img(i) { return i === 0 ? a : b; }
 
-    readonly property string want: Prefs.wallUrl
+    // the eye covers the screen: the pictures under it can go
+    readonly property bool eyeOver: eyeLoader.item !== null && eyeLoader.item.opacity === 1
+    readonly property string want: eyeOver ? "" : Prefs.wallUrl
     onWantChanged: take()
     Component.onCompleted: { a.photo = Prefs.wallPhoto; a.source = want; }
     function take() {
         if (turn.running) turn.complete();
+        if (!want) { a.source = ""; b.source = ""; return; }
         const now = img(cur), next = img(1 - cur);
         if (String(now.source) === want) { next.source = ""; return; }
         if (String(next.source) === want && next.status === Image.Ready) { swap(); return; }
@@ -78,6 +83,47 @@ PanelWindow {
         property real has0: was.status === Image.Ready ? 1 : 0
         property real has1: now.status === Image.Ready ? 1 : 0
         fragmentShader: Qt.resolvedUrl("../shaders/wallswap.frag.qsb")
+    }
+
+    // kept while it fades out over the picture coming back
+    property bool eyeHold: false
+    Connections { target: Prefs; function onWallEyeChanged() { if (!Prefs.wallEye) w.eyeHold = true; } }
+    Loader {
+        id: eyeLoader
+        anchors.fill: parent
+        active: Prefs.wallEye || w.eyeHold
+        sourceComponent: Eye {
+            id: eye
+            alive: true
+            dpr: w.dpr
+            hasTarget: Wall.gazeSeen
+            target: Qt.point(Wall.gazeX - (w.screen ? w.screen.x : 0), Wall.gazeY - (w.screen ? w.screen.y : 0))
+            opacity: 0
+            Component.onCompleted: opacity = Qt.binding(() => Prefs.wallEye ? 1 : 0)
+            Behavior on opacity { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.OutCubic } }
+            onOpacityChanged: if (opacity === 0 && !Prefs.wallEye) w.eyeHold = false
+            Connections { target: Wall; function onBlink() { eye.blink(); } }
+        }
+    }
+    // the pointer over the desktop: where the eye looks; a click blinks it. niri gives no pointer to a surface
+    // placed within the backdrop, so a clear window of its own on the same layer hears it (only for the eye)
+    LazyLoader {
+        active: Prefs.wallEye
+        PanelWindow {
+            screen: w.screen
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            color: "transparent"
+            WlrLayershell.layer: WlrLayer.Background
+            WlrLayershell.namespace: "yohaku-wallpaper-eye"
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton
+                onPositionChanged: m => Wall.gaze(m.x + (w.screen ? w.screen.x : 0), m.y + (w.screen ? w.screen.y : 0))
+                onPressed: Wall.blink()
+            }
+        }
     }
     Grain {}
 }

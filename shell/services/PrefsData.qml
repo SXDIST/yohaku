@@ -61,7 +61,7 @@ JsonAdapter {
     property int volMax: 100
 
     property string wallSource: ""
-    property string wallMode: "dots"
+    property string wallMode: "eye"
     property string wallPlace: "right"
     property real wallInk: 0.48
     property string wallInvert: "auto"

@@ -85,7 +85,7 @@ Singleton {
 
     // wallpaper
     property alias wallSource: adapter.wallSource        // the picture it is made from ("" = the bundled one)
-    property alias wallMode: adapter.wallMode            // "dots" · "ascii" · "photo"
+    property alias wallMode: adapter.wallMode            // "eye" (live, drawn by the shell) · "dots" · "ascii" · "photo"
     property alias wallPlace: adapter.wallPlace          // "right" · "left" · "fill" · "fit"
     property alias wallInk: adapter.wallInk              // 0..1, how bright the ink is
     property alias wallInvert: adapter.wallInvert        // "auto" · "on" · "off"
@@ -101,6 +101,7 @@ Singleton {
         return base ? base + encodeURIComponent(q) : "";
     }
     readonly property bool wallPhoto: wallMode === "photo" && wallSource !== ""
+    readonly property bool wallEye: wallMode === "eye"
     readonly property string wallUrl: wallPhoto ? "file://" + wallSource
         : wallFile ? "file://" + wallFile : Qt.resolvedUrl("../assets/wall.png")
 

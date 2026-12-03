@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import qs
 import qs.components
 import qs.services
+import qs.wallpaper
 
 // The lock screen of one output: the wallpaper dimmed from the left, a large serif clock, the date,
 // what is playing, and one password line. Type anywhere; Enter checks, Esc clears.
@@ -39,9 +40,23 @@ WlSessionLockSurface {
         Component.onCompleted: opacity = Qt.binding(() => surface.session.leaving ? 0 : 1)
         Behavior on opacity { NumberAnimation { duration: surface.session.leaving ? Theme.mBase : Theme.mSlow; easing.type: Easing.OutCubic } }
 
+        // the live eye stays awake behind the clock: it watches the pointer here too
+        Loader {
+            anchors.fill: parent
+            active: Prefs.wallEye
+            sourceComponent: Eye {
+                id: lockEye
+                alive: true
+                dpr: lockEye.Window.window ? lockEye.Window.window.devicePixelRatio : 1
+                hasTarget: lockLook.hovered
+                target: lockLook.point.position
+                HoverHandler { id: lockLook }
+            }
+        }
         Image {
             anchors.fill: parent
-            source: Prefs.wallUrl
+            visible: !Prefs.wallEye
+            source: Prefs.wallEye ? "" : Prefs.wallUrl
             fillMode: Image.PreserveAspectCrop
             smooth: Prefs.wallPhoto
             sourceSize: Prefs.wallPhoto ? Qt.size(width, height) : undefined
