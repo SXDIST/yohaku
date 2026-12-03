@@ -17,8 +17,8 @@ ShaderEffect {
     property bool hasTarget: false
     property bool alive: false
     property real dpr: 1
-    // device px from one dot to the next; the wallpaper's dots are 5 px on a 1440 px tall screen, 4 lit + 1 gap
-    property real pitch: Math.max(3, Math.round(5 * height * dpr / 1440))
+    // device px from one dot to the next: 2 on a 1440 px tall screen, no gap, so the dots read as a fine texture
+    property real pitch: Math.max(1, Math.round(2 * height * dpr / 1440))
 
     readonly property real depth: height * 0.7
     // the eye's resting state
@@ -30,9 +30,9 @@ ShaderEffect {
     // what the shader reads
     property vector2d size: Qt.vector2d(width * dpr, height * dpr)
     property real cell: pitch
-    property real dotSize: pitch - 1
-    property vector2d centre: Qt.vector2d(0.5, 0.5)
-    property real span: 2.0
+    property real dotSize: pitch
+    property vector2d centre: Qt.vector2d(0.5, 0.54)
+    property real span: 2.3
     property vector2d look: Qt.vector2d(lookX, lookY)
     property real open: openness
     property real pupil: pupilNow
@@ -67,8 +67,9 @@ ShaderEffect {
             near = Math.exp(-Math.hypot(dx, dy) / (height * 0.3));
         }
         if (moved && (_glanceX || _glanceY)) { _glanceX = 0; _glanceY = 0; glanceBack.stop(); }
-        _tx = Math.max(-0.56, Math.min(0.56, tx + _glanceX));
-        _ty = Math.max(-0.22, Math.min(0.34, ty + _glanceY));
+        // the iris is big: it may only go so far before the lids hide it
+        _tx = Math.max(-0.5, Math.min(0.5, tx + _glanceX));
+        _ty = Math.max(-0.12, Math.min(0.18, ty + _glanceY));
         // wider when the pointer comes close, as if it looked harder
         _pupil = 0.3 + 0.45 * near;
         if (moved && alive) idle.restart();
@@ -148,8 +149,8 @@ ShaderEffect {
         running: eye.alive && Theme._m > 0
         interval: 9000
         onTriggered: {
-            eye._glanceX = (Math.random() - 0.5) * 0.8;
-            eye._glanceY = (Math.random() - 0.5) * 0.35;
+            eye._glanceX = (Math.random() - 0.5) * 0.7;
+            eye._glanceY = (Math.random() - 0.5) * 0.2;
             eye.aim(false);
             glanceBack.interval = 900 + Math.random() * 1600;
             glanceBack.restart();

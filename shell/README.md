@@ -151,10 +151,11 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   through, so Super Q can be taken. Esc cancels, Backspace clears; a key another action had moves here (that
   one is left without a key). Letters and digits are named by their place, so a Russian layout or Shift gives
   `Mod+Shift+1`, as niri wants. Media keys only show.
-- **Wallpaper**: the live eye (the default: `wallpaper/Eye` + `shaders/eye.frag`, all procedural; a sphere whose
-  iris turns towards the pointer as if it stood 0.7 of the screen's height in front, on a critically damped
-  spring; lids that meet in a third of a second for a blink; four ink levels through the ordered dither, 5 px
-  dots with a 1 px gap on a 1440 px screen). niri gives no pointer to a surface placed within the backdrop, so a
+- **Wallpaper**: the live eye (the default: `wallpaper/Eye` + `shaders/eye.frag`, all procedural, drawn
+  anime-like: line art on black, a tall iris with a dark top, a light crescent and drawn highlights; a sphere
+  whose iris turns towards the pointer as if it stood 0.7 of the screen's height in front, on a critically damped
+  spring; the upper lid comes down to the lower one in a third of a second, so a shut eye is the lash line's
+  downward arc; twelve ink levels through the ordered dither on 2 px dots without a gap at 1440 px, read as tone). niri gives no pointer to a surface placed within the backdrop, so a
   clear window on the background layer (`yohaku-wallpaper-eye`, only in this style) hears it and passes it on
   as `Wall.gaze`, in global px, so every output's eye looks the same way; the bar passes it on too. A click
   there is `Wall.blink()`. The lock screen and this page's preview show it alive as well.

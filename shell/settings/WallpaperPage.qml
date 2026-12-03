@@ -51,7 +51,7 @@ Column {
                     id: small
                     alive: true
                     dpr: small.Window.window ? small.Window.window.devicePixelRatio : 1
-                    pitch: 3
+                    pitch: 1
                     hasTarget: look.hovered
                     target: look.point.position
                     HoverHandler { id: look }

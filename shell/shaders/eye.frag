@@ -1,11 +1,13 @@
 #version 440
-// The live eye wallpaper (wallpaper/Eye): an eye drawn as the wallpaper's dots, worked out per dot in one quad.
-// Everything is procedural: the eyeball is a sphere seen from the front, so the iris and pupil are the parts of
-// it within an angle of where it looks (`look`), and squash into ellipses on their own as it turns; the lids
-// are two curves that meet when `open` falls to 0; the skin round them is folds and wrinkles from noise.
-// Each dot's tone goes through the shell's ordered dither in a few ink levels, as scripts/yohaku-wall draws a
-// picture's dots; the iris and the veins take the signal colour, everything else is bone.
-// The eye is `span` of the screen's height tall in its units: (0,0) its middle, y up.
+// The live eye wallpaper (wallpaper/Eye): a drawn, anime-like eye in bone line art on black, worked out per
+// dot in one quad. Everything is procedural. The eyeball is a sphere seen from the front: the iris is the part
+// of it round where it looks (`look`), a tall oval with a dark top and a light lower crescent, a ring at its edge
+// and the drawn highlights on it, so it slides and squashes as it turns. The lids are two curves that meet in a
+// downward arc when `open` falls to 0; the lash line rides the upper one, with a wing and single lashes at the
+// outer corner; a crease, a lower line and a thin brow complete it.
+// Each dot's tone goes through the ordered dither in many levels on a fine grid, so the dots read as a
+// texture, not as pixels; the iris takes the signal colour, lighter below, everything else is bone.
+// Eye units: (0,0) the eye's middle, y up; the screen's height is `span` of them.
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 
@@ -35,22 +37,25 @@ float noise(vec2 p) {
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float fbm(vec2 p) {
-    float v = 0.0, a = 0.5;
-    for (int k = 0; k < 4; k++) { v += a * noise(p); p = p * 2.03 + vec2(17.1, 9.7); a *= 0.5; }
-    return v;
-}
 
-// the lids: heights over x (t = -1 .. 1 across the opening)
-const float HALF = 1.05;     // half the opening's width
-float upperLid(float t) {
-    float s = clamp(1.0 - t * t, 0.0, 1.0);
-    // higher towards the nose (left), as a right eye seen from the front
-    return 0.56 * pow(s, 0.75) * (1.0 - 0.12 * t) - 0.04;
-}
-float lowerLid(float t) {
-    float s = clamp(1.0 - t * t, 0.0, 1.0);
-    return -0.36 * pow(s, 0.9) * (1.0 + 0.08 * t) - 0.04;
+const float HALF = 1.0;      // half the opening's width; the nose is to the left, the wing to the right
+float upperLid(float t) { float s = max(1.0 - t * t, 0.0); return 0.5 * pow(s, 0.5) * (1.0 + 0.1 * t) + 0.03 * t; }
+float lowerLid(float t) { float s = max(1.0 - t * t, 0.0); return -0.34 * pow(s, 0.85) * (1.0 - 0.12 * t) + 0.03 * t; }
+float shutLid(float t) { return 0.85 * lowerLid(t) - 0.01; }  // where the lids meet when shut: a downward arc, low
+
+// a soft line: 1 on it, 0 a `soft` beyond its half width `w`
+float line(float d, float w, float soft) { return 1.0 - smoothstep(w, w + soft, abs(d)); }
+
+// a tapering, bending stroke from `b` along angle `a` (radians from straight up, + leans right)
+float stroke(vec2 p, vec2 b, float a, float len, float w, float bend, float soft) {
+    vec2 dir = vec2(sin(a), cos(a)), nrm = vec2(dir.y, -dir.x);
+    vec2 q = p - b;
+    float l = dot(q, dir);
+    if (l < -w || l > len) return 0.0;
+    float k = clamp(l / len, 0.0, 1.0);
+    float off = dot(q, nrm) - bend * len * k * k;   // curls to the right of its direction
+    float wid = w * (1.0 - k * 0.9);
+    return 1.0 - smoothstep(wid, wid + soft, abs(off));
 }
 
 void main() {
@@ -58,126 +63,135 @@ void main() {
     vec2 c = floor(dpx / cell);
     vec2 inCell = dpx - c * cell;
     if (inCell.x >= dotSize || inCell.y >= dotSize) { fragColor = vec4(0.0, 0.0, 0.0, qt_Opacity); return; }
-    vec2 q = (c + 0.5) * cell;                          // the dot's middle
-    vec2 p = (q - centre * size) / size.y * span;       // eye units
+    vec2 q = (c + 0.5) * cell;
+    vec2 p = (q - centre * size) / size.y * span;
     p.y = -p.y;
+    float px = span / size.y * cell;                    // one dot, in eye units: the lines' softness
 
     float t = p.x / HALF;
-    float gl = look.y * 0.18;                           // the upper lid follows the gaze up and down
-    float shut = -0.06 - 0.03 * (1.0 - t * t);          // where the lids meet when shut
-    float up0 = upperLid(t) + gl * clamp(1.0 - t * t, 0.0, 1.0);
-    float lo0 = lowerLid(t) + 0.5 * gl * clamp(1.0 - t * t, 0.0, 1.0);
+    float tc = clamp(t, -1.0, 1.0);
     float o = clamp(open, 0.0, 1.0);
-    float up = mix(shut, up0, o);
-    float lo = mix(shut, lo0, mix(0.6, 1.0, o));
+    float lift = look.y * 0.25;                         // the upper lid follows the gaze up and down
+    float gl = lift * max(1.0 - t * t, 0.0);
+    float up = mix(shutLid(tc), upperLid(tc) + gl, o);
+    float lo = mix(shutLid(tc) - 0.004, lowerLid(tc) + 0.3 * gl, smoothstep(0.0, 0.2, o));
+    float slope = (upperLid(clamp(tc + 0.01, -1.0, 1.0)) - upperLid(clamp(tc - 0.01, -1.0, 1.0))) / 0.02 * o;
+    float above = (p.y - up) / sqrt(1.0 + slope * slope);   // distance off the upper lid, outward
     bool inside = abs(t) < 1.0 && p.y < up && p.y > lo;
 
     float lum = 0.0, rd = 0.0;
     if (inside) {
-        // the eyeball: a sphere of radius R behind the opening
-        const float R = 1.0;
-        vec2 b = p - vec2(0.0, -0.02);
-        float zz = R * R - dot(b, b);
-        vec3 n = normalize(vec3(b, sqrt(max(zz, 0.02))));
+        // the eyeball
+        vec2 b = p - vec2(0.0, 0.02);
+        vec3 n = normalize(vec3(b, sqrt(max(1.0 - dot(b, b), 0.03))));
         vec3 g = vec3(sin(look.x) * cos(look.y), sin(look.y), cos(look.x) * cos(look.y));
-        float ang = acos(clamp(dot(n, g), -1.0, 1.0));
-        // a frame round the gaze for the iris' angle
         vec3 ex = normalize(cross(vec3(0.0, 1.0, 0.0), g));
         vec3 ey = cross(g, ex);
-        float phi = atan(dot(n, ey), dot(n, ex)) / 6.28318 + 0.5;   // 0..1
+        vec2 uv = vec2(dot(n, ex), dot(n, ey));         // on the ball, round where it looks
+        bool front = dot(n, g) > 0.0;
 
-        const float IRIS = 0.44;
-        float pr = mix(0.34, 0.56, clamp(pupil, 0.0, 1.0));        // pupil, of the iris
-        float r = ang / IRIS;
+        // the white: a shadow under the upper lid, dimmer in the corners
+        float lidShade = smoothstep(0.0, 0.24, up - p.y);
+        float corner = smoothstep(0.6, 1.0, abs(t));
+        float lidShade2 = smoothstep(0.0, 0.1, up - p.y);
+        lum = 0.82 * mix(0.45, 1.0, lidShade) * mix(0.4, 1.0, lidShade2) * mix(1.0, 0.6, corner);
+        // the tear duct at the inner corner: a little rose
+        float duct = 1.0 - smoothstep(0.0, 0.07, length(vec2((t + 0.93) * 1.0, p.y - 0.5 * (up + lo))));
+        lum = mix(lum, 0.5, duct);
+        rd = duct * 0.8;
 
-        // the white: lit from above left, darker towards the corners and under the lids
-        float sh = 0.86 + 0.14 * dot(n, normalize(vec3(-0.4, 0.5, 0.75)));
-        float corner = smoothstep(0.55, 1.0, abs(t));
-        float lidUp = smoothstep(0.0, 0.2, up - p.y);
-        float lidLo = smoothstep(0.0, 0.09, p.y - lo);
-        float white = 0.9 * sh * mix(1.0, 0.35, corner) * mix(0.25, 1.0, lidUp) * mix(0.5, 1.0, lidLo);
-        // veins, towards the corners
-        vec2 vp = vec2(p.x * 4.0, p.y * 9.0 + 1.4 * fbm(p * 3.0));
-        float vein = 1.0 - abs(2.0 * fbm(vp * 1.8) - 1.0);
-        vein = smoothstep(0.93, 0.985, vein) * smoothstep(0.35, 0.9, abs(t));
-        lum = white * (1.0 - 0.35 * vein);
-        rd = max(vein, 0.45 * corner);
-
-        if (r < 1.12) {
-            // fibres: streaks out from the pupil, seamless round the circle
-            float N = 70.0;
-            float y = r * 3.0;
-            float f1 = mix(fbm(vec2(phi * N, y)), fbm(vec2((phi - 1.0) * N, y)), phi);
-            float f2 = mix(noise(vec2(phi * 26.0, r * 9.0)), noise(vec2((phi - 1.0) * 26.0, r * 9.0)), phi);
-            float rr = (r - pr) / (1.0 - pr);                       // 0 at the pupil, 1 at the rim
-            float iris = 0.22 + 0.9 * smoothstep(0.35, 0.8, f1) * (0.55 + 0.45 * f2);
-            iris *= 1.0 + 0.55 * exp(-pow((rr - 0.28) * 6.0, 2.0));   // the bright ring round the pupil
-            iris *= mix(1.0, 0.15, smoothstep(0.78, 0.98, rr));        // the dark rim
-            iris *= 0.7 + 0.3 * sh;
-            iris *= mix(0.35, 1.0, lidUp);
-            float edge = smoothstep(1.0, 1.08, r);
+        // the iris: a tall oval
+        vec2 iv = uv / vec2(0.41, 0.5);
+        float r = length(iv);
+        if (front && r < 1.03) {
+            float phi = atan(iv.y, iv.x);
+            // dark from the top, a light crescent below
+            float down = clamp(-iv.y, -1.0, 1.0);
+            float base = mix(0.14, 0.92, smoothstep(-0.45, 0.85, down));
+            // fine streaks out from the pupil and a soft ring round it
+            float s1 = noise(vec2(phi * 18.0, r * 2.0));
+            float s2 = noise(vec2(phi * 41.0 + 3.0, r * 5.0));
+            float streak = 0.78 + (0.3 + 0.25 * smoothstep(0.0, 0.8, down)) * smoothstep(0.35, 0.9, s1) * (0.6 + 0.4 * s2);
+            float ring = 0.16 * exp(-pow((r - 0.55) * 9.0, 2.0));
+            float iris = base * streak + ring;
+            // a lighter band low in the iris
+            iris += 0.2 * smoothstep(0.55, 0.9, down) * smoothstep(0.95, 0.6, r);
+            // a fine ring of pattern, a darker one round the pupil, the dark edge
+            iris *= 1.0 - 0.25 * line(r - 0.76, 0.012, 0.02);
+            iris *= mix(1.0, 0.1, smoothstep(0.8, 0.96, r));
+            // a thin crescent of reflected light along the lower right of the edge
+            float arc = line(r - 0.86, 0.018, 0.02) * smoothstep(0.1, 0.6, down) * smoothstep(-0.4, 0.3, iv.x);
+            iris = mix(iris, 0.95, 0.7 * arc);
+            iris *= mix(0.35, 1.0, lidShade);
+            // the pupil: a smaller tall oval
+            float pr = mix(0.32, 0.48, clamp(pupil, 0.0, 1.0));
+            float pd = length(iv / vec2(pr * 0.8, pr));
+            iris *= 1.0 - 0.35 * line(pd - 1.15, 0.06, 0.08);
+            iris *= mix(0.05, 1.0, smoothstep(0.9, 1.08, pd));
+            float edge = smoothstep(0.98, 1.03, r);
             lum = mix(iris, lum, edge);
-            // red, with the brightest fibres going pale
-            rd = mix(1.0 - 0.6 * smoothstep(0.62, 0.9, f1 * (0.6 + 0.5 * f2)), rd, edge);
-            if (r < pr) {
-                lum = 0.02;
-                rd = 0.0;
-            } else if (r < pr + 0.05) {
-                lum *= smoothstep(pr, pr + 0.05, r);
-            }
+            rd = mix(mix(1.0, 0.6, smoothstep(0.2, 0.9, down)), rd, edge);
+
+            // drawn highlights, fixed to the iris: a big soft one up left, a small one down right, sparkles
+            float h1 = 1.0 - smoothstep(0.8, 1.0, length((iv - vec2(-0.34, 0.34)) / vec2(0.24, 0.3)));
+            float h2 = 1.0 - smoothstep(0.7, 1.0, length((iv - vec2(0.36, -0.42)) / vec2(0.11, 0.1)));
+            float h3 = 1.0 - smoothstep(0.5, 1.0, length(iv - vec2(-0.1, -0.62)) / 0.05);
+            float h4 = 1.0 - smoothstep(0.5, 1.0, length(iv - vec2(0.5, 0.24)) / 0.04);
+            float hl = max(max(h1, h2 * 0.95), max(h3 * 0.8, h4 * 0.7)) * (1.0 - edge);
+            lum = mix(lum, 1.0, hl);
+            rd *= 1.0 - hl;
         }
-        // light on the cornea: two points, fixed against the room, not the iris
-        vec3 h = normalize(vec3(-0.35, 0.42, 1.0));
-        float spec = pow(max(dot(n, h), 0.0), 900.0);
-        float spec2 = pow(max(dot(n, normalize(vec3(0.16, -0.08, 1.0))), 0.0), 2600.0);
-        lum = max(lum, min(1.0, 1.4 * spec + 0.9 * spec2));
-        if (spec + spec2 > 0.3) rd = 0.0;
-        // the wet line on the lower lid
-        lum = max(lum, 0.55 * (1.0 - smoothstep(0.0, 0.025, p.y - lo)) * (1.0 - corner));
+        // the lower rim: a soft light along the lower lid
+        lum += 0.1 * line(p.y - lo, 0.004, 0.02) * (1.0 - corner);
     } else {
-        // the skin: folds that follow the eye's outline, broken by noise; darker away from the eye
-        float tc = clamp(t, -1.0, 1.0);
-        float above = p.y - up, below = lo - p.y;          // how far past each lid (inside its span)
-        bool top = p.y > 0.5 * (up + lo);
-        // a smooth "how far out" over the whole face: ellipses through the lids, no seam at the corners
-        float s = length(vec2(p.x / HALF, (p.y + 0.04) / (top ? 0.6 + gl : 0.4))) - 1.0;
-        float warp = 0.10 * fbm(p * 1.3 + 3.0) + 0.04 * fbm(p * 5.0);
-        float folds = 0.5 + 0.5 * sin((s + warp) * (top ? 16.0 : 24.0));
-        // wrinkles run along the folds: noise stretched round the eye, fine across it
-        float ang = atan(p.y * 1.8, p.x);
-        float tex = fbm(vec2(ang * 5.0, (s + warp) * 34.0) + vec2(5.0, 1.0));
-        float pores = fbm(p * 26.0);
-        float skin = 0.07 + 0.30 * pow(folds, 3.0) * smoothstep(0.35, 0.75, tex) + 0.14 * smoothstep(0.55, 0.8, tex);
-        skin *= 0.7 + 0.6 * pores;
-        // the crease above the eye: a dark valley, then a lit fold
-        float cz = above - 0.16 - 0.04 * tc * tc;
-        float inSpan = 1.0 - smoothstep(0.9, 1.15, abs(t));
-        skin *= mix(1.0, 0.1, (1.0 - smoothstep(0.0, 0.045, abs(cz))) * inSpan * float(top));
-        skin += 0.3 * exp(-pow((cz + 0.065) * 20.0, 2.0)) * inSpan * float(top);
-        if (abs(t) < 1.0) {
-            if (top) {
-                // the lid's lit margin, and the lashes: a dark line with strokes out of it
-                skin += 0.24 * exp(-pow((above - 0.05) * 28.0, 2.0)) * (0.6 + 0.6 * tex);
-                float lash = 1.0 - smoothstep(0.012, 0.03, above);
-                float lean = above * (2.0 * tc);              // they lean out towards the corners
-                float spikes = step(0.6, noise(vec2((t + lean) * 110.0, 0.5))) * (1.0 - smoothstep(0.03, 0.12 + 0.03 * noise(vec2(t * 40.0, 2.0)), above));
-                skin *= 1.0 - max(lash, spikes) * (1.0 - smoothstep(0.92, 1.0, abs(t)));
-            } else {
-                skin += 0.2 * exp(-pow((below - 0.03) * 38.0, 2.0)) * (0.6 + 0.6 * tex);
-                skin *= mix(0.3, 1.0, smoothstep(0.0, 0.012, below));
-            }
+        // all around: line art on black
+        // the lash line: thin at the nose, heavy towards the outer corner
+        float wl = mix(0.012, 0.05, smoothstep(-0.8, 0.75, t)) * step(-0.97, t);
+        float l = (1.0 - smoothstep(wl, wl + px * 1.2, above)) * step(-0.006, above) * step(abs(t), 1.0);
+        // the wing: out of the outer corner, up and away; down with the lid when it shuts
+        float s = (p.x - 0.9) / 0.3;
+        if (s > 0.0 && s < 1.0) {
+            float y0 = mix(shutLid(0.9), upperLid(0.9) + lift * 0.19, o);
+            float wy = y0 + 0.02 + 0.13 * s * s + 0.04 * s;
+            float ww = 0.045 * (1.0 - s) + 0.003;
+            l = max(l, 1.0 - smoothstep(ww, ww + px * 1.2, abs(p.y - wy)));
         }
-        skin *= 1.0 - smoothstep(0.35, 1.25, s);
-        lum = skin;
-        rd = 0.05 + 0.4 * smoothstep(0.5, 0.8, fbm(p * 3.0 + 9.0)) * (1.0 - smoothstep(0.1, 0.6, s));
+        // single lashes on the outer part, each curling outward
+        for (int i = 0; i < 5; i++) {
+            float fi = float(i), f = fi / 4.0;
+            float tt = 0.34 + 0.6 * pow(f, 0.8);
+            float yb = mix(shutLid(tt), upperLid(tt) + lift * (1.0 - tt * tt), o) + 0.03;
+            float ang = mix(0.45, 1.3, f) + 0.5 * (1.0 - o);
+            float len = mix(0.08, 0.24, f * f) * mix(0.55, 1.0, o) * (0.85 + 0.3 * hash(vec2(fi, 3.0)));
+            l = max(l, stroke(p, vec2(tt * HALF, yb), ang, len, mix(0.012, 0.02, f), 0.35, px * 1.2));
+        }
+        // and a few small ones under the outer half
+        for (int i = 0; i < 3; i++) {
+            float fi = float(i);
+            float tt = 0.5 + fi * 0.17;
+            l = max(l, 0.55 * stroke(p, vec2(tt * HALF, lowerLid(tt) - 0.006), 3.14159 - mix(0.5, 0.9, fi / 2.0),
+                                     mix(0.05, 0.075, fi / 2.0), 0.007, -0.25, px * 1.2));
+        }
+        // the lower line: faint, fading towards the nose
+        if (abs(t) < 1.0 && p.y < 0.0)
+            l = max(l, 0.45 * line(p.y - lo + 0.008, 0.004, px * 1.5) * smoothstep(-0.6, 0.3, t));
+        // the crease of the lid above
+        float cr = upperLid(clamp(t * 0.95, -1.0, 1.0)) + 0.1 + 0.03 * t + gl;
+        l = max(l, 0.4 * line(p.y - cr, 0.0045, px * 1.5) * smoothstep(-0.75, -0.4, t) * (1.0 - smoothstep(0.75, 0.95, t)));
+        // the brow: a thin arc, heavier at the nose, a hair texture along it
+        float bx = (p.x - 0.08) / 1.05;
+        if (abs(bx) < 1.0) {
+            float by = 0.8 + 0.2 * (1.0 - bx * bx) - 0.05 * bx + lift * 0.3;
+            float bw = mix(0.026, 0.004, smoothstep(-1.0, 1.0, bx));
+            float hair = 0.75 + 0.25 * noise(vec2(p.x * 60.0, p.y * 9.0));
+            l = max(l, 0.5 * hair * line(p.y - by, bw, px * 1.5) * smoothstep(-1.0, -0.8, bx) * (1.0 - smoothstep(0.85, 1.0, bx)));
+        }
+        lum = l * 0.95;
     }
 
-    // the dot: dark parts go sparse through the ordered dither (as scripts/yohaku-wall's dots do), lit ones
-    // take one of a few ink levels; an unlit dot stays as the faint grid
+    // the dot: twelve levels through the ordered dither, fine enough to read as tone
     float v = clamp(lum * ink / 0.48, 0.0, 1.0);
-    float th = bayer4(c);
-    float lit = step(th * 0.32, v - 0.02);
-    float level = lit * (0.22 + 0.78 * floor(v * 5.0 + th) / 5.0);
+    float level = floor(v * 12.0 + bayer4(c)) / 12.0;
     vec3 col = mix(bone.rgb, red.rgb, clamp(rd, 0.0, 1.0));
-    fragColor = vec4(max(col * level, bone.rgb * 0.045), 1.0) * qt_Opacity;
+    fragColor = vec4(col * level, 1.0) * qt_Opacity;
 }

@@ -76,7 +76,8 @@ and the bands over the live spectrum.
 
 ### 壁 &nbsp;Wallpaper
 
-The wallpaper of a fresh install is ours and alive: an eye drawn in the shell's dots, with a red iris. It
+The wallpaper of a fresh install is ours and alive: a drawn, anime-like eye in bone line art, with a tall
+red iris, its highlights, a winged lash line and a thin brow, in dots too fine to see as dots. It
 watches the pointer over the desktop and the bar, on every screen, blinks now and then by itself, glances
 aside when nothing has moved for a while, and blinks when you click the desktop. It is worked out on the
 graphics card each frame it moves and costs nothing while it is still. Settings → Wallpaper → Eye brings it back.
