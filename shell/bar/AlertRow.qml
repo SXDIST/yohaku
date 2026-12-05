@@ -58,7 +58,7 @@ Row {
         onClicked: if (Dictation.listening) Dictation.stop() }
     Alert { id: off; on: Alerts.offline; icon: "wifi-off"; text: "Offline" }
     Alert { id: mic; on: Alerts.mic; icon: "mic"; text: Alerts.micApps.join(", "); maxText: Theme.px(200) }
-    Alert { id: disk; on: Alerts.disk; icon: "hard-drive"; text: Alerts.diskText }
+    Alert { id: disk; on: Alerts.disk; icon: "hard-drive"; text: Alerts.diskText; onClicked: Ui.settingsAt("storage") }
     Alert { id: upd; on: Alerts.update; icon: "package"; warn: false; mono: true
         text: String(Alerts.updates); onClicked: Alerts.runUpdates() }
     Alert {

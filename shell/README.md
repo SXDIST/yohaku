@@ -24,6 +24,7 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | Words as you speak | while Voxtype listens, when turned on | `scripts/yohaku-live-text`, its own process: ~25 % of one core and ~130 MB while it listens, nothing after |
 | Music behind a wall | while Voxtype listens, when chosen | `scripts/yohaku-muffle` for a second at each start and stop; a small filter graph (a bass shelf, three low-pass biquads, a crossfade) inside each music stream while the setting is on, idle (dry) between dictations |
 | Games | always (`services/Games`: which windows are games, from niri's window events; no process of its own) | Steam is read once 4 s after start (`scripts/yohaku-games list`, ~0.2 s of one core) and when Settings → Games opens; while that page shows, `pgrep -x steam` every 3 s. While Proton choices or launch options wait for Steam to close, one sleeping Python helper (~10 MB) checks `/proc` every 2 s. While a game is open: `powerprofilesctl launch … sleep infinity` holds the performance profile |
+| Settings → Storage | while its page shows | +11 MB over Settings on another page (only the open tab is built); `scripts/yohaku-disk` (~70 MB, the count of folders in memory) lives only while the page does. Counting the home folder (1.7 M files) takes ~4 s: ncdu with 8 threads under `nice`, read as it streams; the count is kept in `~/.cache/yohaku/disk`, so the page opens on the last one at once and counts again only when it is over an hour old or asked. Clean up's sizes (`du` of a dozen places, `paccache -d`, `pacman -Qi`) take a few seconds in the background |
 | Music in the bar | while a track exists | +0 MB; ~2.4 % CPU while playing (cava + one bar redraw per frame, 20 fps). `Spectrum` hands new values to its shader only when a dot would change, so a frame that lights the same dots is not drawn (the wide visualizer skips ~1 in 10, the narrow one ~6 in 7, silence all) |
 | Bar under a fullscreen window | while a fullscreen window covers its screen (`Niri.covered`: a game, a video) | 0 % CPU: niri draws the window over the top layer, so the bar stops its load meters (and with them `nvidia-smi`), its visualizer (cava) and its lyric line, and takes them up again the moment it shows (the overview, another column, the window leaving fullscreen) |
 
@@ -62,7 +63,8 @@ services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon),
                      Lyrics (LRCLIB, NetEase…), Eq (Easy Effects presets), Sys (stats), Weather (Open-Meteo),
                      Net (NetworkManager), NightLight (wlsunset), Dictation (Voxtype: its state, the mic level,
                      its settings), Games (game windows, Steam, games.json), Alerts (what the bar raises: offline,
-                     recording, microphone, disk, updates, battery), PrefsData (every setting and its default)
+                     recording, microphone, disk, updates, battery), Disk (Settings → Storage: the disks, the
+                     count, what can go; scripts/yohaku-disk), PrefsData (every setting and its default)
 components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label, Icon (+ icons.js, generated),
                      IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
                      icon in bone, or as dots), Scroll / ScrollList (+ SmoothWheel: see Scrolling below), Unwrite
@@ -76,7 +78,8 @@ settings/            the Settings sheet: pages.js (every page and row), SetRow /
                      pictures of what rows do: WindowsPreview, IdlePreview, NightPreview, NotifPreview,
                      ClockPreview, RepeatTry; rows of their own: AppRow, PowerRow, NotifActions, ActionRow,
                      custom parts: WallpaperPage, DisplaysPage, LayoutsRow, CursorRow, BindKeys, AboutPage, AlignState,
-                     SteamState and GamesList (Settings → Games)
+                     SteamState and GamesList (Settings → Games), StoragePage + StorageClean, StorageTree,
+                     StorageFind, StorageLine, StorageMarks, storage.js (Settings → Storage)
 bar/Bar.qml          the bar's window; what it draws is bar/BarBody.qml (also drawn, scaled down, in Settings → Bar)
 capture/             screenshots (services/Shot): Capture (the frozen screen: area, window, text), ShotCard (the
                      thumbnail), Editor + Mark + marks.js (the editor); scripts/yohaku-shot does the OCR, finds
@@ -118,7 +121,7 @@ screen (an overlay layer, opened as the wallpaper chooser is), created when open
 it steps aside while a page's file dialog is open. Opened from the wallpaper chooser or the shortcuts sheet
 (or either from it), the scrim (`walls/Dim`, one for the three) stays: the old sheet's words fade at once
 and the sheet fades under the new one, which opens as it always does, its words typing in.
-31 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
+32 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
 (battery, touchpad, tablet, lid, Wi-Fi) is left out, as `Probe` finds it. Every row is in `settings/pages.js`;
 search (/ or Ctrl F) reads the same list, so every row, shortcut included, is findable and works in the results.
 Changes apply at once; Ctrl Z takes them back (newest first; a dragged slider is one step). ↑↓ or Ctrl PgUp/PgDn
@@ -235,6 +238,35 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   live prefs, so a Proton choice made there is the live shell's too. `YOHAKU_STEAM_ROOT` points the helper at
   a copy of a Steam folder (a file `running` in it pretends Steam is open); `YOHAKU_GAMES=… YOHAKU_GAME_DRY=1
   yohaku game cmd` prints what a start would run.
+
+- **Storage**: one level of tabs, only the open one built (`Disk.tab`, kept while the shell runs): Overview
+  (disks, Clean up), Folders, Largest files, Build leftovers, Old downloads, Copies; a click on a disk or the
+  home folder goes to Folders. `services/Disk` runs `scripts/yohaku-disk serve` while the page is open (JSON lines both ways;
+  stdin closed, it ends, and ncdu or fclones with it: they get `PR_SET_PDEATHSIG`). Disks come from `findmnt`
+  and `lsblk`, one per device, so a btrfs filesystem mounted as `/`, `/home`, `/var/log` is one disk; snapper's
+  snapshots are only counted. **Folders** counts with `ncdu -0 -x -t 8 -o -` and reads the JSON as
+  it streams: only folders are kept (`path → bytes, items, flags`: a cache by `CACHEDIR.TAG`, node_modules,
+  unreadable inside), files only as the largest 300, hard links once. A disk's mount point counts its other
+  mount points of the same device too and folds them in (never `/.snapshots`); a folder of another disk shows
+  as such and is not counted. `ls` lists the folder as it is now (files by `lstat`, folders' sizes from the
+  count, 400 at most). Sizes are blocks on disk, before btrfs compression. "As administrator" counts through
+  pkexec when some folders could not be read. **Clean up** (`junk`) asks each place in its own thread and
+  sends each as it is known; a category is `{title, sub, size, items?, clean: argv}`, its items' paths (or
+  package names) appended to `clean`. The user's own go through `yohaku-disk empty` (the folder stays, its
+  contents go; read-only trees such as Go's modules are made writable first), the system's through pkexec
+  (`find /var/lib/systemd/coredump … -delete`, `journalctl --vacuum-size=100M`, `paccache -rk2; paccache -ruk0`,
+  `pacman -Rns`), Flatpak and Docker in a terminal (they ask themselves). In ~/.cache the known caches are
+  chosen at first (a list in the script); what holds models or work in progress (huggingface, torch, …) and
+  anything unknown waits to be ticked; Steam's Wine prefixes of uninstalled games may hold saves, so they
+  are not chosen either. The list tabs: the largest files, build leftovers (node_modules beside a package.json,
+  Rust's `target` beside a Cargo.toml, a project's Python environment, other `CACHEDIR.TAG` folders; only in
+  projects: never under a hidden folder such as `~/.config` or `~/.local`, where apps keep their own
+  modules), what in `~/Downloads` has not changed for a month to a year, copies (`fclones group`, files of
+  1 MB and more). Removing is `yohaku-disk trash|rm PATH…` through `settings/Run` (only logged on the stand);
+  it refuses the home folder, a mount point and what is not the user's outside home, then the helper
+  `forget`s the paths so the sizes above shrink without counting again (on the stand the count on disk is
+  left as it was). Delete asks for a second click; the Trash keeps the space until it is emptied, and the
+  page says so. The bar's full-disk warning opens this page.
 
 How a page reaches the system:
 - `settings/Probe.qml` asks the computer once, when a page first needs it: devices (touchpad, tablet, lid,
@@ -457,4 +489,4 @@ are `dev/demo/amazing-grace.lrc`, the presets `dev/demo/easyeffects/`, the termi
 AngelOS's meta-tap.py (MIT), see `scripts/yohaku-supertap.LICENSE`. Icons: Lucide (ISC).
 Runtime tools (not bundled): cava, wlsunset, easyeffects, nvidia-smi (optional), setpriv
 (util-linux); for Settings → Games python-vdf (and python-steam), gamemode, mangohud, gamescope, protontricks,
-all optional.
+all optional; for Settings → Storage ncdu 2 (counting) and fclones (copies), paccache (pacman-contrib).

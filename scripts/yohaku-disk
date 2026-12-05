@@ -1,0 +1,970 @@
+#!/usr/bin/env python3
+"""Disks for Settings → Storage (services/Disk.qml): what is on them, what takes the space, what can go.
+
+  yohaku-disk serve              JSON lines in on stdin, JSON lines out; lives while the Storage page does
+  yohaku-disk trash PATH…        moves them to the Trash (gio trash)
+  yohaku-disk rm PATH…           deletes them for good
+  yohaku-disk empty PATH…        deletes what is inside each folder (a file: the file), keeping the folder
+  yohaku-disk steam PATH…        deletes Steam leftovers (a prefix or a shader cache of a game no longer there)
+
+The one-shot commands print {"done": [paths], "failed": [[path, why]]} and refuse the home folder, a mount
+point and anything outside the user's reach that is not theirs to remove.
+
+serve takes {"op": …}:
+  disks                         every local filesystem, one per device (btrfs subvolumes are one disk)
+  scan  {path, root?}           counts it with ncdu (8 threads), streaming {"ev":"progress"}; a disk's mount
+                                point counts its other mount points too (btrfs subvolumes), never /.snapshots.
+                                The count is kept per path in ~/.cache/yohaku/disk, so the next page opens on it
+  ls    {path}                  the folder as it is now: files from the disk, folders' sizes from the count
+  forget {paths}                takes removed paths out of the count (after trash/rm)
+  big                           the largest files of the count
+  leftovers                     build and cache folders in the count: node_modules, CACHEDIR.TAG (Rust's target…)
+  junk                          what can go, a category at a time ({"ev":"junk"}), then {"ev":"junkDone"}
+  old   {path, days}            what in a folder (Downloads) has not changed for that many days
+  dupes {path, min}             copies, by fclones (when installed)
+
+Only reads in serve; everything that removes goes through the one-shot commands, which the shell runs as it
+runs anything that changes the system (settings/Run.qml: only logged on the dev stand)."""
+import json, marshal, os, re, shutil, stat, subprocess, sys, threading, time
+
+HOME = os.path.expanduser("~")
+UID = os.getuid()
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "yohaku", "disk")
+REAL_FS = {"ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "vfat", "exfat", "ntfs", "ntfs3", "fuseblk", "zfs", "bcachefs", "jfs", "reiserfs", "nilfs2"}
+SKIP_MOUNTS = re.compile(r"^/(\.snapshots|\.timeshift|timeshift)(/|$)|/\.snapshots(/|$)")
+
+_out_lock = threading.Lock()
+
+
+def out(obj):
+    with _out_lock:
+        sys.stdout.write(json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n")
+        sys.stdout.flush()
+
+
+def _die_with_us():
+    """A child (ncdu, fclones) gets SIGTERM when this helper goes, so a closed page leaves nothing counting."""
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, 15)    # PR_SET_PDEATHSIG, SIGTERM
+    except (OSError, AttributeError):
+        pass
+
+
+def run(argv, timeout=60):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, preexec_fn=_die_with_us).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def have(cmd):
+    return shutil.which(cmd) is not None
+
+
+def du(path):
+    """Bytes on disk under a path, hard links once; 0 when it is not there."""
+    if not os.path.lexists(path):
+        return 0
+    o = run(["du", "-sxB1", "--", path], 120)
+    try:
+        return int(o.split()[0])
+    except (IndexError, ValueError):
+        return 0
+
+
+def newest(path, depth=3):
+    """The newest change time of anything under a path (a few levels down), for "used 3 days ago"."""
+    best = 0
+    try:
+        st = os.lstat(path)
+        best = st.st_mtime
+        if not stat.S_ISDIR(st.st_mode) or depth <= 0:
+            return best
+        with os.scandir(path) as it:
+            for i, e in enumerate(it):
+                if i > 400:
+                    break
+                try:
+                    m = newest(e.path, depth - 1) if e.is_dir(follow_symlinks=False) else e.stat(follow_symlinks=False).st_mtime
+                    best = max(best, m)
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return best
+
+
+# ── disks ────────────────────────────────────────────────────────────────────────────────────────────────
+
+def mounts():
+    """[{at, dev, fs, size, used, avail}] of local filesystems worth a line, from findmnt."""
+    try:
+        data = json.loads(run(["findmnt", "-J", "-b", "-l", "-o", "TARGET,SOURCE,FSTYPE,SIZE,USED,AVAIL,LABEL"]) or "{}")
+    except ValueError:
+        return []
+    res = []
+    for m in data.get("filesystems", []):
+        if m.get("fstype") not in REAL_FS:
+            continue
+        src = re.sub(r"\[.*\]$", "", m.get("source") or "")
+        res.append({"at": m["target"], "dev": src, "fs": m["fstype"], "size": int(m.get("size") or 0),
+                    "used": int(m.get("used") or 0), "avail": int(m.get("avail") or 0), "label": m.get("label") or ""})
+    return res
+
+
+def disks():
+    ms = mounts()
+    try:
+        blk = json.loads(run(["lsblk", "-J", "-l", "-b", "-o", "NAME,PATH,PKNAME,MODEL,TRAN,ROTA,RM,TYPE"]) or "{}").get("blockdevices", [])
+    except ValueError:
+        blk = []
+    by_name = {n.get("name"): n for n in blk}
+
+    def top(n):
+        """The whole disk a partition (or an LVM/LUKS volume on one) is on."""
+        seen = 0
+        while n.get("pkname") and n["pkname"] in by_name and seen < 8:
+            n = by_name[n["pkname"]]
+            seen += 1
+        return n
+    info = {}
+    for n in blk:
+        t = top(n)
+        info[n["path"]] = {"model": n.get("model") or t.get("model") or "", "tran": n.get("tran") or t.get("tran") or "",
+                           "rota": t.get("rota"), "rm": bool(n.get("rm") or t.get("rm"))}
+    by = {}
+    for m in ms:
+        d = by.get(m["dev"])
+        if not d:
+            i = info.get(m["dev"], {})
+            d = by[m["dev"]] = {"dev": m["dev"], "fs": m["fs"], "size": m["used"] + m["avail"], "used": m["used"], "avail": m["avail"],
+                                "label": m["label"], "model": (i.get("model") or "").strip(), "tran": i.get("tran") or "",
+                                "ssd": i.get("rota") is False, "removable": bool(i.get("rm")), "mounts": []}
+        if not SKIP_MOUNTS.search(m["at"]):
+            d["mounts"].append(m["at"])
+    res = []
+    for d in by.values():
+        if not d["mounts"] or d["size"] < 64 << 20:
+            continue
+        d["mounts"].sort(key=lambda a: (a.count("/") if a != "/" else 0, len(a)))
+        # the folder to count: the shortest mount point; home first when it is on this disk
+        d["at"] = d["mounts"][0]
+        res.append(d)
+    # where home lives decides which disk it is on: the longest mount point that holds it
+    home_mount = max((m for m in ms if HOME == m["at"] or HOME.startswith(m["at"].rstrip("/") + "/")), key=lambda m: len(m["at"]), default=None)
+    for d in res:
+        d["home"] = bool(home_mount and home_mount["dev"] == d["dev"])
+    res.sort(key=lambda d: (0 if "/" in d["mounts"] else 1, d["at"]))
+    # snapshots that keep old copies of files (their space counts as used): snapper's, on the system disk
+    for d in res:
+        if d["fs"] == "btrfs" and "/" in d["mounts"] and have("snapper"):
+            n = [l for l in run(["snapper", "--machine-readable", "csv", "list"], 10).splitlines()[1:] if l.strip()]
+            d["snapshots"] = max(0, len(n) - 1)        # the first line is the current system ("0")
+    return res
+
+
+# ── the count: ncdu's JSON export, read as it streams ─────────────────────────────────────────────────────
+
+class Count:
+    """Folders of one counted path: path → [bytes, items, flags]. flags: 1 a cache (CACHEDIR.TAG), 2 node_modules,
+    4 read errors inside. Files are not kept, only the largest few hundred of the whole count."""
+    def __init__(self, root):
+        self.root = root
+        self.at = 0
+        self.dirs = {}
+        self.big = []          # [(bytes, path)], largest first
+        self.errors = 0
+        self.extra = []        # the other mount points counted with it
+
+    def file(self):
+        return os.path.join(CACHE, "count-%08x.marshal" % (hash_path(self.root)))
+
+    def save(self):
+        try:
+            os.makedirs(CACHE, exist_ok=True)
+            tmp = self.file() + ".tmp"
+            with open(tmp, "wb") as f:
+                marshal.dump({"root": self.root, "at": self.at, "dirs": self.dirs, "big": self.big, "errors": self.errors, "extra": self.extra}, f)
+            os.replace(tmp, self.file())
+            # keep the last four counts
+            files = sorted((os.path.join(CACHE, n) for n in os.listdir(CACHE) if n.endswith(".marshal")), key=os.path.getmtime, reverse=True)
+            for old in files[4:]:
+                os.unlink(old)
+        except OSError:
+            pass
+
+    @staticmethod
+    def load(root):
+        c = Count(root)
+        try:
+            with open(c.file(), "rb") as f:
+                d = marshal.load(f)
+            if d.get("root") != root:
+                return None
+            c.at, c.dirs, c.big, c.errors, c.extra = d["at"], d["dirs"], [tuple(x) for x in d["big"]], d.get("errors", 0), d.get("extra", [])
+            os.utime(c.file())
+            return c
+        except (OSError, ValueError, EOFError, KeyError, TypeError):
+            return None
+
+
+def hash_path(p):
+    h = 2166136261
+    for b in p.encode():
+        h = ((h ^ b) * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def latest_count():
+    try:
+        files = sorted((os.path.join(CACHE, n) for n in os.listdir(CACHE) if n.endswith(".marshal")), key=os.path.getmtime, reverse=True)
+        for f in files:
+            with open(f, "rb") as fh:
+                root = marshal.load(fh).get("root")
+            if root and os.path.isdir(root):
+                return Count.load(root)
+    except (OSError, ValueError, EOFError):
+        pass
+    return None
+
+
+BIG_N = 300
+
+
+def ncdu_into(count, path, as_root, progress):
+    """Counts one path (one filesystem) into count.dirs; returns False when ncdu could not run."""
+    threads = str(max(2, min(8, os.cpu_count() or 4)))
+    argv = ["nice", "-n", "10", "ncdu", "-0", "-x", "--exclude-kernfs", "-t", threads, "-o", "-", path]
+    if as_root:
+        argv = ["pkexec"] + argv[3:]
+    try:
+        p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, preexec_fn=_die_with_us)
+    except OSError:
+        return False
+    import heapq
+    dec = json.JSONDecoder().raw_decode
+    dirs, big, seen = count.dirs, count.big, set()
+    heapq.heapify(big)
+    stack = []          # [path, bytes, items, flags]
+    n = 0
+    last = time.monotonic()
+    f = p.stdout
+    f.readline()
+    for line in f:
+        n += 1
+        if n & 0x3FFF == 0:
+            now = time.monotonic()
+            if now - last > 0.25:
+                last = now
+                progress(n)
+        if line[0] == 91:                                       # '[': a folder, its own line first
+            o, _ = dec(line.decode("utf-8", "surrogateescape"), 1)
+            name = o.get("name", "")
+            dpath = name if not stack else (stack[-1][0].rstrip("/") + "/" + name)
+            flags = 2 if name == "node_modules" else 0
+            if o.get("read_error"):
+                flags |= 4
+                count.errors += 1
+            stack.append([dpath, 0, 0, flags])
+        else:
+            k = line.find(b'"dsize":')
+            s = 0
+            if k >= 0:
+                k += 8
+                e = k
+                while 48 <= line[e] <= 57:
+                    e += 1
+                s = int(line[k:e])
+            if b'"hlnkc"' in line or b'"read_error"' in line or b'"excluded"' in line:
+                o, _ = dec(line.decode("utf-8", "surrogateescape"))
+                if o.get("read_error"):
+                    count.errors += 1
+                if o.get("hlnkc"):
+                    if o.get("ino") in seen:
+                        s = 0
+                    else:
+                        seen.add(o.get("ino"))
+            if stack:
+                cur = stack[-1]
+                cur[1] += s
+                cur[2] += 1
+                if b'"name":"CACHEDIR.TAG"' in line:
+                    cur[3] |= 1
+                if s >= 1 << 20 and (len(big) < BIG_N or s > big[0][0]):
+                    o, _ = dec(line.decode("utf-8", "surrogateescape"))
+                    item = (s, cur[0].rstrip("/") + "/" + o.get("name", ""))
+                    if len(big) < BIG_N:
+                        heapq.heappush(big, item)
+                    else:
+                        heapq.heapreplace(big, item)
+        r = line.rstrip(b",\n\r ")
+        close = len(r) - len(r.rstrip(b"]"))
+        for _ in range(close):
+            if not stack:
+                break
+            d = stack.pop()
+            dirs[d[0]] = [d[1], d[2], d[3]]
+            if stack:
+                stack[-1][1] += d[1]
+                stack[-1][2] += d[2] + 1
+                stack[-1][3] |= d[3] & 4
+    p.wait()
+    return p.returncode == 0 or bool(dirs)
+
+
+class Server:
+    def __init__(self):
+        self.count = latest_count()
+        self.scanning = ""
+        self.lock = threading.Lock()
+
+    # ── ops ──
+    def op_disks(self, q):
+        out({"ev": "disks", "disks": disks()})
+
+    def op_hello(self, q):
+        c = self.count
+        out({"ev": "hello", "root": c.root if c else "", "at": c.at if c else 0, "ncdu": have("ncdu"), "fclones": have("fclones"), "home": HOME})
+
+    def op_scan(self, q):
+        path = os.path.abspath(q.get("path") or HOME)
+        if self.scanning:
+            return
+        if not have("ncdu"):
+            out({"ev": "error", "op": "scan", "why": "ncdu is not installed"})
+            return
+        self.scanning = path
+        threading.Thread(target=self._scan, args=(path, bool(q.get("root"))), daemon=True).start()
+
+    def _scan(self, path, as_root):
+        t0 = time.time()
+        c = Count(path)
+        # the same disk's other mount points under it (btrfs subvolumes), never snapshots
+        ms = mounts()
+        here = next((m for m in sorted(ms, key=lambda m: -len(m["at"])) if path == m["at"] or path.startswith(m["at"].rstrip("/") + "/")), None)
+        paths = [path]
+        if here:
+            for m in ms:
+                a = m["at"]
+                if m["dev"] == here["dev"] and a != path and a.startswith(path.rstrip("/") + "/") and not SKIP_MOUNTS.search(a):
+                    paths.append(a)
+        paths = sorted(set(paths), key=len)
+        c.extra = paths[1:]
+        done = [0]
+
+        def progress(n):
+            out({"ev": "progress", "path": path, "files": done[0] + n})
+        for p in paths:
+            ncdu_into(c, p, as_root, progress)
+            done[0] += c.dirs.get(p, [0, 0])[1]
+        # fold each extra mount point into the folders above it, up to the next counted mount point (which is
+        # folded in turn, the deepest first, so nothing is counted twice)
+        counted = set(paths)
+        for p in sorted(paths[1:], key=len, reverse=True):
+            if p not in c.dirs:
+                continue
+            s, n, fl = c.dirs[p]
+            a = os.path.dirname(p)
+            while True:
+                if a in c.dirs:
+                    c.dirs[a][0] += s
+                    c.dirs[a][1] += n + 1
+                    c.dirs[a][2] |= fl & 4
+                if a in counted or a == path or len(a) <= 1:
+                    break
+                a = os.path.dirname(a)
+        c.big.sort(reverse=True)
+        c.at = time.time()
+        root = c.dirs.get(path, [0, 0, 0])
+        with self.lock:
+            self.count = c
+            self.scanning = ""
+        out({"ev": "scanned", "path": path, "size": root[0], "items": root[1], "errors": c.errors, "at": c.at, "took": round(time.time() - t0, 1)})
+        c.save()
+
+    def op_load(self, q):
+        """Switch to a count kept from before, without counting."""
+        path = os.path.abspath(q.get("path") or HOME)
+        c = Count.load(path)
+        if c:
+            self.count = c
+        out({"ev": "loaded", "path": path, "found": bool(c), "at": c.at if c else 0})
+
+    def counted(self, path):
+        c = self.count
+        if not c:
+            return None
+        if path == c.root or path.startswith(c.root.rstrip("/") + "/"):
+            return c
+        return None
+
+    def op_ls(self, q):
+        path = os.path.abspath(q.get("path") or HOME)
+        c = self.counted(path)
+        entries = []
+        try:
+            pst = os.stat(path)
+            with os.scandir(path) as it:
+                for e in it:
+                    try:
+                        st = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    full = e.path
+                    if stat.S_ISDIR(st.st_mode):
+                        d = c.dirs.get(full) if c else None
+                        other = st.st_dev != pst.st_dev
+                        ent = {"n": e.name, "k": "d", "s": d[0] if d else -1, "i": d[1] if d else -1, "m": int(st.st_mtime),
+                               "f": (d[2] if d else 0) | (8 if other else 0) | (2 if e.name == "node_modules" else 0)}
+                        if other and not d:
+                            ent["k"] = "o"            # another disk or a subvolume that was not counted
+                    elif stat.S_ISLNK(st.st_mode):
+                        ent = {"n": e.name, "k": "l", "s": st.st_blocks * 512, "m": int(st.st_mtime), "f": 0}
+                    else:
+                        ent = {"n": e.name, "k": "f", "s": st.st_blocks * 512, "m": int(st.st_mtime), "f": 0}
+                    entries.append(ent)
+        except OSError as ex:
+            out({"ev": "ls", "path": path, "error": ex.strerror or str(ex), "entries": []})
+            return
+        entries.sort(key=lambda x: (-x["s"], x["n"].lower()))
+        LIMIT = 400
+        rest = entries[LIMIT:]
+        own = c.dirs.get(path) if c else None
+        out({"ev": "ls", "path": path, "entries": entries[:LIMIT],
+             "rest": {"n": len(rest), "s": sum(max(0, x["s"]) for x in rest)},
+             "size": own[0] if own else sum(max(0, x["s"]) for x in entries), "items": own[1] if own else len(entries),
+             "counted": bool(own), "root": c.root if c else "", "at": c.at if c else 0,
+             "writable": os.access(path, os.W_OK)})
+
+    def op_forget(self, q):
+        c = self.count
+        if not c:
+            return
+        for p in q.get("paths") or []:
+            p = os.path.abspath(p)
+            size = 0
+            n = 0
+            if p in c.dirs:
+                size, n = c.dirs[p][0], c.dirs[p][1] + 1
+                pre = p.rstrip("/") + "/"
+                for k in [k for k in c.dirs if k == p or k.startswith(pre)]:
+                    del c.dirs[k]
+                c.big = [b for b in c.big if not b[1].startswith(pre)]
+            else:
+                b = next((b for b in c.big if b[1] == p), None)
+                size = b[0] if b else int(q.get("sizes", {}).get(p, 0))
+                n = 1
+                c.big = [b for b in c.big if b[1] != p]
+            a = os.path.dirname(p)
+            while True:
+                if a in c.dirs:
+                    c.dirs[a][0] = max(0, c.dirs[a][0] - size)
+                    c.dirs[a][1] = max(0, c.dirs[a][1] - n)
+                if a == c.root or len(a) <= 1:
+                    break
+                a = os.path.dirname(a)
+        # the dev stand only pretends to remove: the kept count stays true
+        if q.get("save", True):
+            c.save()
+        out({"ev": "forgot"})
+
+    def op_big(self, q):
+        c = self.count
+        files = []
+        if c:
+            for s, p in c.big:
+                if os.path.lexists(p):
+                    try:
+                        m = int(os.lstat(p).st_mtime)
+                    except OSError:
+                        m = 0
+                    files.append({"p": p, "s": s, "m": m})
+                if len(files) >= int(q.get("n") or 100):
+                    break
+        out({"ev": "big", "root": c.root if c else "", "files": files})
+
+    def op_leftovers(self, q):
+        c = self.count
+        res = []
+        if c:
+            marked = sorted((k for k, v in c.dirs.items() if v[2] & 3 and v[0] >= 1 << 20), key=len)
+            kept = []
+            for k in marked:
+                if any(k.startswith(o.rstrip("/") + "/") for o in kept):
+                    continue
+                kept.append(k)
+            for k in kept:
+                v = c.dirs[k]
+                # only in projects: never inside a hidden folder (~/.config, ~/.local, an app's own modules and
+                # environments live there and are not made again by anyone), nor one gone since the count
+                parts = os.path.relpath(k, HOME if k.startswith(HOME + "/") else "/").split("/")
+                if any(x.startswith(".") for x in parts[:-1]) or not os.path.isdir(k):
+                    continue
+                up = os.path.dirname(k)
+                has = lambda *names: any(os.path.exists(os.path.join(up, n)) for n in names)
+                if v[2] & 2:
+                    if not has("package.json"):
+                        continue
+                    kind = "node"                                   # node_modules: npm install brings it back
+                elif os.path.isfile(os.path.join(k, "pyvenv.cfg")):
+                    if not has("pyproject.toml", "requirements.txt", "setup.py", "uv.lock", "Pipfile", "poetry.lock"):
+                        continue
+                    kind = "venv"                                   # a project's Python environment (uv marks them as caches)
+                elif os.path.basename(k) == "target" and has("Cargo.toml"):
+                    kind = "cargo"                                  # Rust's build output: cargo build makes it again
+                else:
+                    kind = "cache"
+                res.append({"p": k, "s": v[0], "kind": kind, "m": int(newest(k, 1))})
+            res.sort(key=lambda x: -x["s"])
+        out({"ev": "leftovers", "root": c.root if c else "", "dirs": res[:200]})
+
+    def op_old(self, q):
+        path = os.path.abspath(os.path.expanduser(q.get("path") or os.path.join(HOME, "Downloads")))
+        days = float(q.get("days") or 90)
+        limit = time.time() - days * 86400
+        res = []
+        try:
+            with os.scandir(path) as it:
+                for e in it:
+                    m = newest(e.path, 4)
+                    if m and m < limit:
+                        res.append({"p": e.path, "s": du(e.path) if e.is_dir(follow_symlinks=False) else e.stat(follow_symlinks=False).st_blocks * 512,
+                                    "m": int(m), "d": e.is_dir(follow_symlinks=False)})
+        except OSError:
+            pass
+        res.sort(key=lambda x: -x["s"])
+        out({"ev": "old", "path": path, "days": days, "files": res})
+
+    def op_dupes(self, q):
+        path = os.path.abspath(os.path.expanduser(q.get("path") or HOME))
+        if not have("fclones"):
+            out({"ev": "dupes", "path": path, "error": "fclones is not installed", "groups": []})
+            return
+        mn = str(int(q.get("min") or 1 << 20))
+        def go():
+            o = run(["nice", "-n", "10", "fclones", "group", "--format", "json", "--min", mn, "--one-fs", "--hidden", path], 3600)
+            groups = []
+            try:
+                for g in json.loads(o or "{}").get("groups", []):
+                    files = [f if isinstance(f, str) else f.get("path") for f in g.get("files", [])]
+                    files = [f for f in files if f]
+                    if len(files) > 1:
+                        groups.append({"s": int(g.get("file_len") or 0), "files": files})
+            except ValueError:
+                pass
+            groups.sort(key=lambda g: -g["s"] * (len(g["files"]) - 1))
+            out({"ev": "dupes", "path": path, "groups": groups[:300]})
+        threading.Thread(target=go, daemon=True).start()
+
+    def op_junk(self, q):
+        threading.Thread(target=self._junk, daemon=True).start()
+
+    def _junk(self):
+        cats = [junk_trash, junk_thumbs, junk_caches, junk_dev, junk_aur, junk_coredumps, junk_journal, junk_pacman,
+                junk_orphans, junk_steam, junk_flatpak, junk_docker]
+        threads = []
+        for f in cats:
+            def one(f=f):
+                try:
+                    c = f()
+                except Exception as ex:      # one category failing is not a reason to stop the others
+                    sys.stderr.write("junk %s: %s\n" % (f.__name__, ex))
+                    c = None
+                if c:
+                    out({"ev": "junk", "cat": c})
+            t = threading.Thread(target=one, daemon=True)
+            t.start()
+            threads.append(t)
+        for t in threads:
+            t.join()
+        out({"ev": "junkDone"})
+
+
+# ── what can go ──────────────────────────────────────────────────────────────────────────────────────────
+# A category: {id, title, sub, size, items?: [{p, name, s, on, m, note}], clean: argv (items' paths follow),
+# root: needs the administrator, terminal: runs in a terminal, cleanItems: the argv takes the chosen items}
+
+SELF = os.path.abspath(__file__)
+
+
+def me(*args):
+    return ["python3", "-I", SELF] + list(args)
+
+
+def junk_trash():
+    places = [os.path.join(HOME, ".local/share/Trash")]
+    for m in mounts():
+        t = os.path.join(m["at"], ".Trash-%d" % UID)
+        if os.path.isdir(t):
+            places.append(t)
+    size = sum(du(os.path.join(p, "files")) + du(os.path.join(p, "info")) + du(os.path.join(p, "expunged")) for p in places)
+    n = 0
+    for p in places:
+        try:
+            n += len(os.listdir(os.path.join(p, "files")))
+        except OSError:
+            pass
+    return {"id": "trash", "title": "Trash", "sub": "%d %s in the Trash; emptied for good" % (n, "thing" if n == 1 else "things"),
+            "size": size, "clean": ["gio", "trash", "--empty"]}
+
+
+def junk_thumbs():
+    p = os.path.join(HOME, ".cache/thumbnails")
+    return {"id": "thumbs", "title": "Thumbnails", "sub": "Pictures of files that file managers drew; they draw them again",
+            "size": du(p), "clean": me("empty", p)}
+
+
+# ~/.cache: the ones known to be only a cache are chosen at first; anything else waits to be ticked
+KNOWN_CACHE = {"mozilla", "zen", "google-chrome", "chromium", "vivaldi", "BraveSoftware", "opera", "microsoft-edge", "librewolf", "floorp",
+               "net.imput.helium", "thorium", "spotify", "yay", "paru", "pikaur", "fontconfig", "mesa_shader_cache", "mesa_shader_cache_db",
+               "nvidia", "radv_builtin_shaders", "tracker3", "winetricks", "wine", "protonfixes", "gstreamer-1.0", "babl", "gegl-0.4",
+               "thumbnails", "electron", "Electron", "kitty", "mpv", "vlc", "ImageMagick", "darktable", "gimp", "inkscape",
+               "telegram-desktop", "discord", "vesktop", "Vencord", "obsidian", "Code", "VSCodium", "jedi", "pylint", "mypy",
+               "chromium-headless", "ms-playwright-go", "nvim", "zig", "deno", "typescript", "node-gyp", "gnome-software", "flatpak",
+               "go-build", "pip", "uv", "pypoetry", "yarn", "pnpm", "bun", "cargo", "sccache", "ccache", "clangd", "JetBrains", "fish",
+               "shotwell", "evolution", "geary", "steam", "lutris", "heroic", "bottles", "qtshadercache", "qtshadercache-x86_64-little_endian-lp64"}
+# not caches in all but name: models and data that took long to fetch
+NOT_JUNK = re.compile(r"^(huggingface|torch|whisper|ollama|lm-studio|ms-playwright|pre-commit|yohaku|quickshell|claude|claude-tmp|ort\.pyke\.io|"
+                      r"sentence_transformers|keras|nltk_data|gpt4all|voxtype|sherpa|vosk)$", re.I)
+DEV_IN_CACHE = {"go-build", "pip", "uv", "pypoetry", "yarn", "pnpm", "bun", "sccache", "ccache", "node-gyp", "deno", "typescript", "cargo", "jedi", "pylint", "mypy"}
+AUR = {"yay", "paru", "pikaur", "trizen", "aurman"}
+
+
+def sized_items(paths, on):
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(6) as ex:
+        sizes = list(ex.map(du, paths))
+    items = []
+    for p, s in zip(paths, sizes):
+        if s < 1 << 20:
+            continue
+        items.append({"p": p, "name": os.path.basename(p), "s": s, "on": on(p), "m": int(newest(p, 2))})
+    items.sort(key=lambda i: -i["s"])
+    return items
+
+
+def junk_caches():
+    base = os.path.join(HOME, ".cache")
+    try:
+        names = [n for n in os.listdir(base) if n not in ("thumbnails",) and n not in DEV_IN_CACHE and n not in AUR]
+    except OSError:
+        return None
+    items = sized_items([os.path.join(base, n) for n in names], lambda p: os.path.basename(p) in KNOWN_CACHE)
+    for i in items:
+        if NOT_JUNK.match(i["name"]):
+            i["note"] = "not only a cache: models or work in progress"
+            i["on"] = False
+    return {"id": "caches", "title": "App caches", "sub": "What apps keep in ~/.cache to start faster; they fill it again. Known caches are chosen",
+            "size": sum(i["s"] for i in items), "items": items, "clean": me("empty"), "cleanItems": True}
+
+
+def junk_dev():
+    cands = [("npm", "~/.npm/_cacache"), ("pnpm store", "~/.local/share/pnpm/store"), ("Yarn", "~/.cache/yarn"), ("Bun", "~/.bun/install/cache"),
+             ("Cargo registry", "~/.cargo/registry/cache"), ("Cargo sources", "~/.cargo/registry/src"), ("Cargo git", "~/.cargo/git/db"),
+             ("Go modules", "~/go/pkg/mod"), ("Go build", "~/.cache/go-build"), ("pip", "~/.cache/pip"), ("uv", "~/.cache/uv"),
+             ("Poetry", "~/.cache/pypoetry"), ("Gradle", "~/.gradle/caches"), ("Maven", "~/.m2/repository"), ("NuGet", "~/.nuget/packages"),
+             ("conda packages", "~/.conda/pkgs"), ("ccache", "~/.cache/ccache"), ("sccache", "~/.cache/sccache"), ("node-gyp", "~/.cache/node-gyp"),
+             ("Deno", "~/.cache/deno"), ("TypeScript", "~/.cache/typescript"), ("Jedi", "~/.cache/jedi"), ("mypy", "~/.cache/mypy"), ("pylint", "~/.cache/pylint")]
+    paths = [os.path.expanduser(p) for _, p in cands]
+    names = {os.path.expanduser(p): n for n, p in cands}
+    items = sized_items([p for p in paths if os.path.isdir(p)], lambda p: True)
+    for i in items:
+        i["name"] = names[i["p"]]
+        i["where"] = i["p"].replace(HOME, "~", 1)
+    if not items:
+        return None
+    return {"id": "dev", "title": "Developer caches", "sub": "Packages that npm, Cargo, pip, Go and the rest downloaded once; fetched again when a build needs them",
+            "size": sum(i["s"] for i in items), "items": items, "clean": me("empty"), "cleanItems": True}
+
+
+def junk_aur():
+    items = sized_items([os.path.join(HOME, ".cache", n) for n in sorted(AUR) if os.path.isdir(os.path.join(HOME, ".cache", n))], lambda p: True)
+    if not items:
+        return None
+    return {"id": "aur", "title": "AUR builds", "sub": "Sources and packages yay or paru built; an update builds them again",
+            "size": sum(i["s"] for i in items), "items": items, "clean": me("empty"), "cleanItems": True}
+
+
+def junk_coredumps():
+    d = "/var/lib/systemd/coredump"
+    if not os.path.isdir(d):
+        return None
+    try:
+        n = len([x for x in os.listdir(d) if x.startswith("core.")])
+    except OSError:
+        n = 0
+    return {"id": "coredumps", "title": "Crash dumps", "sub": "%d memory images apps left when they crashed (systemd-coredump); only useful to debug them" % n,
+            "size": du(d), "root": True, "clean": ["pkexec", "find", d, "-xdev", "-type", "f", "-name", "core.*", "-delete"]}
+
+
+def junk_journal():
+    if not have("journalctl"):
+        return None
+    o = run(["journalctl", "--disk-usage"], 20)
+    m = re.search(r"take up ([\d.]+)([KMGT]?)", o)
+    if not m:
+        return None
+    size = float(m.group(1)) * {"": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30, "T": 1 << 40}[m.group(2)]
+    keep = 100 << 20
+    return {"id": "journal", "title": "System log", "sub": "systemd's journal, %s; cut down to its last 100 MB" % human(size),
+            "size": max(0, int(size - keep)), "root": True, "clean": ["pkexec", "journalctl", "--vacuum-size=100M"]}
+
+
+def human(n):
+    for u in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1000 or u == "TB":
+            return ("%.0f %s" if n >= 100 or u == "B" else "%.1f %s") % (n, u)
+        n /= 1000
+
+
+def junk_pacman():
+    if not have("paccache"):
+        return None
+    total = 0
+    n = 0
+    for args in (["-dk2"], ["-duk0"]):
+        o = run(["paccache"] + args + ["-v"], 60)
+        m = re.search(r"(\d+) candidates? \(disk space saved: ([\d.]+) (\w+)\)", o)
+        if m:
+            n += int(m.group(1))
+            total += float(m.group(2)) * {"B": 1, "KiB": 1 << 10, "MiB": 1 << 20, "GiB": 1 << 30, "TiB": 1 << 40}.get(m.group(3), 1)
+    return {"id": "pacman", "title": "Package cache", "sub": "Old versions of packages pacman downloaded (%d); the two newest of each stay, for going back" % n
+            if n else "Old versions of packages pacman downloaded; the two newest of each stay",
+            "size": int(total), "root": True, "clean": ["pkexec", "sh", "-c", "paccache -rk2; paccache -ruk0"]}
+
+
+def junk_orphans():
+    if not have("pacman"):
+        return None
+    names = [l.strip() for l in run(["pacman", "-Qdtq"], 30).splitlines() if l.strip()]
+    if not names:
+        return {"id": "orphans", "title": "Unused packages", "sub": "Installed as a dependency of something no longer here", "size": 0}
+    info = run(["pacman", "-Qi"] + names, 30)
+    items = []
+    for block in info.split("\n\n"):
+        nm = re.search(r"^Name\s*:\s*(\S+)", block, re.M)
+        sz = re.search(r"^Installed Size\s*:\s*([\d.,]+)\s*(\w+)", block, re.M)
+        ds = re.search(r"^Description\s*:\s*(.+)$", block, re.M)
+        if not nm:
+            continue
+        s = 0
+        if sz:
+            s = float(sz.group(1).replace(",", ".")) * {"B": 1, "KiB": 1 << 10, "MiB": 1 << 20, "GiB": 1 << 30}.get(sz.group(2), 1)
+        items.append({"p": nm.group(1), "name": nm.group(1), "s": int(s), "on": True, "note": ds.group(1).strip() if ds else ""})
+    items.sort(key=lambda i: -i["s"])
+    return {"id": "orphans", "title": "Unused packages", "sub": "Installed as a dependency of something no longer here (pacman -Qdt); removed with what only they need",
+            "size": sum(i["s"] for i in items), "items": items, "root": True, "cleanItems": True,
+            "clean": ["pkexec", "pacman", "-Rns", "--noconfirm"]}
+
+
+def steam_libraries():
+    roots = []
+    for c in (os.path.join(HOME, ".local/share/Steam"), os.path.join(HOME, ".steam/root"), os.path.join(HOME, ".var/app/com.valvesoftware.Steam/.local/share/Steam")):
+        if os.path.isdir(os.path.join(c, "steamapps")):
+            r = os.path.realpath(c)
+            if r not in roots:
+                roots.append(r)
+    libs = list(roots)
+    for r in roots:
+        try:
+            with open(os.path.join(r, "steamapps/libraryfolders.vdf"), encoding="utf-8", errors="replace") as f:
+                for m in re.finditer(r'"path"\s+"([^"]+)"', f.read()):
+                    p = os.path.realpath(m.group(1).replace("\\\\", "\\"))
+                    if p not in libs and os.path.isdir(os.path.join(p, "steamapps")):
+                        libs.append(p)
+        except OSError:
+            pass
+    return libs
+
+
+def junk_steam():
+    libs = steam_libraries()
+    if not libs:
+        return None
+    installed = set()
+    for l in libs:
+        try:
+            for n in os.listdir(os.path.join(l, "steamapps")):
+                m = re.match(r"appmanifest_(\d+)\.acf$", n)
+                if m:
+                    installed.add(m.group(1))
+        except OSError:
+            pass
+    paths = []
+    for l in libs:
+        for sub in ("compatdata", "shadercache"):
+            d = os.path.join(l, "steamapps", sub)
+            try:
+                for n in os.listdir(d):
+                    if n.isdigit() and n != "0" and n not in installed:
+                        paths.append(os.path.join(d, n))
+            except OSError:
+                pass
+    items = sized_items(paths, lambda p: "/shadercache/" in p)
+    names = {}
+    for i in items:
+        app = os.path.basename(i["p"])
+        kind = "shader cache" if "/shadercache/" in i["p"] else "Wine prefix"
+        i["name"] = "%s · app %s" % (kind, app)
+        if kind == "Wine prefix":
+            i["note"] = "may hold saves of a game you might install again"
+    if not items:
+        return None
+    return {"id": "steam", "title": "Steam leftovers", "sub": "Wine prefixes and shader caches of games no longer installed. A prefix may keep saves, so they are not chosen at first",
+            "size": sum(i["s"] for i in items), "items": items, "clean": me("steam"), "cleanItems": True}
+
+
+def junk_flatpak():
+    if not have("flatpak"):
+        return None
+    o = run(["sh", "-c", "echo n | flatpak uninstall --unused 2>&1; echo n | flatpak uninstall --unused --user 2>&1"], 60)
+    refs = sorted(set(re.findall(r"^\s*\d+\.\s+(\S+)", o, re.M)))
+    if not refs:
+        return {"id": "flatpak", "title": "Unused Flatpak runtimes", "sub": "Runtimes no installed app needs", "size": 0}
+    return {"id": "flatpak", "title": "Unused Flatpak runtimes", "sub": "%d runtimes no installed app needs: %s" % (len(refs), ", ".join(r.split("/")[0] for r in refs[:4]) + ("…" if len(refs) > 4 else "")),
+            "size": -1, "terminal": True, "clean": ["sh", "-c", "flatpak uninstall --unused; flatpak uninstall --unused --user; printf '\\nPress Enter to close. '; read _"]}
+
+
+def junk_docker():
+    if not have("docker") or not os.path.exists("/var/run/docker.sock"):
+        return None
+    o = run(["docker", "system", "df", "--format", "{{json .}}"], 20)
+    total = 0
+    for l in o.splitlines():
+        try:
+            r = json.loads(l)
+        except ValueError:
+            continue
+        m = re.match(r"([\d.]+)\s*([kMGT]?B)", r.get("Reclaimable", ""))
+        if m:
+            total += float(m.group(1)) * {"B": 1, "kB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12}[m.group(2)]
+    if not o.strip():
+        return None
+    return {"id": "docker", "title": "Docker", "sub": "Stopped containers, unused images, networks and build cache (docker system prune, in a terminal)",
+            "size": int(total), "terminal": True, "clean": ["sh", "-c", "docker system prune; printf '\\nPress Enter to close. '; read _"]}
+
+
+# ── removing (one-shot) ──────────────────────────────────────────────────────────────────────────────────
+
+def refuse(p):
+    """Why a path must not be removed, or ''."""
+    if not os.path.lexists(p):
+        return "not there"
+    if p in ("/", HOME, os.path.dirname(HOME)) or p.count("/") < 2 and not p.startswith(HOME):
+        return "too much to remove"
+    if os.path.ismount(p):
+        return "a mount point"
+    if not p.startswith(HOME + "/"):
+        try:
+            if os.lstat(p).st_uid != UID:
+                return "not yours"
+        except OSError as e:
+            return e.strerror
+    return ""
+
+
+def remove(p):
+    if os.path.islink(p) or not os.path.isdir(p):
+        os.unlink(p)
+        return
+
+    def writable(func, path, exc):
+        # Go's module cache and some build trees are read-only: make the folder writable and try again
+        try:
+            os.chmod(os.path.dirname(path), 0o755)
+            if os.path.isdir(path) and not os.path.islink(path):
+                os.chmod(path, 0o755)
+            func(path)
+        except OSError:
+            raise exc[1] if isinstance(exc, tuple) else exc
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(p, onexc=writable)
+    else:
+        shutil.rmtree(p, onerror=writable)
+
+
+def cmd_remove(paths, how):
+    done, failed = [], []
+    for p in paths:
+        p = os.path.abspath(os.path.expanduser(p))
+        why = refuse(p)
+        if why:
+            failed.append([p, why])
+            continue
+        try:
+            if how == "trash":
+                r = subprocess.run(["gio", "trash", "--", p], capture_output=True, text=True)
+                if r.returncode:
+                    raise OSError(r.stderr.strip().split("\n")[-1] or "gio trash failed")
+            elif how == "empty":
+                if os.path.isdir(p) and not os.path.islink(p):
+                    for n in os.listdir(p):
+                        try:
+                            remove(os.path.join(p, n))
+                        except OSError:
+                            pass         # a file an app holds open: the rest goes
+                else:
+                    remove(p)
+            else:
+                remove(p)
+            done.append(p)
+        except OSError as e:
+            failed.append([p, e.strerror or str(e)])
+    print(json.dumps({"done": done, "failed": failed}, ensure_ascii=False))
+    if failed and not done:
+        sys.stderr.write("%s: %s\n" % (os.path.basename(failed[0][0]), failed[0][1]))
+        return 1
+    return 0
+
+
+def cmd_steam(paths):
+    """Only prefixes and shader caches of games that are not installed."""
+    libs = steam_libraries()
+    ok = []
+    for p in paths:
+        p = os.path.realpath(p)
+        if re.search(r"/steamapps/(compatdata|shadercache)/\d+$", p) and any(p.startswith(l + "/") for l in libs):
+            ok.append(p)
+    return cmd_remove(ok, "rm")
+
+
+def serve():
+    s = Server()
+    s.op_hello({})
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            q = json.loads(line)
+        except ValueError:
+            continue
+        f = getattr(s, "op_" + str(q.get("op")), None)
+        if not f:
+            continue
+        try:
+            f(q)
+        except Exception as ex:
+            sys.stderr.write("yohaku-disk %s: %r\n" % (q.get("op"), ex))
+            out({"ev": "error", "op": q.get("op"), "why": str(ex)})
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] == "serve":
+        serve()
+        return 0
+    if a[0] in ("trash", "rm", "empty"):
+        return cmd_remove(a[1:], a[0])
+    if a[0] == "steam":
+        return cmd_steam(a[1:])
+    if a[0] == "disks":
+        print(json.dumps(disks(), indent=1))
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

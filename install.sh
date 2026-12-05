@@ -96,6 +96,8 @@ optional=(
   "gamemoderun         gamemode              gamemode              gamemode              gamemode              Settings → Games: GameMode"
   "mangohud            mangohud              mangohud              mangohud              mangohud              Settings → Games: the performance overlay"
   "gamescope           gamescope             gamescope             gamescope             -                     Settings → Games: gamescope"
+  "ncdu                ncdu                  ncdu                  ncdu                  ncdu                  Settings → Storage: what takes the space (ncdu 2)"
+  "fclones             fclones               -                     -                     -                     Settings → Storage: finding copies of the same file"
   "voxtype             -                     -                     -                     -                     dictation, Super D (voxtype.io; Arch: voxtype-bin from the AUR)"
   "wtype               wtype                 wtype                 wtype                 wtype                 dictation: typing the words into the window; the clipboard: pasting"
 )

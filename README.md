@@ -130,6 +130,17 @@ Proton's Wayland and newest DLSS or FSR, variables and arguments, for all games 
 `yohaku game %command%` in each game's launch options, so changing them needs nothing from Steam. Each game
 also has Play, its ProtonDB page, its folder, its Wine prefix and winetricks.
 
+### 蔵 &nbsp;Storage
+
+Settings → Storage, in tabs. Overview shows how full each disk is (btrfs subvolumes as one disk, snapshots
+counted) and what can go. Folders shows what takes the space, folder by folder, the largest first, as ncdu or
+dua shows it: click a folder to go in, mark lines to move them to the Trash or delete them together. Clean up gathers what can go without losing
+anything of yours: the Trash, app and developer caches, AUR builds, crash dumps, the system log, old and unused
+packages, Steam's leftovers of uninstalled games, unused Flatpak runtimes, Docker; caches that hold models or
+saves wait to be ticked. The other tabs list the largest files, build leftovers in your projects (node_modules, Rust's
+target, Python environments), downloads untouched for months, and copies of the same file. Clicking the
+bar's full-disk warning opens it.
+
 ### 鍵 &nbsp;Every shortcut, on one sheet
 
 Super+/ shows niri's binds as they are now, changed ones included, and the keys inside the shell's own
@@ -277,8 +288,8 @@ is left out rather than greyed.
 - **Apps**: the launcher; the clipboard (how many are kept, pictures, paste or copy); default apps for files and links; autostart; music; games (Proton for every game and each one, how they
   start, gamescope, their windows, the shell while one plays); dictation (Voxtype: the
   model and language, how the words reach the window, hold-to-talk, the microphone, the card).
-- **System**: date and time, region and language, accessibility, your account (picture, name, password),
-  about (computer name, settings import and export, updates).
+- **System**: date and time, region and language, accessibility, storage (what takes the space, what can go),
+  your account (picture, name, password), about (computer name, settings import and export, updates).
 
 Settings are kept in `~/.local/state/quickshell/by-shell/…/prefs.json`; what niri needs is written to
 `~/.local/state/yohaku/niri.kdl`, which `niri/config.kdl` includes. Ctrl+Z undoes the last change.
