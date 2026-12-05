@@ -32,7 +32,7 @@ Lazy {
         visible: !Ui.aside
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "yohaku-settings"
-        WlrLayershell.keyboardFocus: body.reverse.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: body.reverse.leaving || Ui.auth ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
         mask: body.reverse.leaving ? passThrough : null
         property Region passThrough: Region {}
         // niri's shortcuts come here while it is open (NiriConf.held): Super+Q closes this, not the window under

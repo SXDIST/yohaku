@@ -36,6 +36,7 @@ prints a note so you can merge it.
 | `session-env`, `activated-env.conf` | the session's environment for what systemd and D-Bus start: written to `$XDG_RUNTIME_DIR/yohaku/session.env` while the session runs and read through the drop-in on `dbus-.service` (every unit D-Bus activates) and the portal units; outside Yohaku it changes nothing |
 | `../scripts/yohaku-screencast` | the session's screen-sharing portal (ScreenCast): an app's request opens the shell's own chooser (`shell/share`), the chosen screens and windows are recorded through niri's `org.gnome.Mutter.ScreenCast`. `install.sh` makes it D-Bus activatable (`~/.local/share/dbus-1/services`); `sync-config-home` names it in the session's `xdg-desktop-portal/niri-portals.conf` (gnome after it as the fallback) and puts its `yohaku.portal` in the session's data dir, so only the Yohaku session's portal uses it |
 | `../scripts/yohaku-xcursor` | a cursor change for X11 apps already running (XWayland): XSETTINGS, X resources, the root window's arrow |
+| `no-agent.conf` | a drop-in `install.sh` puts on the user units of other polkit agents (any unit with `polkit` or `policykit` in its name): they do not start while a Yohaku session runs, since the shell is its agent (`shell/auth`) and polkitd lets one agent hold a session; in other sessions they start as before |
 | `pam/` | the lock screen's fingerprint stack (`pam_fprintd`); the password goes through your system's `login` stack |
 
 `niri/config.kdl` includes `~/.local/state/yohaku/niri.kdl`, the part the Settings window writes (keyboard,

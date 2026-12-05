@@ -34,7 +34,8 @@ node dev/gen-niri-default.js shell > niri/settings-default.kdl && niri validate 
 Useful stand variants: `reload --private-bus` (own D-Bus, the shell owns notifications there; then
 `dev/nested.sh notify …` and `dev/nested.sh player ARTIST TITLE ALBUM SECS [ART] [START]` for a silent fake
 MPRIS player), `YOHAKU_ENV="YOHAKU_FAKE_HW=laptop"` (pretend touchpad, battery, lid, backlight so those
-Settings pages show), `YOHAKU_ENV="YOHAKU_LOCK_TEST=permit|deny"` (lock screen without a real password).
+Settings pages show), `YOHAKU_ENV="YOHAKU_LOCK_TEST=permit|deny"` (lock screen without a real password),
+`YOHAKU_ENV="YOHAKU_POLKIT_TEST=permit|deny"` + `dev/nested.sh ipc authTest ""` (a pretend polkit password request).
 `dev/nested.sh demo` + `dev/demo/record.sh [scene…]` make the README pictures; `docs/render.sh` draws the
 banner and diagram from `docs/src/*.html`.
 

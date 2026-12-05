@@ -8,6 +8,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.auth
 import qs.bar
 import qs.dots
 import qs.capture
@@ -79,6 +80,7 @@ ShellRoot {
     DictationCard { id: dictation }
     Popups {}
     Lock {}
+    Auth { id: auth }   // the polkit agent: a program asks for an administrator's password (shell/auth)
     Settings {}
     // screenshots: the frozen screen, the thumbnail in the corner, the editor (shell/capture, services/Shot)
     Capture {}
@@ -127,6 +129,8 @@ ShellRoot {
         function walls(): void { Ui.toggle("walls"); }
         function clipboard(): void { Ui.toggle("clipboard"); }
         function start(): void { Ui.toggle("start"); }
+        // dev stand with YOHAKU_POLKIT_TEST=permit|deny: a pretend password request (shell/auth)
+        function authTest(message: string): void { auth.pretend(message); }
         // screen sharing (scripts/yohaku-screencast, the session's portal): a request's folder, its thumbnails
         // being ready, the portal giving up on it
         function cast(dir: string): void { Cast.open(dir); }
@@ -159,6 +163,7 @@ ShellRoot {
                 watchers: { media: Media.watchers, cava: Cava.watchers, cavaFast: Cava.fastWatchers,
                             lyrics: Lyrics.watchers, eq: Eq.watchers, sys: Sys.watchers, sysDetail: Sys.detail, weather: Weather.watchers, dictation: Dictation.levelWatchers },
                 dictation: { up: Dictation.up, state: Dictation.state },
+                polkit: { agent: auth.registered, asking: !!auth.flow, tries: auth.tries },
                 games: { running: Games.running, playing: Games.playing, output: Games.gameOutput, quiet: Games.quiet, awake: Games.holdAwake,
                          calm: Games.calm, angel: Games.angel, pending: Games.pending, needsWrite: Games.needsWrite } });
         }

@@ -31,7 +31,7 @@ Lazy {
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "yohaku-music-menu"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: Ui.auth ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
 
         MouseArea { anchors.fill: parent; onClicked: lazy.open = false }
 

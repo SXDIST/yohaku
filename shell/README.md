@@ -12,6 +12,7 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | OSD | ~1.5 s after a change | +7 MB while visible |
 | Notification cards | while a card is shown | one small window |
 | Lock screen | while locked | destroyed on unlock |
+| Password prompt (polkit) | while a program asks | the agent (`auth/Agent.qml`) is one D-Bus object, nothing measurable; the panel +10 MB while open, nothing stays after it closes |
 | Control centre | while open | ~+10 MB while open, nothing stays after it closes (notifications moved to their own column) |
 | Mixer, notifications column | while open | ~+10 MB each while open, nothing stays after it closes; the mixer binds PipeWire's devices and streams only while open |
 | Player | while open | +30 MB while open (60 fps spectrum, ~7 % CPU while music plays) |
@@ -101,6 +102,8 @@ walls/               the wallpaper chooser on Super+W: Walls (the window), Tile 
 share/               screen sharing: Share (the chooser an app's request opens), Source (a screen or window as a
                      dot thumbnail); services/Cast talks to scripts/yohaku-screencast, the session's ScreenCast portal
 osd/                 Osd (volume, layout…), DictationCard (Voxtype listening and writing)
+auth/                the session's polkit agent: Auth (the password panel, and the agent's retries), Agent (Quickshell's
+                     PolkitAgent, loaded by path so a Quickshell without the module only loses this)
 bar/ wallpaper/ launcher/ hotkeys/ notifications/ lock/ control/ player/
 ```
 
@@ -430,6 +433,20 @@ from an on-demand surface as soon as the pointer rests on a window.
 off a minute after, no suspend by default (`systemctl suspend` when set; it locks first); apps that inhibit
 idle are respected. If the shell dies while locked, niri stays locked (by design).
 
+## Password prompts
+
+The shell is the session's polkit agent (`auth/`): pkexec, Settings → Storage counting the whole disk, a
+package manager or `systemctl` asking for an administrator's password get one panel in the middle of the
+focused screen. It shows what asks, the command when there is one (pkexec's `` `COMMAND' `` taken out of its
+sentence, whole up to six lines), the action id, and the password line of the lock screen; ↵ answers, Esc
+says no, a wrong password clears the line and asks again. Popups close when it comes; Settings, a tray menu
+or the screenshot overlay stay under it and let go of the keyboard (`Ui.auth`).
+
+polkitd lets one agent hold a login session. If another holds it, the shell asks again after 5 s, 15 s and
+then every minute (`yohaku ipc state` → `polkit`), and while that other agent's window asks, the sheets step
+aside (`Niri.asking`). `install.sh` keeps the units of other agents from starting in a Yohaku session
+(`session/no-agent.conf`). The stand never runs the real agent unless `YOHAKU_LIVE=1`.
+
 ## Dev stand
 
 ```sh
@@ -439,6 +456,8 @@ dev/nested.sh reload --private-bus          # own D-Bus: the shell owns the noti
 dev/nested.sh notify -a App "Title" "Body"  # notify-send to that bus
 YOHAKU_ENV="YOHAKU_LOCK_TEST=permit" dev/nested.sh reload   # lock accepts any password (dev/pam)
 YOHAKU_ENV="YOHAKU_LOCK_TEST=deny"   dev/nested.sh reload   # lock rejects every password
+YOHAKU_ENV="YOHAKU_POLKIT_TEST=deny" dev/nested.sh reload   # a pretend password request: permit | deny
+dev/nested.sh ipc authTest ""                # … opens it (or a message of your own, with `COMMAND' in it)
 dev/nested.sh shot name                     # screenshot (works while locked, via grim)
 dev/nested.sh window [--live]               # the same in a window on your desktop, to try by hand
 dev/nested.sh window stop

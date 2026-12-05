@@ -27,7 +27,7 @@ Lazy {
         color: "black"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "yohaku-shot"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: Ui.auth ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
 
         // frame pixels per logical pixel
         readonly property real k: frame.implicitWidth > 0 && width > 0 ? frame.implicitWidth / width : 1

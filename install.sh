@@ -13,8 +13,10 @@
 # /usr/share/wayland-sessions/yohaku.desktop. The clone stays where it is: move it, and run this again.
 # For what D-Bus and the portal start (Files and Strata from "show in folder", the file chooser):
 # session/activated-env.conf as drop-ins in ~/.config/systemd/user, which change nothing unless a Yohaku
-# session is running (session/session-env). For screen sharing: a D-Bus service file for scripts/yohaku-screencast
-# in ~/.local/share/dbus-1/services, which only the Yohaku session's portal asks for.
+# session is running (session/session-env). The shell asks for passwords itself (its own polkit agent), so the
+# units of other polkit agents get session/no-agent.conf: they do not start while a Yohaku session runs.
+# For screen sharing: a D-Bus service file for scripts/yohaku-screencast in ~/.local/share/dbus-1/services,
+# which only the Yohaku session's portal asks for.
 # Nothing else in ~/.config is written; the session keeps its own config home in ~/.local/state/yohaku.
 set -euo pipefail
 YOHAKU=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -43,6 +45,9 @@ if [ $mode = uninstall ]; then
   [ -L "$BIN/yohaku" ] && rm -v "$BIN/yohaku"
   for u in "${ACTIVATED[@]}"; do
     [ -f "$UNITS/$u.service.d/yohaku.conf" ] && rm -v "$UNITS/$u.service.d/yohaku.conf" && rmdir --ignore-fail-on-non-empty "$UNITS/$u.service.d"
+  done
+  for f in "$UNITS"/*.service.d/yohaku-agent.conf; do
+    [ -f "$f" ] && rm -v "$f" && rmdir --ignore-fail-on-non-empty "${f%/*}"
   done
   [ -f "$UNITS/yohaku.service" ] && rm -v "$UNITS/yohaku.service"
   f=${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.freedesktop.impl.portal.desktop.yohaku.service
@@ -215,6 +220,22 @@ for u in "${ACTIVATED[@]}"; do
   mkdir -p "$UNITS/$u.service.d"; cp "$YOHAKU/session/activated-env.conf" "$UNITS/$u.service.d/yohaku.conf"
 done
 note "$UNITS/{$(IFS=,; echo "${ACTIVATED[*]}")}.service.d/yohaku.conf"
+# password prompts: the shell is the session's polkit agent (shell/auth), and polkitd lets one agent hold a
+# session, so the units of other agents (session/no-agent.conf) do not start while a Yohaku session runs
+qml=""
+for q in qtpaths6 /usr/lib/qt6/bin/qtpaths6 qtpaths; do command -v "$q" >/dev/null && qml=$("$q" --query QT_INSTALL_QML 2>/dev/null) && break; done
+if [ -d "${qml:-/usr/lib/qt6/qml}/Quickshell/Services/Polkit" ]; then
+  agents=()
+  while read -r u _; do
+    case $u in yohaku*|*@*) ;; *.service) agents+=("${u%.service}") ;; esac
+  done < <(systemctl --user list-unit-files --no-legend --type=service '*polkit*' '*policykit*' 2>/dev/null)
+  for u in "${agents[@]}"; do
+    mkdir -p "$UNITS/$u.service.d"; cp "$YOHAKU/session/no-agent.conf" "$UNITS/$u.service.d/yohaku-agent.conf"
+  done
+  [ ${#agents[@]} = 0 ] || note "$UNITS/{$(IFS=,; echo "${agents[*]}")}.service.d/yohaku-agent.conf (they wait outside Yohaku)"
+else
+  note "this Quickshell has no Polkit module: password prompts stay with your usual polkit agent"
+fi
 systemctl --user daemon-reload
 # screen sharing: the session's ScreenCast portal is started by D-Bus when the session's portal asks for it
 # (session/sync-config-home names it only for the Yohaku session; other desktops never ask for it)

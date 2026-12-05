@@ -40,6 +40,8 @@ Singleton {
     // the sheets step aside: a file dialog, or the password prompt of a polkit agent (Niri.asking), is a window
     // and would be under them
     readonly property bool aside: picking || Niri.asking
+    // the shell's own password prompt (shell/auth) is open: what stays under it lets go of the keyboard
+    property bool auth: false
     // the scrim under the sheets: Settings, the wallpaper chooser, the shortcuts (walls/Dim): on while any wants it
     property var dims: ({})
     readonly property bool dimmed: Object.keys(dims).some(k => dims[k])

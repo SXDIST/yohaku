@@ -9,7 +9,8 @@ Wants=graphical-session-pre.target
 After=graphical-session-pre.target
 # xdg-desktop-autostart.target (~/.config/autostart) is not pulled in here: Settings → Autostart starts it
 # when you ask, since another desktop on the same computer may keep its own helpers there.
-# Services WantedBy=graphical-session.target (a polkit agent, for one) still start.
+# Services WantedBy=graphical-session.target still start; other polkit agents' units do not (session/no-agent.conf:
+# the shell is this session's agent).
 
 [Service]
 Slice=session.slice

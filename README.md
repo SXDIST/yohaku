@@ -174,7 +174,9 @@ for the last change. A page whose hardware is missing is left out, not greyed.
 <p align="center"><img src="docs/media/lock.png" alt="The lock screen: a large clock, the date, what is playing, over The Great Wave in letters"></p>
 
 The lock screen takes a password or a fingerprint and shows the time, what plays and how many notifications
-wait. Idle dims, locks and suspends on the times set in Settings → Power.
+wait. Idle dims, locks and suspends on the times set in Settings → Power. When a program asks for an
+administrator's password (pkexec, a package manager), the shell asks in the same look: what wants the rights,
+the command it will run, one password line.
 
 ### 衣 &nbsp;Apps, dressed alike
 
