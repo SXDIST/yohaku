@@ -1,0 +1,282 @@
+/* Yohaku for Zen: the browser's own pages (settings, add-ons, about:config, downloads, error pages, reader
+ * view) as the shell draws its Settings window. A user sheet that yohaku.sys.mjs registers for every
+ * document, only in the Yohaku session; each block names its pages, so web pages never match. User sheets
+ * lose to a page's own rules unless they are !important, hence the !important throughout.
+ *
+ * Mostly through Firefox's design tokens (toolkit/themes/shared/design-system): they reach into the pages'
+ * web components (moz-toggle, moz-button, …) too, which no selector from here can. */
+
+@-moz-document url-prefix("about:preferences"), url-prefix("about:settings"), url-prefix("about:addons"),
+  url-prefix("about:config"), url-prefix("about:downloads"), url-prefix("about:support"), url-prefix("about:profiles"),
+  url-prefix("about:logins"), url-prefix("about:certificate"), url-prefix("about:neterror"), url-prefix("about:certerror"),
+  url-prefix("about:blocked"), url-prefix("about:httpsonlyerror"), url-prefix("about:tabcrashed"), url-prefix("about:sessionrestore"),
+  url-prefix("about:processes"), url-prefix("about:protections"), url-prefix("about:policies"), url-prefix("about:privatebrowsing"),
+  url-prefix("about:robots"), url-prefix("about:rights"), url-prefix("about:license"), url-prefix("about:memory"),
+  url-prefix("about:debugging"), url-prefix("about:serviceworkers"), url-prefix("about:unloads"), url-prefix("about:newtab"),
+  url-prefix("about:home"), url-prefix("about:welcome"), url-prefix("about:firefoxview"), url-prefix("about:library") {
+
+  :root {
+    color-scheme: dark !important;
+
+    --yk-base: #0b0a09; --yk-void: #000000; --yk-raised: #131211;
+    --yk-ink: #cdc4ba; --yk-ink2: rgba(205, 196, 186, .72); --yk-ink3: rgba(205, 196, 186, .58);
+    --yk-ink4: rgba(205, 196, 186, .16); --yk-ink5: rgba(205, 196, 186, .07);
+    --yk-hover: rgba(205, 196, 186, .05); --yk-press: rgba(205, 196, 186, .09);
+    --yk-signal: #c8553d;
+    --yk-display: "Literata", serif; --yk-ui: "Inter", sans-serif; --yk-mono: "JetBrains Mono", monospace;
+
+    /* surfaces: one black page, boxes told apart by hairlines */
+    --background-color-canvas: var(--yk-base) !important;
+    --background-color-box: transparent !important;
+    --background-color-box-info: var(--yk-hover) !important;
+    --background-color-list-item-hover: var(--yk-hover) !important;
+    --background-color-overlay: rgba(0, 0, 0, .6) !important;
+    --background-color-information: var(--yk-hover) !important;
+    --background-color-success: var(--yk-hover) !important;
+    --background-color-warning: var(--yk-hover) !important;
+    --background-color-critical: rgba(200, 85, 61, .12) !important;
+    --in-content-page-background: var(--yk-base) !important;
+    --in-content-box-background: transparent !important;
+    --in-content-box-background-odd: var(--yk-hover) !important;
+    --in-content-box-info-background: var(--yk-hover) !important;
+    --in-content-item-hover: var(--yk-hover) !important;
+    --in-content-item-selected: var(--yk-ink) !important;
+    --in-content-item-selected-text: var(--yk-base) !important;
+    --in-content-border-color: var(--yk-ink4) !important;
+    --in-content-box-border-color: var(--yk-ink4) !important;
+    --in-content-table-background: transparent !important;
+    --zen-colors-tertiary: var(--yk-base) !important;
+    --zen-colors-secondary: var(--yk-ink4) !important;
+    --zen-colors-border: var(--yk-ink4) !important;
+    --zen-in-content-dialog-background: var(--yk-base) !important;
+    --zen-dialog-background: var(--yk-base) !important;
+    --zen-branding-bg: var(--yk-base) !important;
+    --zen-branding-bg-reverse: var(--yk-ink) !important;
+    --zen-primary-color: var(--yk-ink) !important;
+
+    /* ink */
+    --text-color: var(--yk-ink) !important;
+    --text-color-deemphasized: var(--yk-ink3) !important;
+    --in-content-text-color: var(--yk-ink) !important;
+    --in-content-deemphasized-text: var(--yk-ink3) !important;
+    --link-color: var(--yk-ink) !important;
+    --link-color-hover: var(--yk-ink) !important;
+    --link-color-active: var(--yk-ink2) !important;
+    --in-content-link-color: var(--yk-ink) !important;
+    --in-content-link-color-hover: var(--yk-ink) !important;
+    --icon-color: var(--yk-ink2) !important;
+    --icon-color-critical: var(--yk-signal) !important;
+    --icon-color-warning: var(--yk-ink) !important;
+    --icon-color-success: var(--yk-ink) !important;
+    --icon-color-information: var(--yk-ink2) !important;
+
+    /* lines and the one accent, which is the ink itself */
+    --border-color: var(--yk-ink4) !important;
+    --border-color-deemphasized: var(--yk-ink5) !important;
+    --border-color-interactive: var(--yk-ink4) !important;
+    --border-color-interactive-hover: var(--yk-ink3) !important;
+    --border-color-interactive-active: var(--yk-ink2) !important;
+    --border-color-selected: var(--yk-ink) !important;
+    --color-accent-primary: var(--yk-ink) !important;
+    --color-accent-primary-hover: #ddd5cc !important;
+    --color-accent-primary-active: #bdb4aa !important;
+    --in-content-accent-color: var(--yk-ink) !important;
+    --in-content-accent-color-active: var(--yk-ink) !important;
+    --focus-outline-color: var(--yk-ink) !important;
+    --focus-outline: 1px solid var(--yk-ink) !important;
+    --focus-outline-offset: 2px !important;
+
+    /* buttons: hairline boxes; the primary one inverted */
+    --button-background-color: transparent !important;
+    --button-background-color-hover: var(--yk-hover) !important;
+    --button-background-color-active: var(--yk-press) !important;
+    --button-border-color: var(--yk-ink4) !important;
+    --button-border-color-hover: var(--yk-ink3) !important;
+    --button-text-color: var(--yk-ink) !important;
+    --button-background-color-primary: var(--yk-ink) !important;
+    --button-background-color-primary-hover: #ddd5cc !important;
+    --button-background-color-primary-active: #bdb4aa !important;
+    --button-text-color-primary: var(--yk-base) !important;
+    --button-border-color-primary: var(--yk-ink) !important;
+    --button-background-color-destructive: var(--yk-signal) !important;
+    --button-text-color-destructive: var(--yk-ink) !important;
+    --button-font-weight: 400 !important;
+    --in-content-button-background: transparent !important;
+    --in-content-button-background-hover: var(--yk-hover) !important;
+    --in-content-button-background-active: var(--yk-press) !important;
+    --in-content-button-text-color: var(--yk-ink) !important;
+    --in-content-primary-button-background: var(--yk-ink) !important;
+    --in-content-primary-button-background-hover: #ddd5cc !important;
+    --in-content-primary-button-background-active: #bdb4aa !important;
+    --in-content-primary-button-text-color: var(--yk-base) !important;
+    --in-content-primary-button-border-color: var(--yk-ink) !important;
+    --in-content-primary-button-border-hover: var(--yk-ink) !important;
+
+    /* fields, switches, checks */
+    --input-background-color: transparent !important;
+    --input-border-color: var(--yk-ink4) !important;
+    --input-text-color: var(--yk-ink) !important;
+    --in-content-box-background-hover: var(--yk-hover) !important;
+    --checkbox-checked-bgcolor: var(--yk-ink) !important;
+    --checkbox-checked-color: var(--yk-base) !important;
+    --checkbox-checked-border-color: var(--yk-ink) !important;
+    --checkbox-unchecked-bgcolor: transparent !important;
+    --checkbox-unchecked-hover-bgcolor: var(--yk-hover) !important;
+    --toggle-background-color: transparent !important;
+    --toggle-background-color-hover: var(--yk-hover) !important;
+    --toggle-background-color-pressed: var(--yk-ink) !important;
+    --toggle-background-color-pressed-hover: #ddd5cc !important;
+    --toggle-border-color: var(--yk-ink3) !important;
+    --toggle-border-radius: 0px !important;
+    --toggle-dot-background-color: var(--yk-ink2) !important;
+    --toggle-dot-background-color-on-pressed: var(--yk-base) !important;
+    --toggle-dot-border-radius: 0px !important;
+
+    /* square everything, as the shell */
+    --border-radius-xsmall: 0px !important;
+    --border-radius-small: 0px !important;
+    --border-radius-medium: 0px !important;
+    --border-radius-large: 0px !important;
+    --border-radius-xlarge: 0px !important;
+    --border-radius-circle: 0px !important;
+    --zen-border-radius: 0px !important;
+    --button-border-radius: 0px !important;
+
+    /* type */
+    --font-family-system: var(--yk-ui) !important;
+    --font-weight-bold: 500 !important;
+    --font-weight-semibold: 500 !important;
+    font-family: var(--yk-ui) !important;
+    scrollbar-color: var(--yk-ink4) transparent !important;
+  }
+  html, body { background-color: var(--yk-base) !important; color: var(--yk-ink) !important; }
+  ::selection { background: var(--yk-ink) !important; color: var(--yk-base) !important; }
+
+  /* titles in Literata light, as the Settings window's page titles; section headings in tracked mono */
+  h1, .header-name, .main-heading, .title-text, #categoryTitle, .page-title {
+    font-family: var(--yk-display) !important; font-weight: 300 !important; letter-spacing: 0 !important;
+  }
+  h2, h3, .subcategory > h1, groupbox > label > h2, groupbox h2, .heading-medium, .card-heading-name, legend {
+    font-family: var(--yk-mono) !important; font-weight: 400 !important; font-size: 11px !important;
+    letter-spacing: .22em !important; text-transform: uppercase !important; color: var(--yk-ink3) !important;
+  }
+  code, pre, kbd, .mono, #prefs td.cell-value, #prefs th, .addon-detail-row-label {
+    font-family: var(--yk-mono) !important;
+  }
+  input, select, textarea, search-textbox, .search-textbox, menulist {
+    border-radius: 0 !important;
+  }
+  input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, search-textbox, select {
+    background-color: transparent !important; border: 1px solid var(--yk-ink4) !important; color: var(--yk-ink) !important;
+    box-shadow: none !important; outline-offset: 0 !important;
+  }
+  input:not([type="checkbox"], [type="radio"], [type="range"]):focus, textarea:focus { border-color: var(--yk-ink3) !important; outline: none !important; }
+  input[type="checkbox"], input[type="radio"] { border-radius: 0 !important; accent-color: var(--yk-ink) !important; }
+  button, .button, moz-button, menulist { border-radius: 0 !important; }
+  a, .text-link { text-decoration-color: var(--yk-ink4) !important; text-underline-offset: 3px; }
+  a:hover, .text-link:hover { text-decoration-color: var(--yk-ink) !important; }
+  hr { border-color: var(--yk-ink4) !important; }
+  img.favicon, .favicon, .addon-icon, .card-heading-icon, .logo { filter: grayscale(1) sepia(.22) brightness(.96) contrast(1.08); }
+  :is(.card, addon-card, .info-box, .container, .section) { box-shadow: none !important; }
+}
+
+/* ── settings (Zen's and Firefox's) ─────────────────────────────────────────────────────────────────── */
+@-moz-document url-prefix("about:preferences"), url-prefix("about:settings") {
+  /* the side list of pages: mono capitals, the chosen page inverted, as the Settings window's rail */
+  #categories, .navigation { background: transparent !important; }
+  .category, #categories > richlistitem {
+    border-radius: 0 !important;
+    margin-inline: 0 !important;
+    color: var(--yk-ink2) !important;
+    background-color: transparent !important;
+    background-image: linear-gradient(var(--yk-ink), var(--yk-ink)) !important;
+    background-repeat: no-repeat !important;
+    background-position: left center !important;
+    background-size: 0% 100% !important;
+    transition: background-size .24s cubic-bezier(.2, .8, .2, 1) !important;
+  }
+  .category:hover { background-color: var(--yk-hover) !important; color: var(--yk-ink) !important; }
+  .category[selected], #categories > richlistitem[selected] {
+    background-size: 100% 100% !important; color: var(--yk-base) !important; transition-timing-function: cubic-bezier(.05, .7, .1, 1) !important;
+  }
+  .category[selected] .category-icon, #categories > richlistitem[selected] .category-icon { fill: var(--yk-base) !important; }
+  .category-name { font: 400 11px var(--yk-mono) !important; letter-spacing: .18em !important; text-transform: uppercase !important; }
+  .category-icon { fill: var(--yk-ink3) !important; -moz-context-properties: fill; }
+  groupbox, .subcategory, .zen-settings-section { border-radius: 0 !important; background: transparent !important; }
+  groupbox { border-top: 1px solid var(--yk-ink4) !important; padding-top: 18px !important; margin-top: 18px !important; }
+  #searchInput, .search-container search-textbox { border-radius: 0 !important; }
+  .info-box-container, .indent .info-box, #policies-container { border: 1px solid var(--yk-ink4) !important; border-radius: 0 !important; background: transparent !important; }
+  richlistbox, tree, .list-container { background: transparent !important; border: 1px solid var(--yk-ink4) !important; border-radius: 0 !important; }
+  richlistitem[selected] { background: var(--yk-ink) !important; color: var(--yk-base) !important; }
+  .dialogBox, .dialogOverlay > .dialogBox { border: 1px solid var(--yk-ink4) !important; border-radius: 0 !important; box-shadow: none !important; background: var(--yk-base) !important; }
+}
+
+/* ── add-ons ─────────────────────────────────────────────────────────────────────────────────────────── */
+@-moz-document url-prefix("about:addons") {
+  addon-card .card, .card { border: 1px solid var(--yk-ink4) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+  addon-card .card:hover { border-color: var(--yk-ink3) !important; }
+  /* an add-on's name is a name, not a section label: the h3 it sits in stays plain Inter */
+  .addon-name-container, .addon-name { font: 400 15px var(--yk-ui) !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--yk-ink) !important; }
+  .addon-description { color: var(--yk-ink2) !important; }
+  .category { border-radius: 0 !important; }
+  .category[selected] { background: var(--yk-ink) !important; color: var(--yk-base) !important; }
+  .category-name { font: 400 11px var(--yk-mono) !important; letter-spacing: .18em !important; text-transform: uppercase !important; }
+  .sticky-container { background: var(--yk-base) !important; }
+}
+
+/* ── about:config: the table in mono ────────────────────────────────────────────────────────────────── */
+@-moz-document url-prefix("about:config") {
+  #prefs { border: 1px solid var(--yk-ink4) !important; border-radius: 0 !important; background: transparent !important; }
+  #prefs > tr, #prefs tr { background: transparent !important; border-bottom: 1px solid var(--yk-ink5) !important; }
+  #prefs > tr:hover { background: var(--yk-hover) !important; }
+  #prefs > tr.has-user-value { font-weight: 500 !important; }
+  #prefs th, #prefs td { font: 400 12px var(--yk-mono) !important; }
+  #about-config-search { font: 400 13px var(--yk-mono) !important; }
+  .config-background-image { filter: grayscale(1) !important; opacity: .3 !important; }
+}
+
+/* ── error pages: one quiet sentence and one fixing action ──────────────────────────────────────────── */
+@-moz-document url-prefix("about:neterror"), url-prefix("about:certerror"), url-prefix("about:blocked"),
+  url-prefix("about:httpsonlyerror"), url-prefix("about:tabcrashed") {
+  body { background: var(--yk-base) !important; }
+  .title, .title-text, h1.title-text { font: italic 300 34px/1.2 var(--yk-display) !important; color: var(--yk-ink) !important; background: none !important; padding-inline-start: 0 !important; }
+  .title { background-image: none !important; }
+  #errorShortDesc, .error-description, #errorLongDesc, p, li { color: var(--yk-ink2) !important; font: 400 14px/1.6 var(--yk-ui) !important; }
+  .container { max-width: 620px !important; }
+  #errorCode, .error-code, code { font-family: var(--yk-mono) !important; color: var(--yk-ink3) !important; }
+  .advanced-panel, #badCertAdvancedPanel { border: 1px solid var(--yk-ink4) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+}
+
+/* ── reader view: the page as a printed column in Literata ──────────────────────────────────────────── */
+@-moz-document url-prefix("about:reader") {
+  :root, body.dark, body.light, body.sepia, body {
+    --main-background: #0b0a09 !important;
+    --main-foreground: #cdc4ba !important;
+    --font-color: #cdc4ba !important;
+    --link-foreground: #cdc4ba !important;
+    --visited-link-foreground: rgba(205, 196, 186, .72) !important;
+    --toolbar-background: #0b0a09 !important;
+    --toolbar-border: rgba(205, 196, 186, .16) !important;
+    --toolbar-button-background-hover: rgba(205, 196, 186, .05) !important;
+    --toolbar-button-background-active: rgba(205, 196, 186, .09) !important;
+    --popup-background: #0b0a09 !important;
+    --popup-border: rgba(205, 196, 186, .16) !important;
+    --blockquote-border: rgba(205, 196, 186, .16) !important;
+    --border-radius-small: 0px !important; --border-radius-medium: 0px !important;
+    background-color: #0b0a09 !important;
+    color: #cdc4ba !important;
+  }
+  body.serif .moz-reader-content, body.serif .reader-title, .moz-reader-content, .reader-title {
+    font-family: "Literata", serif !important;
+  }
+  .reader-title { font-weight: 300 !important; letter-spacing: 0 !important; }
+  .credits, .reader-estimated-time, .domain {
+    font-family: "JetBrains Mono", monospace !important; font-size: 11px !important; letter-spacing: .18em !important;
+    text-transform: uppercase !important; color: rgba(205, 196, 186, .58) !important;
+  }
+  .domain { border-bottom-color: rgba(205, 196, 186, .16) !important; }
+  .moz-reader-content a { text-decoration-color: rgba(205, 196, 186, .3) !important; text-underline-offset: 3px; }
+  .moz-reader-content blockquote { border-inline-start: 1px solid rgba(205, 196, 186, .16) !important; font-style: italic; }
+  .moz-reader-content pre, .moz-reader-content code { font-family: "JetBrains Mono", monospace !important; background: transparent !important; border: 1px solid rgba(205, 196, 186, .07) !important; }
+  .moz-reader-content img { filter: grayscale(.4) sepia(.1); }
+}

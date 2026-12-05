@@ -55,6 +55,26 @@ vesktop_theme() {
   fi
 }
 
+# Zen: the Yohaku theme (themes/zen: make-theme's chrome.css and content.css with the chosen fonts, and a link to
+# yohaku.sys.mjs) in a "zen" folder beside the session's config home. Zen's autoconfig (themes/zen/autoconfig.js,
+# put into the install once by themes/zen/setup.sh) loads it from there only when that folder exists, i.e. only in
+# this session; a running Zen swaps the sheets in at its next window activation. Off in Settings: the folder goes.
+zen_theme() {
+  local d; d=$(dirname "$OV")/zen
+  if [[ $THEME_APPS == 1 ]]; then
+    mkdir -p "$d"
+    local f
+    for f in chrome content; do
+      "$THEMES/zen/make-theme" $f > "$d/.$f.css.new" && fonts_in "$d/.$f.css.new" > "$d/.$f.css.tmp" &&
+        { cmp -s "$d/.$f.css.tmp" "$d/$f.css" || mv -f "$d/.$f.css.tmp" "$d/$f.css"; }
+      rm -f "$d/.$f.css.new" "$d/.$f.css.tmp"
+    done
+    link "$THEMES/zen/yohaku.sys.mjs" "$d/yohaku.sys.mjs"
+  else
+    rm -rf "$d"
+  fi
+}
+
 # ── the look of other apps: GTK, Qt, fontconfig, dconf ──────────────────────────────────────────────
 look() {
   local v gtk_hint gtk_rgba
@@ -129,6 +149,7 @@ look() {
 EOF
 
   vesktop_theme
+  zen_theme
 
   # dconf: a read-only layer over your usual dconf with the fonts, rendering, cursor, icons and dark scheme
   # locked. GTK 3 on Wayland (and Chromium/Electron through it) read those from gsettings, not settings.ini;

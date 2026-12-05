@@ -1,0 +1,16 @@
+#!/bin/sh
+# make-theme chrome|content: one of Yohaku's two sheets for Zen (stdout), with the shell's film grain baked onto
+# the panel surface (grain-base.png, made by grain.py from shell/assets/grain.png) put in for url("@grain-base").
+# yohaku.sys.mjs gives chrome.css to Zen's own documents only; content.css carries its own @-moz-document
+# blocks for the about: pages it draws.
+# session/sync-config-home writes both into the session's zen/ folder, where yohaku.sys.mjs loads them.
+here=$(dirname "$(readlink -f "$0")")
+grainbase=$(base64 -w0 "$here/grain-base.png")
+case $1 in
+chrome)
+  f=chrome.css ;;
+content)
+  f=content.css ;;
+*) echo "usage: make-theme chrome|content" >&2; exit 2 ;;
+esac
+sed -e "s|url(\"@grain-base\")|url(\"data:image/png;base64,$grainbase\")|g" "$here/$f"

@@ -1,0 +1,989 @@
+/* Yohaku for Zen: the browser window as the shell draws its own (mockup/tokens.css, shell/Theme.qml).
+ *
+ * A user sheet that yohaku.sys.mjs puts into each of Zen's own documents (the window, its popups and
+ * dialogs), only in the Yohaku session; web pages never see it. Every declaration is !important: a user
+ * sheet's !important is the one thing that beats Zen's own !important rules. make-theme puts the shell's
+ * grain in. It hooks on Zen's ids, its zen-* attributes and Firefox's toolkit variables, not on generated
+ * class names.
+ *
+ * The look, as in the shell and its other app themes (themes/README.md):
+ *  - one ground: black panel surface with the shell's film grain; the parts are told apart by hairlines,
+ *    never by gaps, shadows, glass or rounding;
+ *  - one ink, bone, at fixed strengths; one signal colour, rare;
+ *  - what is chosen is inverted (bone fill, black ink), drawn in from the left and back out the same way;
+ *  - Literata for the few big moments (what you type into the address bar, its hint), Inter for text,
+ *    JetBrains Mono capitals for labels, keys, counts and addresses;
+ *  - pictures that are not content (favicons, workspace icons) in the shell's warm grey until looked at;
+ *  - the shell's motion: fast 140 / base 240 / slow 420 ms, arriving on the emphasized curve, leaving
+ *    quicker on ease-out; titles and menu items type themselves behind a hairline caret.
+ *
+ * Speed, as measured for the Vesktop theme: no broad :has(), no "X *" rules, no *::before; colours are plain
+ * values or one var() deep; only transforms, opacity, clipping and background-size animate.
+ */
+
+/* ── tokens ─────────────────────────────────────────────────────────────────────────────────────────── */
+:root {
+  --yk-void: #000000;
+  --yk-base: #0b0a09;
+  --yk-raised: #131211;
+  --yk-ink: #cdc4ba;
+  --yk-ink2: rgba(205, 196, 186, .72);
+  --yk-ink3: rgba(205, 196, 186, .58);
+  --yk-ink4: rgba(205, 196, 186, .16);
+  --yk-ink5: rgba(205, 196, 186, .07);
+  --yk-hover: rgba(205, 196, 186, .05);
+  --yk-press: rgba(205, 196, 186, .09);
+  --yk-signal: #c8553d;
+  --yk-tick: 9px;
+
+  --yk-fast: .14s; --yk-mid: .24s; --yk-slow: .42s;
+  --yk-out: cubic-bezier(.2, .8, .2, 1); --yk-emph: cubic-bezier(.05, .7, .1, 1);
+
+  --yk-ui: "Inter", sans-serif;
+  --yk-display: "Literata", serif;
+  --yk-mono: "JetBrains Mono", monospace;
+  --yk-cjk: "Noto Serif CJK JP", "Noto Serif JP", serif;
+  --yk-tone: grayscale(1) sepia(.22) brightness(.96) contrast(1.08);
+
+  /* corner brackets, the panel's signature (shell/components/Ticks.qml): four 1 px L-shapes, as backgrounds */
+  --yk-ticks:
+    linear-gradient(var(--yk-ink2), var(--yk-ink2)) left top / var(--yk-tick) 1px no-repeat,
+    linear-gradient(var(--yk-ink2), var(--yk-ink2)) left top / 1px var(--yk-tick) no-repeat,
+    linear-gradient(var(--yk-ink2), var(--yk-ink2)) right top / var(--yk-tick) 1px no-repeat,
+    linear-gradient(var(--yk-ink2), var(--yk-ink2)) right top / 1px var(--yk-tick) no-repeat,
+    linear-gradient(var(--yk-ink2), var(--yk-ink2)) left bottom / var(--yk-tick) 1px no-repeat,
+    linear-gradient(var(--yk-ink2), var(--yk-ink2)) left bottom / 1px var(--yk-tick) no-repeat,
+    linear-gradient(var(--yk-ink2), var(--yk-ink2)) right bottom / var(--yk-tick) 1px no-repeat,
+    linear-gradient(var(--yk-ink2), var(--yk-ink2)) right bottom / 1px var(--yk-tick) no-repeat;
+  /* the shell's dots (2 px square, 1 px apart, as the wallpaper, covers and spectrum): the faint unlit grid a
+     row shows under the pointer */
+  --yk-dots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='3' height='3'><rect width='2' height='2' fill='rgba(205,196,186,.16)'/></svg>");
+  /* the shell's film grain on the panel surface, baked into one opaque tile (grain.py) for backgrounds */
+  --yk-grain: url("@grain-base") 0 0 / 256px 256px repeat;
+}
+
+/* a fill wiped in from the left as --yk-p runs 0 → 1, and back out the same way. (Declared on the elements
+   themselves: a variable holding var(--yk-p) resolves where it is declared.) Over a tab the words invert
+   pixel by pixel where the fill has reached: mix-blend-mode: difference. */
+@property --yk-p { syntax: "<number>"; inherits: false; initial-value: 0; }
+#tabbrowser-tabs .tabbrowser-tab .tab-background,
+:is(menupopup, panel) :is(menuitem, menu):not([disabled="true"]),
+.subviewbutton, .unified-extensions-item, .permission-popup-permission-item, .protections-popup-category {
+  --yk-fill-image: linear-gradient(var(--yk-ink), var(--yk-ink));
+  --yk-fill-size: calc(var(--yk-p) * 100%) 100%;
+  --yk-fill-position: 0 0;
+  --yk-fill-repeat: no-repeat;
+}
+
+/* ── Zen's and Firefox's own variables, recast ──────────────────────────────────────────────────────── */
+:root {
+  color-scheme: dark !important;
+  font-family: var(--yk-ui) !important;
+
+  --zen-border-radius: 0px !important;
+  --zen-element-separation: 0px !important;
+  --zen-webview-border-radius: 0px !important;
+  --zen-native-inner-radius: 0px !important;
+  --zen-squircle-value: 1 !important;
+  --zen-primary-color: var(--yk-ink) !important;
+  --zen-colors-primary: var(--yk-raised) !important;
+  --zen-colors-secondary: var(--yk-ink4) !important;
+  --zen-colors-tertiary: var(--yk-base) !important;
+  --zen-colors-hover-bg: var(--yk-hover) !important;
+  --zen-colors-primary-foreground: var(--yk-ink) !important;
+  --zen-colors-border: var(--yk-ink4) !important;
+  --zen-colors-border-contrast: var(--yk-ink4) !important;
+  --zen-colors-input-bg: transparent !important;
+  --zen-dialog-background: var(--yk-base) !important;
+  --zen-urlbar-background: var(--yk-base) !important;
+  --zen-branding-bg: var(--yk-base) !important;
+  --zen-branding-bg-reverse: var(--yk-ink) !important;
+  --zen-main-browser-background: var(--yk-base) !important;
+  --zen-main-browser-background-toolbar: var(--yk-base) !important;
+  --zen-themed-toolbar-bg-transparent: var(--yk-base) !important;
+  --zen-toolbar-element-bg: var(--yk-ink5) !important;
+  --zen-toolbar-element-bg-hover: var(--yk-hover) !important;
+  --zen-big-shadow: none !important;
+  --zen-active-tab-scale: 1 !important;
+  --zen-sidebar-themed-icon-fill: var(--yk-ink2) !important;
+  --zen-sidebar-notification-bg: var(--yk-base) !important;
+  --zen-sidebar-notification-shadow: none !important;
+  --zen-sidebar-notification-outline: 1px solid var(--yk-ink4) !important;
+  --zen-input-border-color: var(--yk-ink4) !important;
+  --zen-appcontent-border: 0 !important;
+  --zen-accent-button-background: var(--yk-ink4) !important;
+
+  --toolbox-bgcolor: var(--yk-base) !important;
+  --toolbox-bgcolor-inactive: var(--yk-base) !important;
+  --toolbox-textcolor: var(--yk-ink) !important;
+  --toolbar-bgcolor: var(--yk-base) !important;
+  --toolbar-color: var(--yk-ink) !important;
+  --toolbar-text-color: var(--yk-ink2) !important;
+  --toolbar-field-background-color: transparent !important;
+  --toolbar-field-focus-background-color: var(--yk-base) !important;
+  --toolbar-field-color: var(--yk-ink) !important;
+  --toolbar-field-focus-color: var(--yk-ink) !important;
+  --toolbar-field-border-color: var(--yk-ink4) !important;
+  --toolbar-field-focus-border-color: var(--yk-ink3) !important;
+  --toolbarbutton-border-radius: 0px !important;
+  --toolbarbutton-background-color-hover: var(--yk-hover) !important;
+  --toolbarbutton-background-color-active: var(--yk-press) !important;
+  --toolbarbutton-icon-fill: var(--yk-ink2) !important;
+  --toolbarbutton-icon-fill-attention: var(--yk-ink) !important;
+  --urlbar-box-bgcolor: transparent !important;
+  --urlbar-box-focus-bgcolor: transparent !important;
+  --urlbar-box-hover-bgcolor: var(--yk-hover) !important;
+  --urlbar-box-active-bgcolor: var(--yk-press) !important;
+  --urlbar-box-text-color: var(--yk-ink2) !important;
+  --urlbar-box-hover-text-color: var(--yk-ink) !important;
+  --urlbar-popup-url-color: var(--yk-ink3) !important;
+  --urlbar-popup-action-color: var(--yk-ink3) !important;
+  --urlbarView-highlight-background: var(--yk-ink) !important;
+  --urlbarView-highlight-color: var(--yk-base) !important;
+  --urlbarView-hover-background: var(--yk-hover) !important;
+  --urlbarView-separator-color: var(--yk-ink4) !important;
+  --input-background-color: transparent !important;
+  --input-border-color: var(--yk-ink4) !important;
+  --focus-outline-color: var(--yk-ink) !important;
+  --focus-outline: 1px solid var(--yk-ink) !important;
+  --focus-outline-offset: 0px !important;
+
+  --tab-selected-bgcolor: var(--yk-ink) !important;
+  --tab-selected-textcolor: var(--yk-base) !important;
+  --tab-background-color-selected: var(--yk-ink) !important;
+  --tab-background-color-hover: var(--yk-hover) !important;
+  --tab-hover-background-color: var(--yk-hover) !important;
+  --tab-selected-shadow: none !important;
+  --tab-box-shadow-selected: none !important;
+  --tab-border-radius: 0px !important;
+  --tab-attention-dot-color: var(--yk-ink) !important;
+  --tab-loading-fill: var(--yk-ink) !important;
+  --tab-icon-overlay-stroke: var(--yk-base) !important;
+  --tab-icon-overlay-fill: var(--yk-ink) !important;
+  --border-radius-small: 0px !important;
+  --border-radius-medium: 0px !important;
+  --border-radius-large: 0px !important;
+  --border-radius-xsmall: 0px !important;
+
+  --arrowpanel-background: var(--yk-base) !important;
+  --arrowpanel-color: var(--yk-ink) !important;
+  --arrowpanel-border-color: var(--yk-ink4) !important;
+  --arrowpanel-border-radius: 0px !important;
+  --arrowpanel-dimmed: var(--yk-hover) !important;
+  --arrowpanel-dimmed-further: var(--yk-press) !important;
+  --arrowpanel-menuitem-border-radius: 0px !important;
+  --panel-background-color: var(--yk-base) !important;
+  --panel-text-color: var(--yk-ink) !important;
+  --panel-border-color: var(--yk-ink4) !important;
+  --panel-border-radius: 0px !important;
+  --panel-box-shadow: none !important;
+  --panel-separator-color: var(--yk-ink4) !important;
+  --panel-description-color: var(--yk-ink3) !important;
+  --panel-menuitem-border-radius: 0px !important;
+  --menuitem-border-radius: 0px !important;
+  --menu-background-color: var(--yk-base) !important;
+  --menu-color: var(--yk-ink) !important;
+  --menu-border-color: var(--yk-ink4) !important;
+  --menuitem-hover-background-color: var(--yk-ink) !important;
+  --menuitem-disabled-hover-background-color: var(--yk-hover) !important;
+
+  --button-border-radius: 0px !important;
+  --button-background-color: transparent !important;
+  --button-background-color-hover: var(--yk-hover) !important;
+  --button-background-color-active: var(--yk-press) !important;
+  --button-border-color: var(--yk-ink4) !important;
+  --button-text-color: var(--yk-ink) !important;
+  --button-background-color-primary: var(--yk-ink) !important;
+  --button-primary-hover-bgcolor: #ddd5cc !important;
+  --button-primary-active-bgcolor: #bdb4aa !important;
+  --button-primary-color: var(--yk-base) !important;
+  --button-text-color-primary: var(--yk-base) !important;
+  --button-font-weight: 400 !important;
+  --color-accent-primary: var(--yk-ink) !important;
+  --color-accent-primary-hover: #ddd5cc !important;
+  --color-accent-primary-active: #bdb4aa !important;
+  --link-color: var(--yk-ink) !important;
+  --link-color-hover: var(--yk-ink) !important;
+  --text-color-deemphasized: var(--yk-ink3) !important;
+  --icon-color: var(--yk-ink2) !important;
+  --checkbox-checked-bgcolor: var(--yk-ink) !important;
+  --checkbox-checked-color: var(--yk-base) !important;
+  --in-content-page-background: var(--yk-base) !important;
+  --in-content-primary-button-background: var(--yk-ink) !important;
+  --in-content-primary-button-text-color: var(--yk-base) !important;
+  --in-content-accent-color: var(--yk-ink) !important;
+  --attention-dot-color: var(--yk-ink) !important;
+  --lwt-sidebar-background-color: var(--yk-base) !important;
+  --sidebar-background-color: var(--yk-base) !important;
+  --sidebar-text-color: var(--yk-ink) !important;
+  --tabpanel-background-color: var(--yk-void) !important;
+}
+
+/* ── the ground ─────────────────────────────────────────────────────────────────────────────────────── */
+/* one black surface with the shell's grain under the sidebar and toolbars; the page itself sits on the void */
+#main-window, #zen-main-app-wrapper, #browser { background: var(--yk-base) !important; }
+.zen-browser-generic-background,
+#zen-browser-background,
+#zen-toolbar-background {
+  background: var(--yk-grain), var(--yk-base) !important;
+  border-radius: 0 !important;
+  &::before, &::after { display: none !important; }
+}
+/* Zen's own grain layer is not needed: the shell's is baked into the surface (grain.py) */
+.zen-browser-grain { display: none !important; }
+#tabbrowser-tabpanels, .browserSidebarContainer, .browserContainer, .browserStack, browser[type="content"] {
+  background: var(--yk-void) !important;
+}
+/* no card around the page: no rounding, no shadow, no outline; a hairline between it and the sidebar */
+.browserSidebarContainer, .browserStack, .browserContainer, #tabbrowser-tabbox, #zen-tabbox-wrapper,
+#tabbrowser-tabpanels browser[type="content"] {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+:root:not([zen-compact-mode="true"], [inDOMFullscreen="true"]) #zen-tabbox-wrapper {
+  border-inline-start: 1px solid var(--yk-ink4) !important;
+}
+:root[zen-right-side="true"]:not([zen-compact-mode="true"], [inDOMFullscreen="true"]) #zen-tabbox-wrapper {
+  border-inline-start: 0 !important; border-inline-end: 1px solid var(--yk-ink4) !important;
+}
+/* compact mode: the sidebar is a drawer over the page, its open edge a hairline */
+:root[zen-compact-mode="true"] #navigator-toolbox:not([animate="true"]) #zen-toolbar-background {
+  border-inline-end: 1px solid var(--yk-ink4) !important;
+}
+:root[zen-compact-mode="true"][zen-right-side="true"] #navigator-toolbox:not([animate="true"]) #zen-toolbar-background {
+  border-inline-end: 0 !important; border-inline-start: 1px solid var(--yk-ink4) !important;
+}
+/* the resize grip between sidebar and page: the hairline itself thickens under the pointer */
+#zen-sidebar-splitter { background: transparent !important; border-radius: 0 !important; }
+#zen-sidebar-splitter:is(:hover, [zen-resizing="true"]) { background: linear-gradient(var(--yk-ink3), var(--yk-ink3)) right / 1px 100% no-repeat !important; opacity: 1 !important; }
+
+/* ── toolbar buttons ────────────────────────────────────────────────────────────────────────────────── */
+.toolbarbutton-1, #zen-sidebar-top-buttons toolbarbutton, #zen-sidebar-foot-buttons toolbarbutton {
+  --toolbarbutton-hover-background: var(--yk-hover);
+  --toolbarbutton-active-background: var(--yk-press);
+  fill: var(--yk-ink3) !important;
+  color: var(--yk-ink2) !important;
+  & > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack, .toolbarbutton-text) { border-radius: 0 !important; }
+  &:not([disabled]):hover { fill: var(--yk-ink) !important; color: var(--yk-ink) !important; }
+  &[disabled] { opacity: .35 !important; }
+}
+.toolbarbutton-badge {
+  background: var(--yk-ink) !important; color: var(--yk-base) !important; border-radius: 0 !important;
+  box-shadow: none !important; font: 500 9px/1 var(--yk-mono) !important; padding: 1px 2px !important;
+}
+/* extensions' own icons: their colour is their name, so it stays; only under the shell's grey until hovered */
+.webextension-browser-action .toolbarbutton-icon { filter: var(--yk-tone) !important; transition: filter var(--yk-mid) var(--yk-out) !important; }
+.webextension-browser-action:hover .toolbarbutton-icon { filter: none !important; }
+
+/* ── the sidebar: top row, address, essentials ──────────────────────────────────────────────────────── */
+#navigator-toolbox { --zen-toolbox-padding: 8px; }
+#zen-sidebar-top-buttons-separator { background: var(--yk-ink4) !important; opacity: 1 !important; }
+
+/* the address, at rest in the sidebar: a hairline box, the page's place in mono */
+#urlbar:not([breakout-extend]) {
+  --urlbar-min-height: 34px;
+  & .urlbar-background {
+    background: transparent !important;
+    border: 1px solid var(--yk-ink4) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+  &:hover .urlbar-background { border-color: var(--yk-ink3) !important; }
+  & .urlbar-input {
+    font: 400 12px var(--yk-mono) !important;
+    letter-spacing: .01em;
+    color: var(--yk-ink2) !important;
+  }
+  & .urlbar-input::placeholder { font: italic 300 14px var(--yk-display) !important; color: var(--yk-ink3) !important; opacity: 1 !important; letter-spacing: 0; }
+}
+#urlbar .urlbar-input::selection { background: var(--yk-ink) !important; color: var(--yk-base) !important; }
+#identity-box, #identity-icon-box, #zen-site-data-icon-button, .identity-box-button, #tracking-protection-icon-container,
+.urlbar-page-action, #urlbar-zoom-button, .urlbar-icon, #trust-icon-container, .searchmode-switcher, #urlbar-go-button, .urlbar-go-button {
+  border-radius: 0 !important;
+  fill: var(--yk-ink3) !important;
+  color: var(--yk-ink3) !important;
+  &:hover { fill: var(--yk-ink) !important; color: var(--yk-ink) !important; background-color: var(--yk-hover) !important; }
+}
+#urlbar-zoom-button { font: 400 10px var(--yk-mono) !important; background: transparent !important; border: 1px solid var(--yk-ink4) !important; }
+#identity-box image, #zen-site-data-icon-button image, #trust-icon, #urlbar .searchmode-switcher-icon, #urlbar .searchmode-switcher img { filter: var(--yk-tone) !important; }
+#identity-icon-label { font: 400 10px var(--yk-mono) !important; letter-spacing: .14em; text-transform: uppercase; }
+/* an insecure page is one of the signal colour's few moments */
+#identity-box.notSecure:not(.chromeUI, .localResource, .extensionPage) #identity-icon { fill: var(--yk-ink3) !important; }
+#identity-box[pageproxystate="valid"].mixedActiveContent #identity-icon,
+#identity-box[pageproxystate="valid"].certErrorPage #identity-icon { fill: var(--yk-signal) !important; }
+
+/* essentials: square hairline tiles, the favicon in grey until looked at, the chosen one inverted */
+.zen-essentials-container { gap: 6px !important; }
+.tabbrowser-tab[zen-essential] {
+  & .tab-background {
+    background: transparent !important;
+    border: 1px solid var(--yk-ink4) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    &::before, &::after { display: none !important; }
+  }
+  &:hover .tab-background { background-color: var(--yk-hover) !important; border-color: var(--yk-ink3) !important; }
+  & .tab-background {
+    background-image: var(--yk-fill-image) !important;
+    background-size: var(--yk-fill-size) !important;
+    background-position: var(--yk-fill-position) !important;
+    background-repeat: var(--yk-fill-repeat) !important;
+    --yk-p: 0;
+    transition: --yk-p var(--yk-mid) var(--yk-out), border-color var(--yk-mid) var(--yk-out), background-color var(--yk-fast) var(--yk-out) !important;
+  }
+  &:is([visuallyselected], [multiselected="true"]) .tab-background {
+    --yk-p: 1;
+    border-color: var(--yk-ink) !important;
+    transition: --yk-p var(--yk-mid) var(--yk-emph), border-color var(--yk-fast) var(--yk-emph) !important;
+  }
+}
+
+/* ── the workspace and its sections ─────────────────────────────────────────────────────────────────── */
+/* the workspace's name: tracked mono capitals with a hairline run out to the margin, as the shell's group
+   titles; its icon (an emoji or Zen's own) in grey */
+.zen-current-workspace-indicator {
+  display: flex !important;
+  align-items: center !important;
+  min-height: 34px !important;
+  padding-inline: 10px 2px !important;
+  margin-block: 8px 2px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  &::before { display: none !important; }
+  &::after { content: "" !important; order: 2 !important; flex: 1 1 auto !important; height: 1px !important; min-width: 12px !important; margin-inline: 12px 4px !important; background: var(--yk-ink4) !important; }
+  &:hover { background: var(--yk-hover) !important; }
+  & > .zen-current-workspace-indicator-stack { order: 0 !important; filter: var(--yk-tone) !important; opacity: .8 !important; }
+  & > .zen-current-workspace-indicator-name {
+    order: 1 !important;
+    flex: 0 1 auto !important;
+    font: 400 11px var(--yk-mono) !important;
+    letter-spacing: .22em !important;
+    text-transform: uppercase !important;
+    color: var(--yk-ink3) !important;
+    opacity: 1 !important;
+  }
+  & > .zen-workspaces-actions { order: 3 !important; }
+}
+
+/* folders and the collapsible pins: a line folder (Lucide's), the name in Literata italic */
+zen-folder, zen-workspace-collapsible-pins {
+  & > .tab-group-label-container {
+    border-radius: 0 !important;
+    background: transparent !important;
+    &::before, &::after { display: none !important; }
+    &:hover { background: var(--yk-hover) !important; }
+  }
+  & .tab-group-label {
+    font: italic 300 14px var(--yk-display) !important;
+    color: var(--yk-ink2) !important;
+    background: transparent !important;
+    letter-spacing: 0 !important;
+  }
+  & .tab-group-folder-icon svg {
+    & :is(path.back, rect.front) { fill: transparent !important; stroke: var(--yk-ink3) !important; stroke-width: 1.4px !important; filter: none !important; }
+    & g.icon image { filter: var(--yk-tone) !important; }
+    & g.dots ellipse { fill: var(--yk-ink3) !important; }
+  }
+}
+
+/* between pinned and the rest: a hairline, its close-all button a quiet mono label */
+.pinned-tabs-container-separator toolbarseparator,
+.pinned-tabs-container-separator::before {
+  border-color: var(--yk-ink4) !important;
+  background: var(--yk-ink4) !important;
+  height: 1px !important;
+  border-radius: 0 !important;
+  opacity: 1 !important;
+}
+.zen-workspace-close-unpinned-tabs-button {
+  border-radius: 0 !important;
+  font: 400 10px var(--yk-mono) !important;
+  letter-spacing: .18em; text-transform: uppercase;
+  color: var(--yk-ink3) !important;
+}
+
+/* ── tabs: a list of contents ───────────────────────────────────────────────────────────────────────── */
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:not([zen-essential]) {
+  --tab-min-height: 32px !important;
+  padding-block: 1px !important;
+
+  & .tab-background {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    border: 0 !important;
+    background-color: transparent !important;
+    /* the chosen row is drawn in from the left with a stroke of bone, and back out the same way */
+    background-image: var(--yk-fill-image) !important;
+    background-size: var(--yk-fill-size) !important;
+    background-position: var(--yk-fill-position) !important;
+    background-repeat: var(--yk-fill-repeat) !important;
+    --yk-p: 0;
+    transition: --yk-p var(--yk-mid) var(--yk-out) !important;
+    position: relative !important;
+    &::after { display: none !important; }
+    /* under the pointer: the shell's faint unlit grid of dots fades in, and out again */
+    &::before {
+      content: "" !important; display: block !important; position: absolute !important; inset: 0 !important;
+      border-radius: 0 !important; background: var(--yk-dots) !important; opacity: 0 !important;
+      transition: opacity var(--yk-mid) var(--yk-out) !important; pointer-events: none !important;
+    }
+  }
+  &:hover .tab-background::before { opacity: 1 !important; transition-duration: var(--yk-fast) !important; }
+  &:is([visuallyselected], [multiselected="true"]) .tab-background {
+    --yk-p: 1;
+    transition: --yk-p var(--yk-mid) var(--yk-emph) !important;
+  }
+  &[multiselected="true"]:not([visuallyselected]) .tab-background { opacity: .62 !important; }
+
+  & .tab-label {
+    font: 400 13px var(--yk-ui) !important;
+    color: var(--yk-ink2) !important;
+    transition: color var(--yk-mid) var(--yk-out) !important;
+  }
+  &:hover .tab-label { color: var(--yk-ink) !important; }
+  /* the chosen page's title in Literata italic, as the shell names what is playing; in full ink, which the
+     bone under it turns black wherever the fill has reached. Both stay on the row that is let go until its
+     fill has gone (a discrete transition with a delay). */
+  /* (the row's content must not be a group of its own, or the blend sees nothing under it: Firefox gives it
+     z-index 0 and layout containment, each of which makes one) */
+  & .tab-content { z-index: auto !important; contain: size !important; }
+  & :is(.tab-label-container, .tab-close-button, .tab-reset-button, .tab-audio-button) {
+    transition: color var(--yk-mid) var(--yk-out), mix-blend-mode 0s linear var(--yk-mid), font 0s linear var(--yk-fast) !important;
+    transition-behavior: allow-discrete !important;
+  }
+  &:is([visuallyselected], [multiselected="true"]) :is(.tab-label-container, .tab-close-button, .tab-reset-button, .tab-audio-button) {
+    mix-blend-mode: difference !important;
+    transition: color 0s, mix-blend-mode 0s, font 0s !important;
+  }
+  &:is([visuallyselected], [multiselected="true"]) .tab-label { color: var(--yk-ink) !important; }
+  &[visuallyselected] .tab-label { font: italic 300 14px var(--yk-display) !important; }
+  & .tab-label { transition: color var(--yk-mid) var(--yk-out), font 0s linear var(--yk-fast) !important; transition-behavior: allow-discrete !important; }
+  &[visuallyselected] .tab-label { transition: none !important; }
+  /* a page that has not been visited since it was restored: one step fainter */
+  &[pending] .tab-label { color: var(--yk-ink3) !important; }
+  .tab-label-container[textoverflow] { mask-image: linear-gradient(to left, transparent, #000 2em) !important; }
+  & .zen-tab-sublabel { font: 400 10px var(--yk-mono) !important; color: var(--yk-ink3) !important; letter-spacing: .04em; }
+
+  & .tab-close-button, & .tab-reset-button, & .tab-reset-pin-button {
+    border-radius: 0 !important;
+    fill: var(--yk-ink3) !important;
+    &:hover { background: var(--yk-press) !important; fill: var(--yk-ink) !important; }
+  }
+  &:is([visuallyselected], [multiselected="true"]) :is(.tab-close-button, .tab-reset-button, .tab-reset-pin-button) {
+    fill: var(--yk-ink) !important;
+    &:hover { background: var(--yk-press) !important; }
+  }
+
+  /* numbered as a table of contents: 01, 02, … in mono at the right edge, where the close button comes
+     under the pointer */
+  counter-increment: yk-tab;
+  & .tab-content::after {
+    content: counter(yk-tab, decimal-leading-zero) !important;
+    order: 99 !important;
+    margin-inline: 4px 2px !important;
+    font: 400 10px var(--yk-mono) !important; letter-spacing: .06em !important;
+    color: var(--yk-ink3) !important;
+    transition: color var(--yk-mid) var(--yk-out), mix-blend-mode 0s linear var(--yk-mid) !important;
+    transition-behavior: allow-discrete !important;
+  }
+  &:is(:hover, [pinned], [zen-glance-tab]) .tab-content::after, &:has(.tab-close-button:not([hidden])):hover .tab-content::after { display: none !important; }
+  &:is([visuallyselected], [multiselected="true"]) .tab-content::after { mix-blend-mode: difference !important; color: var(--yk-ink3) !important; transition: none !important; }
+}
+.zen-workspace-pinned-tabs-section, .zen-workspace-normal-tabs-section, tab-group { counter-reset: yk-tab; }
+/* favicons: the shell's warm grey until the pointer is on the row or the row is chosen (not in dots: the
+   shell halftones only large pictures; at 16 px the dots break thin line icons into dashes) */
+.tabbrowser-tab .tab-icon-image {
+  filter: var(--yk-tone) !important;
+  transition: filter var(--yk-mid) var(--yk-out) !important;
+}
+.tabbrowser-tab:is(:hover, [visuallyselected]) .tab-icon-image { filter: none !important; transition-timing-function: var(--yk-emph) !important; }
+/* sound: the speaker in ink, on bone in black */
+.tab-audio-button, .tab-icon-overlay {
+  border-radius: 0 !important;
+  --button-icon-fill: currentColor;
+  fill: var(--yk-ink2) !important;
+  color: var(--yk-ink2) !important;
+}
+/* a page loading: no spinner; after 300 ms a running hairline under the row, as the shell's busy state */
+.tab-throbber, .tab-loading-burst { display: none !important; }
+#tabbrowser-tabs .tabbrowser-tab[busy] > .tab-stack > .tab-background {
+  --yk-run-ink: var(--yk-ink3);
+  background-image: linear-gradient(90deg, transparent, var(--yk-run-ink) 40%, var(--yk-run-ink) 60%, transparent), var(--yk-fill-image) !important;
+  background-size: 40% 1px, var(--yk-fill-size) !important;
+  background-position: var(--yk-run) 100%, var(--yk-fill-position) !important;
+  background-repeat: no-repeat, var(--yk-fill-repeat) !important;
+  animation: yk-run 1.2s linear .3s infinite backwards !important;
+}
+#tabbrowser-tabs .tabbrowser-tab[busy][visuallyselected] > .tab-stack > .tab-background { --yk-run-ink: var(--yk-base); }
+@property --yk-run { syntax: "<percentage>"; inherits: false; initial-value: -40%; }
+@keyframes yk-run { from { --yk-run: -40%; } to { --yk-run: 140%; } }
+/* a background page that wants attention, or changed its title: a small square of bone */
+.tabbrowser-tab:is([attention], [titlechanged]):not([visuallyselected]) .tab-content {
+  background-image: linear-gradient(var(--yk-ink), var(--yk-ink)) !important;
+  background-size: 4px 4px !important; background-repeat: no-repeat !important;
+  background-position: right 8px center !important;
+}
+
+/* the "new tab" row: quiet, a hairline plus */
+#tabs-newtab-button, .zen-workspace-empty-space, #vertical-tabs-newtab-button {
+  border-radius: 0 !important;
+  & .toolbarbutton-text, & .tab-label { font: 400 13px var(--yk-ui) !important; color: var(--yk-ink3) !important; }
+  &:hover { background: var(--yk-hover) !important; }
+  &:hover .toolbarbutton-text { color: var(--yk-ink) !important; }
+}
+
+/* ── the foot of the sidebar: workspaces as squares ─────────────────────────────────────────────────── */
+#zen-workspaces-button {
+  gap: 2px !important;
+  & toolbarbutton {
+    border-radius: 0 !important;
+    background: transparent !important;
+    filter: var(--yk-tone) !important;
+    opacity: .7 !important;
+    transition: opacity var(--yk-mid) var(--yk-out), filter var(--yk-mid) var(--yk-out) !important;
+    &:hover { opacity: 1 !important; background: var(--yk-hover) !important; }
+    &[active="true"] { opacity: 1 !important; filter: none !important; }
+  }
+  /* a workspace without an icon is a dot in Zen; here a square: hollow, or filled for the one you are in */
+  & .zen-workspace-icon[no-icon] {
+    &::before, &::after { border-radius: 0 !important; }
+  }
+  & toolbarbutton:not([active="true"]) .zen-workspace-icon[no-icon] {
+    width: 6px !important; height: 6px !important; min-width: 6px !important;
+    border-radius: 0 !important; background: transparent !important; border: 1px solid var(--yk-ink3) !important;
+  }
+  & toolbarbutton[active="true"] .zen-workspace-icon[no-icon] {
+    width: 6px !important; height: 6px !important; min-width: 6px !important;
+    border-radius: 0 !important; background: var(--yk-ink) !important; border: 1px solid var(--yk-ink) !important;
+  }
+}
+
+/* ── the floating address: the shell's launcher ─────────────────────────────────────────────────────── */
+/* When you type (Ctrl L, Ctrl T), Zen lifts the address into the middle of the window. Here it is the
+   launcher: a black sheet with corner ticks, the query in Literata light, the hint in its italic, the rows
+   below a hairline, the chosen row inverted; it drops open on the emphasized curve. */
+#urlbar[breakout-extend] {
+  & .urlbar-background {
+    background: var(--yk-ticks), var(--yk-grain), var(--yk-base) !important;
+    border: 1px solid var(--yk-ink4) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    animation: yk-drop var(--yk-mid) var(--yk-emph) backwards !important;
+  }
+  & .urlbar-input-container { min-height: 64px !important; padding-inline: 18px !important; }
+  & .urlbar-input {
+    font: 300 26px var(--yk-display) !important;
+    color: var(--yk-ink) !important;
+    letter-spacing: 0 !important;
+    caret-color: var(--yk-ink);
+  }
+  & .urlbar-input::placeholder { font: italic 300 26px var(--yk-display) !important; color: var(--yk-ink3) !important; opacity: 1 !important; }
+  & .urlbarView {
+    border-top: 1px solid var(--yk-ink4) !important;
+    margin-inline: 0 !important;
+    width: 100% !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+#urlbar-search-mode-indicator {
+  background: transparent !important; border: 1px solid var(--yk-ink4) !important; border-radius: 0 !important;
+  outline: none !important; font: 400 10px var(--yk-mono) !important; letter-spacing: .18em; text-transform: uppercase; color: var(--yk-ink2) !important;
+}
+/* rows as the launcher's: favicon in grey, title in Inter, the place in mono; the chosen row on a faint fill
+   with a 2 px bone stroke at its left edge (Launcher.qml), drawn in from the top as the selection moves */
+.urlbarView-row {
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  --urlbarView-row-gutter: 0;
+  & .urlbarView-row-inner {
+    border-radius: 0 !important;
+    padding-block: 9px !important;
+    padding-inline: 18px !important;
+    background-color: transparent !important;
+    background-image: linear-gradient(var(--yk-ink), var(--yk-ink)) !important;
+    background-repeat: no-repeat !important;
+    background-position: left top !important;
+    background-size: 2px 0% !important;
+    transition: background-size var(--yk-fast) var(--yk-out), background-color var(--yk-fast) var(--yk-out) !important;
+  }
+  & .urlbarView-favicon { filter: var(--yk-tone) !important; border-radius: 0 !important; fill: var(--yk-ink3) !important; }
+  & .urlbarView-title { font: 400 14px var(--yk-ui) !important; color: var(--yk-ink2) !important; }
+  & :is(.urlbarView-url, .urlbarView-action, .urlbarView-title-separator, .urlbarView-tags) {
+    font: 400 11px var(--yk-mono) !important; color: var(--yk-ink3) !important; letter-spacing: .02em !important;
+  }
+  /* what matched the query: full ink, not bolder (the launcher marks matches by ink, not weight) */
+  & strong { font-weight: inherit !important; color: var(--yk-ink) !important; }
+  & .urlbarView-button, & .urlbarView-action-btn, & .urlbarView-shortcutContent {
+    border-radius: 0 !important; background: transparent !important; border: 1px solid var(--yk-ink4) !important;
+    font: 400 10px var(--yk-mono) !important; color: var(--yk-ink3) !important;
+  }
+  &:hover .urlbarView-row-inner { background-color: var(--yk-hover) !important; }
+  &:is([selected], [aria-selected="true"]) {
+    & .urlbarView-row-inner { background-color: var(--yk-press) !important; background-size: 2px 100% !important; transition-timing-function: var(--yk-emph), var(--yk-out) !important; }
+    & .urlbarView-title { color: var(--yk-ink) !important; }
+    & .urlbarView-favicon { filter: none !important; fill: var(--yk-ink) !important; }
+  }
+}
+.urlbarView-row[type$="_action"], .urlbarView-row[type="zen-action"] { --urlbarView-row-gutter: 0; }
+.urlbarView-results { padding-block: 6px !important; }
+/* the rows arrive one after another, 18 ms apart, as the launcher's do */
+#urlbar[breakout-extend] .urlbarView-row { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards !important; }
+#urlbar[breakout-extend] .urlbarView-row:nth-child(2) { animation-delay: 18ms !important; }
+#urlbar[breakout-extend] .urlbarView-row:nth-child(3) { animation-delay: 36ms !important; }
+#urlbar[breakout-extend] .urlbarView-row:nth-child(4) { animation-delay: 54ms !important; }
+#urlbar[breakout-extend] .urlbarView-row:nth-child(5) { animation-delay: 72ms !important; }
+#urlbar[breakout-extend] .urlbarView-row:nth-child(6) { animation-delay: 90ms !important; }
+#urlbar[breakout-extend] .urlbarView-row:nth-child(n+7) { animation-delay: 108ms !important; }
+.urlbarView-group-aria-label, .urlbarView-row[label]::before {
+  font: 400 10px var(--yk-mono) !important; letter-spacing: .22em !important; text-transform: uppercase !important;
+  color: var(--yk-ink3) !important; opacity: 1 !important;
+}
+.search-one-offs { border-top: 1px solid var(--yk-ink4) !important; }
+.searchbar-engine-one-off-item { border-radius: 0 !important; filter: var(--yk-tone) !important; }
+.searchbar-engine-one-off-item:is(:hover, [selected]) { filter: none !important; background: var(--yk-hover) !important; }
+/* the dark veil Zen lays over the page behind it: the shell's, plain */
+#zen-urlbar-background-overlay, .zen-urlbar-overlay, #urlbar-overlay { background: rgba(0, 0, 0, .55) !important; backdrop-filter: none !important; }
+
+/* ── menus ──────────────────────────────────────────────────────────────────────────────────────────── */
+/* black sheets with a hairline and corner ticks, no shadow; the item under the pointer inverted */
+menupopup, panel {
+  --panel-background-color: var(--yk-base) !important;
+  --panel-text-color: var(--yk-ink) !important;
+  --panel-border-color: var(--yk-ink4) !important;
+  --panel-border-radius: 0px !important;
+  --panel-box-shadow: none !important;
+  --panel-box-shadow-margin: 0px !important;
+  --panel-padding-block: 6px !important;
+  --menuitem-padding-block: 6px !important;
+  --menuitem-padding-inline: 14px !important;
+  --menuitem-border-radius: 0px !important;
+  --menuitem-margin: 0 !important;
+  --arrowpanel-menuitem-margin: 0 !important;
+  --arrowpanel-menuitem-border-radius: 0px !important;
+  --arrowpanel-menuitem-padding-block: 7px !important;
+  --arrowpanel-menuitem-padding-inline: 14px !important;
+  --uc-arrowpanel-menuitem-margin-inline: 0px !important;
+  --uc-arrowpanel-menuitem-margin-block: 0px !important;
+  --panel-separator-margin-vertical: 6px !important;
+  --panel-separator-margin-horizontal: 0px !important;
+  font: 400 13px var(--yk-ui) !important;
+}
+/* (rules on ::part(content) do not reach from this sheet: toolkit draws the sheet with
+   "background: var(--panel-background-color)", so the ticks and grain go in through that variable) */
+menupopup, panel:not([type="arrow"]), panel[type="arrow"] {
+  --panel-background-color: var(--yk-ticks), var(--yk-grain), var(--yk-base) !important;
+}
+:is(menupopup, panel) :is(menuitem, menu):not([disabled="true"]) {
+  border-radius: 0 !important;
+  color: var(--yk-ink) !important;
+  background-color: transparent !important;
+  /* the item under the pointer: bone wiped in from the left; the words turn black as it passes them (they
+     sit at the left, where it passes first) and back once it has gone */
+  background-image: var(--yk-fill-image) !important;
+  background-size: var(--yk-fill-size) !important;
+  background-position: var(--yk-fill-position) !important;
+  background-repeat: var(--yk-fill-repeat) !important;
+  --yk-p: 0;
+  transition: --yk-p var(--yk-fast) var(--yk-out) !important;
+  transition: --yk-p var(--yk-fast) var(--yk-out), fill 0s linear calc(var(--yk-fast) * .7) !important;
+  & > :is(.menu-text, .menu-iconic-text, label), & .menu-accel {
+    transition: color 0s linear calc(var(--yk-fast) * .7) !important;
+  }
+  &[_moz-menuactive] {
+    --yk-p: 1;
+    fill: var(--yk-base) !important;
+    --menu-icon-fill: var(--yk-base);
+    transition: --yk-p var(--yk-fast) var(--yk-emph), fill 0s linear 30ms !important;
+    & > :is(.menu-text, .menu-iconic-text, label) { color: var(--yk-base) !important; transition: color 0s linear 30ms !important; }
+    & .menu-accel { color: rgba(11, 10, 9, .6) !important; transition: color 0s linear 30ms !important; }
+  }
+}
+:is(menupopup, panel) :is(menuitem, menu)[disabled="true"] { color: var(--yk-ink3) !important; background: transparent !important; opacity: .6 !important; }
+menuitem > .menu-icon, menu > .menu-icon, menuitem .menu-iconic-icon { -moz-context-properties: fill !important; fill: currentColor !important; opacity: .7 !important; }
+:is(menuitem, menu) .menu-accel, :is(menuitem, menu) .menu-accel-container {
+  font: 400 11px var(--yk-mono) !important; color: var(--yk-ink3) !important; letter-spacing: .04em; opacity: 1 !important;
+}
+
+menuseparator, toolbarseparator { border-color: var(--yk-ink4) !important; }
+menuseparator::before, toolbarseparator::before { border-color: var(--yk-ink4) !important; }
+menucaption, .menu-text[disabled] { font: 400 10px var(--yk-mono) !important; letter-spacing: .22em; text-transform: uppercase; color: var(--yk-ink3) !important; }
+menuitem[type="checkbox"], menuitem[type="radio"] { -moz-context-properties: fill; }
+
+/* panels (the app menu, extensions, site information, downloads): the same sheet; their rows as menu items */
+.subviewbutton, .toolbaritem-combined-buttons > .subviewbutton, .PanelUI-subView .subviewbutton,
+.unified-extensions-item, .permission-popup-permission-item, .protections-popup-category {
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  background-image: var(--yk-fill-image) !important;
+  background-size: var(--yk-fill-size) !important;
+  background-position: var(--yk-fill-position) !important;
+  background-repeat: var(--yk-fill-repeat) !important;
+  --yk-p: 0;
+  transition: --yk-p var(--yk-fast) var(--yk-out), fill 0s linear calc(var(--yk-fast) * .7) !important;
+  & > :is(.toolbarbutton-text, .toolbarbutton-multiline-text, label) { transition: color 0s linear calc(var(--yk-fast) * .7) !important; }
+  &:not([disabled]):is(:hover, :focus-visible) {
+    --yk-p: 1;
+    fill: var(--yk-base) !important;
+    transition: --yk-p var(--yk-fast) var(--yk-emph), fill 0s linear 30ms !important;
+    & > :is(.toolbarbutton-text, .toolbarbutton-multiline-text, label) { color: var(--yk-base) !important; transition: color 0s linear 30ms !important; }
+  }
+}
+.panel-header, .panel-subview-header {
+  & h1, & .panel-header-text, & > label {
+    font: 400 11px var(--yk-mono) !important; letter-spacing: .22em !important; text-transform: uppercase !important; color: var(--yk-ink2) !important;
+  }
+}
+.panel-subview-footer-button, .panel-footer button, button.footer-button, moz-button-group moz-button {
+  border-radius: 0 !important;
+}
+#appMenu-fxa-label2, #appMenu-zoom-controls { border-radius: 0 !important; }
+/* the sign-in promo and its kin: a hairline box in ink, not a coloured banner */
+#appMenu-fxa-sign-in-promo, .panel-banner-item, .zen-promo {
+  background: transparent !important; color: var(--yk-ink) !important; border: 1px solid var(--yk-ink4) !important; border-radius: 0 !important;
+  & label, & description, & a, & .text-link { color: var(--yk-ink) !important; font-weight: 400 !important; }
+}
+.toolbaritem-combined-buttons > .subviewbutton:not(.subviewbutton-iconic) { border: 1px solid var(--yk-ink4) !important; }
+#appMenu-zoomReset-button2 { font: 400 11px var(--yk-mono) !important; border: 1px solid var(--yk-ink4) !important; border-radius: 0 !important; }
+
+/* inputs and buttons inside the chrome (panels, dialogs, find bar) */
+:is(panel, dialog, findbar, #zen-library) :is(input, textarea, search-textbox, .findbar-textbox) {
+  background: transparent !important;
+  border: 1px solid var(--yk-ink4) !important;
+  border-radius: 0 !important;
+  color: var(--yk-ink) !important;
+  box-shadow: none !important;
+  outline: none !important;
+  &:focus, &[focused] { border-color: var(--yk-ink3) !important; }
+}
+button, moz-button, .button-background, .footer-button, .popup-notification-primary-button, .popup-notification-secondary-button {
+  border-radius: 0 !important;
+}
+.popup-notification-primary-button, button[default="true"], .footer-button[default], moz-button[type="primary"] {
+  background: var(--yk-ink) !important; color: var(--yk-base) !important; border: 1px solid var(--yk-ink) !important;
+}
+.popup-notification-secondary-button, .popup-notification-dropmarker, button.footer-button:not([default]) {
+  background: transparent !important; color: var(--yk-ink) !important; border: 1px solid var(--yk-ink4) !important;
+  &:hover { background: var(--yk-hover) !important; }
+}
+
+/* ── tooltips: small bone labels ────────────────────────────────────────────────────────────────────── */
+tooltip, #tabbrowser-tab-tooltip, #places-tooltip, .places-tooltip {
+  appearance: none !important;
+  --panel-padding: 0 !important;
+}
+tooltip::part(content), tooltip {
+  background: var(--yk-ink) !important;
+  color: var(--yk-base) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+tooltip, tooltip description, tooltip label, .places-tooltip-title, .places-tooltip-uri, .tab-preview-title {
+  font: 400 11px var(--yk-mono) !important;
+  letter-spacing: .04em;
+  color: var(--yk-base) !important;
+}
+tooltip { padding: 4px 8px !important; }
+.places-tooltip-uri { opacity: .65 !important; }
+/* the tab preview card that hovering a tab shows */
+#tab-preview-panel, tab-preview-panel {
+  --panel-background-color: var(--yk-ink) !important;
+  --panel-text-color: var(--yk-base) !important;
+  & .tab-preview-text-container { padding: 6px 10px !important; }
+  & .tab-preview-title { font: 400 12px var(--yk-ui) !important; color: var(--yk-base) !important; letter-spacing: 0; }
+  & .tab-preview-uri { font: 400 10px var(--yk-mono) !important; color: rgba(11, 10, 9, .65) !important; }
+}
+
+/* ── the rest of the window ─────────────────────────────────────────────────────────────────────────── */
+/* the link under the pointer, bottom left: a bone label like the tooltips */
+#statuspanel #statuspanel-label {
+  background: var(--yk-ink) !important; color: var(--yk-base) !important; border: 0 !important; border-radius: 0 !important;
+  box-shadow: none !important; font: 400 11px var(--yk-mono) !important; letter-spacing: .02em; padding: 3px 8px !important;
+}
+
+/* find in page: a hairline row with the count in mono */
+findbar {
+  background: var(--yk-ticks), var(--yk-grain), var(--yk-base) !important;
+  border: 1px solid var(--yk-ink4) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--yk-ink) !important;
+  & .findbar-textbox { font: 400 13px var(--yk-ui) !important; }
+  & :is(.found-matches, .findbar-find-status, label) { font: 400 11px var(--yk-mono) !important; color: var(--yk-ink3) !important; letter-spacing: .04em; }
+  & .findbar-find-status[status="notfound"] { color: var(--yk-signal) !important; }
+  & toolbarbutton, & checkbox { border-radius: 0 !important; }
+  & checkbox { font: 400 11px var(--yk-mono) !important; }
+}
+
+/* bars above the page (a site asks, an add-on failed) and Zen's toasts: sheets with the hairline */
+notification-message, .notificationbox-stack notification-message, moz-message-bar {
+  --message-bar-background-color: var(--yk-base) !important;
+  --message-bar-text-color: var(--yk-ink) !important;
+  --message-bar-border-color: var(--yk-ink4) !important;
+  --message-bar-border-radius: 0px !important;
+  --message-bar-icon-color: var(--yk-ink2) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#zen-toast-container .zen-toast, .zen-toast {
+  background: var(--yk-ink) !important;
+  color: var(--yk-base) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  font: 400 12px var(--yk-ui) !important;
+  & * { color: inherit !important; }
+  & button, & toolbarbutton { border-radius: 0 !important; border: 1px solid rgba(11, 10, 9, .3) !important; background: transparent !important; }
+}
+
+/* the page's permission doorhangers and the site panel */
+.popup-notification-body-container, .panel-subview-body { background: transparent !important; }
+.popup-notification-description { font: 400 13px var(--yk-ui) !important; color: var(--yk-ink) !important; }
+
+/* glance (a link opened over the page): the page in a hairline frame, the veil behind plain black */
+.zen-glance-background, #zen-glance-background { border-radius: 0 !important; box-shadow: none !important; }
+.browserSidebarContainer[zen-glance-overlay], .zen-glance-overlay { background: rgba(0, 0, 0, .6) !important; backdrop-filter: none !important; }
+.browserSidebarContainer.zen-glance-background .browserContainer,
+.browserSidebarContainer .browserContainer[zen-glance-overlay] { outline: 1px solid var(--yk-ink4) !important; border-radius: 0 !important; box-shadow: none !important; }
+.zen-glance-sidebar-container toolbarbutton, #zen-glance-sidebar-container toolbarbutton {
+  border-radius: 0 !important; background: var(--yk-base) !important; border: 1px solid var(--yk-ink4) !important;
+}
+
+/* split view: the pages butt against each other with a hairline between them */
+#tabbrowser-tabpanels[zen-split-view] .browserSidebarContainer { outline: 1px solid var(--yk-ink4) !important; outline-offset: 0 !important; border-radius: 0 !important; }
+#tabbrowser-tabpanels[zen-split-view] .browserSidebarContainer.deck-selected { outline-color: var(--yk-ink3) !important; }
+.zen-split-view-splitter::before { border-radius: 0 !important; background: var(--yk-ink3) !important; }
+
+/* the player Zen puts in the sidebar while something plays: the shell's player in small; the title in
+   Literata italic, times in mono, the progress a 2 px line */
+#zen-media-controls-toolbar {
+  & .zen-media-card, & #zen-media-main-vbox, & > * { border-radius: 0 !important; }
+  & :is(#zen-media-title, .zen-media-title) { font: italic 300 14px var(--yk-display) !important; color: var(--yk-ink) !important; }
+  & :is(#zen-media-artist, .zen-media-artist) { font: 400 10px var(--yk-mono) !important; letter-spacing: .14em; text-transform: uppercase; color: var(--yk-ink3) !important; }
+  & :is(#zen-media-current-time, #zen-media-duration, .zen-media-time) { font: 400 10px var(--yk-mono) !important; color: var(--yk-ink3) !important; }
+  & toolbarbutton { border-radius: 0 !important; }
+  & input[type="range"] { accent-color: var(--yk-ink) !important; }
+}
+
+/* scrollbars in the chrome: a thin hairline handle */
+:root, scrollbox, arrowscrollbox, .zen-workspace-tabs-section, .workspace-arrowscrollbox {
+  scrollbar-color: var(--yk-ink4) transparent !important;
+}
+
+/* the library (downloads, history, spaces) */
+#zen-library {
+  --zen-library-background: var(--yk-base);
+  & #zen-library-panel, & #zen-library-side, & #zen-library-content { background: var(--yk-grain), var(--yk-base) !important; border-radius: 0 !important; }
+  & #zen-library-side { border-inline-end: 1px solid var(--yk-ink4) !important; }
+  & .zen-library-tab {
+    border-radius: 0 !important;
+    & label { font: 400 10px var(--yk-mono) !important; letter-spacing: .18em; text-transform: uppercase; color: var(--yk-ink3) !important; }
+    & .zen-library-tab-icon-image { filter: var(--yk-tone) !important; }
+    &[selected] label, &:hover label { color: var(--yk-ink) !important; }
+    &[selected] .zen-library-tab-icon { background: var(--yk-ink) !important; border-radius: 0 !important; }
+    &[selected] .zen-library-tab-icon-image { filter: invert(1) !important; }
+  }
+}
+.zen-library-download-badge, .zen-library-download-list-download { border-radius: 0 !important; }
+.zen-library-download-progress-arc { stroke: var(--yk-ink) !important; }
+.zen-library-download-progress-track { stroke: var(--yk-ink4) !important; }
+
+/* customise mode, the window's own frame on niri: square */
+#customization-container, #customization-content-container { background: var(--yk-base) !important; }
+.titlebar-button { border-radius: 0 !important; }
+
+/* ── motion ─────────────────────────────────────────────────────────────────────────────────────────── */
+@keyframes yk-drop { from { clip-path: inset(0 0 100% 0); transform: translateY(-4px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes yk-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes yk-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* typed, as the shell's titles type (shell/components/Typed.qml): the text is uncovered a character's
+   width at a time (steps()), a hairline caret standing after the last one typed; where the face is mono a
+   step is exactly one character, tracking included. Mask and caret live only in the keyframes. */
+@keyframes yk-type {
+  from {
+    mask-image: linear-gradient(#000, #000); mask-repeat: no-repeat; mask-origin: content-box;
+    mask-position: 0 0; mask-size: 0 100%;
+    background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
+    background-size: 1px var(--yk-caret-h, 1.1em); background-position: -1px 50%;
+  }
+  to {
+    mask-image: linear-gradient(#000, #000); mask-repeat: no-repeat; mask-origin: content-box;
+    mask-position: 0 0; mask-size: calc(var(--yk-step) * var(--yk-n)) 100%;
+    background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
+    background-size: 1px var(--yk-caret-h, 1.1em); background-position: calc(var(--yk-step) * var(--yk-n) - 1px) 50%;
+  }
+}
+/* the workspace's name types itself when the workspace comes in (Zen makes the indicator anew) */
+.zen-current-workspace-indicator-name {
+  --yk-step: calc(1ch + .22em); --yk-n: 40; --yk-pace: 26ms; --yk-caret-h: 12px;
+  animation: yk-type calc(var(--yk-n) * var(--yk-pace)) steps(var(--yk-n), end) .06s backwards !important;
+}
+
+/* menus drop open as the control centre does: a clipped reveal from the top; each item's words type, one
+   item after the other. Firefox keeps a closing popup until its transition ends (yohaku.sys.mjs marks it
+   [animate="close"]), so the way out is a transition: the sheet fades and lifts, quicker than it came. */
+menupopup:not([type="arrow"]) {
+  transition: opacity var(--yk-fast) var(--yk-out) !important;
+  transform: none !important;
+  /* leaving: the words erase back behind the caret, then the sheet fades; quicker than it came */
+  &[animate="close"] { opacity: 0 !important; transition-delay: 70ms !important; }
+}
+menupopup > :is(menuitem, menu):nth-child(2) { --yk-i: 16ms; }
+menupopup > :is(menuitem, menu):nth-child(3) { --yk-i: 32ms; }
+menupopup > :is(menuitem, menu):nth-child(4) { --yk-i: 48ms; }
+menupopup > :is(menuitem, menu):nth-child(5) { --yk-i: 64ms; }
+menupopup > :is(menuitem, menu):nth-child(6) { --yk-i: 80ms; }
+menupopup > :is(menuitem, menu):nth-child(7) { --yk-i: 96ms; }
+menupopup > :is(menuitem, menu):nth-child(8) { --yk-i: 112ms; }
+menupopup > :is(menuitem, menu):nth-child(9) { --yk-i: 128ms; }
+menupopup > :is(menuitem, menu):nth-child(n+10) { --yk-i: 144ms; }
+menupopup[animate="open"] > :is(menuitem, menu) > .menu-text {
+  --yk-step: 1ch; --yk-n: 60; --yk-pace: 9ms; --yk-caret-h: 14px;
+  animation: yk-type calc(var(--yk-n) * var(--yk-pace)) steps(var(--yk-n), end) calc(30ms + var(--yk-i, 0ms)) backwards !important;
+}
+
+menupopup > :is(menuitem, menu)[_moz-menuactive] > .menu-text { --yk-caret: var(--yk-base); }
+menupopup[animate="close"] > :is(menuitem, menu) > .menu-text {
+  --yk-caret-h: 14px;
+  animation: yk-out-erase 120ms steps(12, end) forwards !important;
+}
+@keyframes yk-out-erase {
+  from {
+    mask-image: linear-gradient(#000, #000); mask-repeat: no-repeat; mask-origin: content-box; mask-position: 0 0; mask-size: 100% 100%;
+    background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
+    background-size: 1px var(--yk-caret-h, 1.1em); background-position: 100% 50%;
+  }
+  to {
+    mask-image: linear-gradient(#000, #000); mask-repeat: no-repeat; mask-origin: content-box; mask-position: 0 0; mask-size: 0 100%;
+    background-image: linear-gradient(var(--yk-caret, var(--yk-ink)), var(--yk-caret, var(--yk-ink))); background-repeat: no-repeat; background-origin: content-box;
+    background-size: 1px var(--yk-caret-h, 1.1em); background-position: -1px 50%;
+  }
+}
+
+/* arrow panels (app menu, extensions, the site's panel) fade in on the emphasized curve and out quicker on
+   ease-out; they do not slide (moving a popup's surface on Wayland is not worth the risk) */
+panel[type="arrow"] {
+  transform: none !important;
+  transition-property: opacity !important;
+  transition-duration: var(--yk-mid) !important;
+  transition-timing-function: var(--yk-emph) !important;
+  &[animate="cancel"] { transition-duration: var(--yk-fast) !important; transition-timing-function: var(--yk-out) !important; }
+}
+
+/* arrow panels fade out on every close, not only when dismissed (yohaku.sys.mjs gives a closing panel
+   animate="close") */
+/* tooltips fade in, and out again (yohaku.sys.mjs marks a closing tooltip animate="close") */
+tooltip { animation: yk-fade var(--yk-fast) var(--yk-out) backwards !important; transition: opacity var(--yk-fast) var(--yk-out) !important; }
+tooltip[animate="close"] { opacity: 0 !important; }
+
+@media (prefers-reduced-motion) {
+  *, *::part(content) { animation: none !important; transition: none !important; }
+}
