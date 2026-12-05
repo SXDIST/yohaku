@@ -53,6 +53,9 @@ Singleton {
     }
     property string settingsPage: "appearance"
     property string settingsQuery: ""   // "/words" instead of a page: open with that search
+    // Settings: what the panel beside the sheet shows (settings/Aside), a page part with `aside` (its head) and
+    // `asideGroups` (its rows), as Settings → Games does for one game; null: no panel. Gone with its part.
+    property QtObject settingsAside: null
     signal settingsSearch(string q)
     function showSettings(page) {       // never closes it
         if (page && page[0] === "/") { settingsQuery = page.slice(1); settingsSearch(settingsQuery); page = ""; }

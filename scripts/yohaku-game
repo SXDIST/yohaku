@@ -52,6 +52,9 @@ def settings(d, appid):
             continue
         # a game's own variables come after those of every game (and win where both name one)
         s[k] = (str(s.get("env") or "") + " " + str(v)).strip() if k == "env" else v
+    # a game may keep its own DLSS model while every game gets another ("" would mean none of its own)
+    if s.get("dlssPreset") == "game":
+        s["dlssPreset"] = ""
     return s
 
 

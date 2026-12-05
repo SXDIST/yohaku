@@ -24,8 +24,10 @@ Item {
     // a row of a part with its own data (Displays) brings get() and set(v) instead of a key
     // a switch with not: true shows the key turned around ("Touchpad" on while tpOff is false)
     readonly property var value: row.get ? row.get(Prefs.data, Probe) : row.key ? (row.not ? !Prefs.data[row.key] : Prefs.data[row.key]) : undefined
-    readonly property var def: row.key && !row.get ? (row.not ? !Prefs.defaults[row.key] : Prefs.defaults[row.key]) : undefined
-    readonly property bool changed: def !== undefined && JSON.stringify(value) !== JSON.stringify(def)
+    // a row that follows another value until set (one game's, after every game's) brings def(), own() and
+    // reset(): own() says it has a value of its own, reset() drops it, defName names what it follows
+    readonly property var def: row.def ? row.def(Prefs.data) : row.key && !row.get ? (row.not ? !Prefs.defaults[row.key] : Prefs.defaults[row.key]) : undefined
+    readonly property bool changed: row.own ? !!row.own() : def !== undefined && JSON.stringify(value) !== JSON.stringify(def)
     function set(v) { if (row.set) row.set(v, Run, Probe); else Edits.set(row.key, row.not ? !v : v, row.title); }
     // why it cannot be changed right now ("No battery on this machine"), or ""
     readonly property string offWhy: row.off ? row.off(Prefs, Alerts, Probe) || "" : ""
@@ -149,7 +151,7 @@ Item {
             color: root.offWhy ? Theme.ink3 : Theme.ink; font.family: Theme.fUi; font.pixelSize: Theme.px(14); elide: Text.ElideRight
         }
         Text {
-            readonly property string why: root.offWhy || (resetHit.containsMouse ? "Default: " + root.textOf(root.def) : "")
+            readonly property string why: root.offWhy || (resetHit.containsMouse ? (root.row.defName || "Default") + ": " + root.textOf(root.def) : "")
             // under a slider the line is free across the whole row (a slider is one line high)
             visible: !!(why || root.row.sub); width: root.row.t === "slider" && !root.stacked ? root.width - Theme.px(40) : parent.width
             text: why || root.row.sub || ""
@@ -169,7 +171,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Theme.mFast } }
         Icon { anchors.centerIn: parent; name: "rotate-ccw"; size: 14; color: resetHit.containsMouse ? Theme.ink : Theme.ink3 }
         MouseArea { id: resetHit; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onClicked: root.set(JSON.parse(JSON.stringify(root.def))) }
+            onClicked: root.row.reset ? root.row.reset() : root.set(JSON.parse(JSON.stringify(root.def))) }
     }
 
     // ── the control ──────────────────────────────────────────────────────

@@ -75,11 +75,12 @@ shaders/             spectrum.frag (dot-matrix spectrum, one quad), picture.frag
 services/NiriConf    what niri gets from Settings → ~/.local/state/yohaku/niri.kdl (see Settings below)
 services/binds.js    the shortcuts Settings can change, as niri/config.kdl binds them
 settings/            the Settings sheet: pages.js (every page and row), SetRow / SetGroup / PageView, Edits (undo),
-                     ChoiceList (a choice's list, drawn over the window), BarPreview (the Bar page's live bar),
+                     ChoiceList (a choice's list, drawn over the window), Aside (the panel beside the sheet for one
+                     game), BarPreview (the Bar page's live bar),
                      pictures of what rows do: WindowsPreview, IdlePreview, NightPreview, NotifPreview,
                      ClockPreview, RepeatTry; rows of their own: AppRow, PowerRow, NotifActions, ActionRow,
                      custom parts: WallpaperPage, DisplaysPage, LayoutsRow, CursorRow, BindKeys, AboutPage, AlignState,
-                     SteamState and GamesList (Settings → Games), StoragePage + StorageClean, StorageTree,
+                     SteamState, GamesList and OwnGames (Settings → Games), StoragePage + StorageClean, StorageTree,
                      StorageFind, StorageLine, StorageMarks, storage.js (Settings → Storage)
 bar/Bar.qml          the bar's window; what it draws is bar/BarBody.qml (also drawn, scaled down, in Settings → Bar)
 capture/             screenshots (services/Shot): Capture (the frozen screen: area, window, text), ShotCard (the
@@ -130,6 +131,16 @@ and the sheet fades under the new one, which opens as it always does, its words 
 search (/ or Ctrl F) reads the same list, so every row, shortcut included, is findable and works in the results.
 Changes apply at once; Ctrl Z takes them back (newest first; a dragged slider is one step). ↑↓ or Ctrl PgUp/PgDn
 change page, PgUp/PgDn/Home/End scroll, Esc leaves the search, then closes (a click beside the sheet too).
+
+One thing of a page may open in a panel beside the sheet (`settings/Aside`, a game of Settings → Games): the
+sheet steps left by half of it and the panel comes out from under its right edge (where the screen has no room
+for both, over the sheet's right part). A page part offers it by setting `Ui.settingsAside` to itself, with
+`aside` (the head: title, a line, icon, buttons, how many settings are its own and a way back) and
+`asideGroups` (rows, as a page's); it goes with the part (another page, the search) or with Esc, × or the same
+line again. Its rows are built again only when what they come from differs, since new rows would close a list
+open in one. A row there may follow another value until set: `def()`, `own()` and `reset()` instead of a key (a
+game's GameMode shows every game's until it has its own; the mark and ↺ then mean "its own", `defName` names
+what it follows).
 
 The whole row answers the pointer: it lifts (`Theme.hover`, ink at 5 % — `Theme.raised` alone disappears on the
 grain), a click anywhere on it flips a switch, opens a choice's list (↑↓ ↵ Esc there too), starts typing or
@@ -247,6 +258,10 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   start (`mangohud-<id>.conf` beside `games.json`) in the Yohaku look: what it shows, corner, size, hidden at
   start, the frame limit for Linux games; "As my MangoHud.conf" leaves the user's own. It never stops a game
   from starting: anything it cannot read is left out. `games.log` beside it keeps the last starts.
+  Each game opens in the panel beside the sheet: Proton (or how a game added by hand runs) and its file, then
+  Starts, Picture (DLSS, Smooth Motion, FSR), Window and More, each row showing what the game gets (its own
+  value or every game's, marked when its own); "As every game" at the top drops all of its own at once. A game's
+  own "the game's DLSS model" is kept as `"game"` (an empty value means none of its own).
   Games added by hand (Other games: `gameOwn`, `{id: {name, exe, runner, proton, icon, appId}}`, ids `y` + 7
   hex) start with `yohaku game --own ID`: a Windows program through `umu-run` (`GAMEID=umu-<id>`,
   `PROTONPATH` from the chosen tool, a prefix of its own in `~/.local/share/yohaku/prefixes/<id>`, made at

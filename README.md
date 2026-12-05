@@ -130,8 +130,9 @@ the shell's look), a frame limit, gamescope with upscaling, drawing on Wayland i
 variables and arguments, for all games or one. On an NVIDIA card it also takes the newest DLSS with its model,
 quality and frame generation, Smooth Motion (RTX 40 and later), a larger shader cache and, on a laptop, the
 NVIDIA card instead of the built-in one. Those come from `yohaku game %command%` in each game's launch
-options, so changing them needs nothing from Steam. Each game also has Play, its ProtonDB page, its folder,
-its Wine prefix and winetricks.
+options, so changing them needs nothing from Steam. A click on a game opens it in a panel beside Settings:
+every setting in one line showing what that game gets, the ones it does differently marked, one click back to
+every game's, and Play, its ProtonDB page, its folder, its Wine prefix and winetricks.
 
 Games from elsewhere (a folder downloaded from the internet, an installer's .exe, a Linux game) are added
 with Add a game: pick the file and it gets a name and its icon, runs in Proton outside Steam (umu-run, a

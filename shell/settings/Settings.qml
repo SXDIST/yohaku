@@ -13,10 +13,11 @@ import "pages.js" as P
 // open. Closed (its key again, Esc, a click beside it), the opening plays backwards before it goes: the words
 // backspace, the pages leave line by line, the page fades, the sheet drops (components/Reverse). While a file
 // dialog of a page or a polkit password prompt is open (Ui.aside) the sheet steps aside, so it is not under it.
-// Left: search and the pages; right: the page. Changes apply at once; Ctrl Z takes them back.
+// Left: search and the pages; right: the page. Changes apply at once; Ctrl Z takes them back. One thing of a
+// page (a game) may open in a panel beside the sheet (Aside, Ui.settingsAside): the sheet steps left for it.
 //
 //   / or Ctrl F search · Esc leaves the search · ↑↓ or Ctrl PgUp/PgDn previous / next page ·
-//   PgUp/PgDn Home/End scroll · Ctrl Z undo · Esc leaves the search, then closes
+//   PgUp/PgDn Home/End scroll · Ctrl Z undo · Esc leaves the search, then the panel beside, then closes
 Lazy {
     id: lazy
     want: Ui.settings
@@ -89,14 +90,35 @@ Lazy {
         // another sheet took its place: the words go at once and the sheet fades under the new one
         readonly property bool replaced: !lazy.shown && Ui.sheet !== "" && Ui.sheet !== "settings"
         onDimOnChanged: Ui.dim("settings", dimOn)
-        MouseArea { anchors.fill: parent; onClicked: Ui.settings = false }
+        MouseArea { anchors.fill: parent; z: -2; onClicked: Ui.settings = false }
+
+        // the panel beside the sheet (one game of Settings → Games: settings/Aside): the sheet steps left by
+        // half of it and the panel comes out from under its right edge; where the screen has no room for both,
+        // it comes over the sheet's right part instead
+        readonly property bool asideOn: !!Ui.settingsAside && !!Ui.settingsAside.aside && !body.reverse.leaving
+        readonly property real asideW: Theme.px(540)
+        readonly property real asideGap: Theme.px(14)
+        readonly property bool asideFits: restW + asideGap + asideW <= width - Theme.px(64)
+        property real asideOut: asideOn ? 1 : 0          // 0 → 1 as it comes out
+        Behavior on asideOut { NumberAnimation { duration: Theme.mSlow; easing.type: Easing.BezierSpline; easing.bezierCurve: win.asideOn ? Theme.easeEmph : Theme.easeOut } }
+        Loader {
+            id: asideLoader
+            active: win.asideOut > 0
+            z: win.asideFits ? -1 : 1
+            x: win.asideFits ? sheet.x + sheet.width + win.asideGap - (1 - win.asideOut) * Theme.px(60)
+                             : sheet.x + sheet.width - win.asideW + (1 - win.asideOut) * Theme.px(40)
+            y: sheet.y
+            width: win.asideW; height: sheet.height
+            opacity: win.asideOut * sheet.opacity
+            sourceComponent: Aside { home: body }
+        }
 
         // the sheet: the Panel's look (hairline, grain, ticks)
         Rectangle {
             id: sheet
             width: win.restW
             height: win.restH
-            x: Math.round((win.width - width) / 2)
+            x: Math.round((win.width - width) / 2 - (win.asideFits ? win.asideOut * (win.asideW + win.asideGap) / 2 : 0))
             y: Math.round((win.height - height) / 2) + (body.reverse.gone && !win.replaced ? Theme.px(10) : 0)
             color: Theme.base
             border.width: Theme.hair; border.color: Theme.ink4
@@ -126,6 +148,7 @@ Lazy {
                     else if (ev.key === Qt.Key_Home) flick.scrollBy(-flick.contentHeight);
                     else if (ev.key === Qt.Key_End) flick.scrollBy(flick.contentHeight);
                     else if (ev.key === Qt.Key_Escape && query.text) query.text = "";
+                    else if (ev.key === Qt.Key_Escape && Ui.settingsAside) Ui.settingsAside = null;
                     else if (ev.key === Qt.Key_Escape) Ui.settings = false;
                     else return;
                     ev.accepted = true;
@@ -168,7 +191,7 @@ Lazy {
                             anchors { left: parent.left; leftMargin: Theme.px(27); right: tail.left; rightMargin: Theme.px(8); verticalCenter: parent.verticalCenter }
                             color: Theme.ink; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             selectionColor: Theme.ink3; selectedTextColor: Theme.bg; clip: true; selectByMouse: true
-                            onTextChanged: flick.contentY = 0
+                            onTextChanged: { flick.contentY = 0; if (text) Ui.settingsAside = null; }
                             Component.onCompleted: { text = Ui.settingsQuery; Ui.settingsQuery = ""; }
                             Connections { target: Ui; function onSettingsSearch(q) { query.text = q; Ui.settingsQuery = ""; } }
                             Keys.onPressed: ev => ev.accepted = NiriConf.held(ev, () => Ui.settings = false)   // Super+letter is niri's, not a letter
