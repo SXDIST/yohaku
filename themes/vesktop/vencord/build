@@ -1,7 +1,7 @@
 #!/bin/bash
-# Vencord built from source with the YohakuLeave plugin (yohakuLeave.ts beside this script), for the
-# session's Vesktop: Discord takes menus, popouts and tooltips away at once, and only a plugin can keep them
-# for the theme's closing animations. Vesktop's stock Vencord cannot load a plugin of one's own.
+# Vencord built from source with the YohakuMotion plugin (yohakuMotion/ beside this script), for the
+# session's Vesktop: the theme's motion that CSS cannot do alone (menus, popouts and modals closing, new and
+# deleted messages, lists that slide). Vesktop's stock Vencord cannot load a plugin of one's own.
 #
 #   themes/vesktop/vencord/build        clone (first time) or reuse ~/.local/share/yohaku/vencord, build it
 #   themes/vesktop/vencord/build --pull also bring Vencord up to date first
@@ -23,9 +23,10 @@ elif [[ ${1:-} == --pull ]]; then
   git -C "$dir" pull --quiet --ff-only
 fi
 mkdir -p "$dir/src/userplugins"
-cp "$here/yohakuLeave.ts" "$dir/src/userplugins/yohakuLeave.ts"
+rm -rf "$dir/src/userplugins/yohakuLeave.ts" "$dir/src/userplugins/yohakuMotion"   # (YohakuLeave was its old name)
+cp -r "$here/yohakuMotion" "$dir/src/userplugins/yohakuMotion"
 ( cd "$dir" && pnpm install --silent --frozen-lockfile && pnpm build >/dev/null )
-echo "yohaku: Vencord with YohakuLeave built in $dir/dist"
+echo "yohaku: Vencord with YohakuMotion built in $dir/dist"
 
 if [[ -f $state ]] && ! pgrep -x vesktop >/dev/null; then
   python3 - "$state" "$dir/dist" <<'PY'

@@ -116,7 +116,7 @@ img[class*="avatarDecoration_"], svg[class*="avatarDecoration_"], [class*="nameG
 [class*="mainContent_"] > h3[class*="name_"], [class*="mainContent_"] > h3[class*="name_"] > *,
 [class*="membersGroup_"], [class*="membersGroup_"] > *, [class*="membersGroup_"] > * > *,
 [class*="privateChannelsHeaderContainer_"] [class*="headerText_"], [class*="sectionTitle_"] h2,
-[class*="eyebrow"], [class*="labelText_"], [class*="sectionLabel_"] > h3 {
+[class*="eyebrow"], [class*="labelText_"], [class*="sectionLabel_"] > h3, [class*="headings_"] > [class*="header_"] > h2 {
     font-family: var(--yk-mono) !important; font-size: 10.5px !important; font-weight: 400 !important;
     letter-spacing: .22em !important; text-transform: uppercase !important; color: var(--yk-ink3) !important;
 }
@@ -373,7 +373,53 @@ label:has(> input:checked) > [data-mana-component="switch"] rect { fill: var(--y
 }
 [class*="profileEffects_"] { display: none !important; }
 /* the banner's colour, which Discord sets on the element itself: the raised ground (a banner picture stays) */
-.user-profile-popout [class*="banner_"] > [class*="fill_"] { background-color: var(--yk-raised) !important; }
+.user-profile-popout [class*="banner_"] > [class*="fill_"], [class*="profileHeaderBannerContainer_"] [class*="banner_"] { background-color: var(--yk-raised) !important; }
+
+/* the full profile (a person's page, opened from their card) as a page of a journal: a portrait and a column
+   of facts on the left, a hairline, what they share with you on the right */
+/* their own background picture and the veil over it are set aside: the one ground */
+[class*="profileContentInner_"] > :is([class*="backgroundImage_"], [class*="scrim_"]) { display: none !important; }
+.user-profile-modal-v2, .user-profile-modal-v2 > [class*="inner_"] { background: var(--yk-base) !important; }
+/* "Private Profile" and the like: a line of small capitals over a hairline */
+[class*="profileContentInner_"] > [class*="banner_"] { background: transparent !important; box-shadow: inset 0 -1px 0 var(--yk-ink5); color: var(--yk-ink3) !important; }
+[class*="profileContentInner_"] > [class*="banner_"] > [class*="text_"] { font: 400 10px var(--yk-mono) !important; letter-spacing: .24em; text-transform: uppercase; color: var(--yk-ink3) !important; }
+/* the left column: no box of its own, a hairline down its right side */
+[class*="profileContentColumns_"] > main { background: transparent !important; border: 0 !important; box-shadow: inset -1px 0 0 var(--yk-ink5) !important; }
+/* the banner printed as the wallpaper's halftone, in warm grey, a hairline under it */
+[class*="profileHeaderBannerContainer_"] { box-shadow: inset 0 -1px 0 var(--yk-ink4); }
+[class*="profileHeaderBannerContainer_"] > [class*="banner_"] {
+    filter: var(--yk-tone) brightness(.8);
+    -webkit-mask-image: linear-gradient(90deg, #000 2px, transparent 2px), linear-gradient(#000 2px, transparent 2px);
+    -webkit-mask-size: 3px 3px; -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+/* the portrait: square, framed in the ground (not Discord's ring), in warm grey until you look at it */
+[class*="profileHeader_"] [class*="avatar_"] svg[class*="mask_"] > circle { display: none; }
+[class*="profileHeader_"] [class*="avatar_"] img[class*="avatar_"] {
+    box-shadow: 0 0 0 5px var(--yk-base), 0 0 0 6px var(--yk-ink4); filter: var(--yk-tone); transition: filter var(--yk-slow) var(--yk-out);
+}
+[class*="profileHeader_"] [class*="avatar_"]:hover img[class*="avatar_"] { filter: none; }
+/* what Discord has to say about the profile (it is private, and so on): a hairline box, not a grey one */
+[class*="profileOverlay_"] > [class*="banner_"] { background: transparent !important; border: 1px solid var(--yk-ink4) !important; box-shadow: none !important; }
+/* the name as the page's title, the handle under it in mono */
+[class*="displayNameRow_"] [class*="displayName_"] { font-size: 30px !important; line-height: 1.15 !important; }
+[class*="usernameAndPronounsRow_"] [class*="userTagUsername_"] { font: 400 11px var(--yk-mono) !important; letter-spacing: .08em; color: var(--yk-ink3) !important; }
+/* what they share with you: tabs in tracked capitals, the open one underlined with a stroke of bone drawn in
+   from the left; the rows of people and servers on the ground, their pictures in warm grey */
+[class*="tabBarItem_"][role="tab"] {
+    font: 400 10px var(--yk-mono) !important; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--yk-ink3) !important; border-bottom-color: transparent !important;
+    background: linear-gradient(var(--yk-ink), var(--yk-ink)) left bottom / 0% 1px no-repeat !important;
+    transition: background-size var(--yk-mid) var(--yk-out), color var(--yk-fast) var(--yk-out) !important;
+}
+[class*="tabBarItem_"][role="tab"]:hover { color: var(--yk-ink2) !important; }
+[class*="tabBarItem_"][role="tab"][aria-selected="true"] { color: var(--yk-ink) !important; background-size: 100% 1px !important; transition-timing-function: var(--yk-emph), var(--yk-out) !important; }
+[class*="tabBarItem_"][role="tab"]::after { display: none !important; }
+[class*="tabPanelScroller_"] > [role="button"] { transition: background-color var(--yk-mid) var(--yk-out); }
+[class*="tabPanelScroller_"] > [role="button"]:hover { transition-duration: var(--yk-fast); }
+[class*="tabPanelScroller_"] > [role="button"] :is(img, [class*="icon_"]) { filter: var(--yk-tone); transition: filter var(--yk-mid) var(--yk-out); }
+[class*="tabPanelScroller_"] > [role="button"]:hover :is(img, [class*="icon_"]) { filter: none; }
+/* nothing to show: said quietly, in Literata italic */
+[class*="tabBarPanel_"] [class*="empty_"] [class*="textContainer_"] > :first-child { font: italic 400 18px var(--yk-display) !important; color: var(--yk-ink2) !important; }
 
 /* ── what floats ───────────────────────────────────────────────────────────────────────────────────── */
 /* dialogs, menus, popouts: a black sheet, a faint hairline, the shell's brackets at the corners */
@@ -437,17 +483,32 @@ label:has(> input:checked) > [data-mana-component="switch"] rect { fill: var(--y
 /* modals (and Settings, a layer of the same kind): the veil fades in, the dialog rises on the slow curve */
 [class*="layerContainer_"] > [class*="scrim_"] { animation: yk-fade var(--yk-mid) var(--yk-out) backwards; }
 [class*="layerContainer_"] > [class*="layer_"] > * { animation: yk-rise var(--yk-slow) var(--yk-emph) backwards; }
+/* the full profile, once its sheet has risen: the banner fades in, the portrait rises, the facts down the left
+   follow one another 30 ms apart, then the tabs and what is under them; another tab's rows rise in order */
+.user-profile-modal-v2 [class*="profileHeaderBannerContainer_"] { animation: yk-fade var(--yk-slow) var(--yk-out) 60ms backwards; }
+.user-profile-modal-v2 [class*="profileHeader_"] > [class*="avatar_"] { animation: yk-rise var(--yk-mid) var(--yk-emph) 120ms backwards; }
+[class*="profileBody_"] > * {
+    animation: yk-rise var(--yk-mid) var(--yk-emph) backwards;
+    animation-delay: min(calc(sibling-index() * 30ms + 150ms), 450ms);
+}
+[class*="profileContentColumns_"] > main + * > [class*="tabListScroller_"] { animation: yk-rise var(--yk-mid) var(--yk-emph) 180ms backwards; }
+[class*="tabBarPanel_"] { animation: yk-fade var(--yk-mid) var(--yk-out) 60ms backwards; }
+[class*="tabPanelScroller_"] > [role="button"] {
+    animation: yk-rise var(--yk-mid) var(--yk-emph) backwards;
+    animation-delay: min(calc((sibling-index() - 1) * 24ms + 60ms), 400ms);
+}
 /* tooltips fade in as they type */
 [class*="tooltipLayer_"] > div > [class*="tooltip_"], [class*="tooltipPrimary_"] { animation: yk-fade var(--yk-fast) var(--yk-out) backwards; }
 /* another channel: the conversation settles in from below */
 main[class*="chatContent_"] { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards, yk-window 3s linear; }
 [class*="unreadPill_"], [class*="divider_"][class*="isUnread_"] { animation: yk-fade var(--yk-mid) var(--yk-out) backwards; }
 
-/* a category opened: its channels come in one after another, as the list's do, while the rows below slide
-   down to make room (the YohakuLeave plugin marks the new rows with their place, and slides the others) */
-[data-yk-unfold] {
+/* a row that came into a list where there was none (a category opened, someone come online, a folder of
+   servers opened): they come in one after another, as the list's do, while the rows below slide down to make
+   room (the YohakuMotion plugin marks them with their place among those that came, and slides the others) */
+[data-yk-in] {
     animation: yk-rise var(--yk-mid) var(--yk-emph) backwards;
-    animation-delay: min(calc(attr(data-yk-unfold type(<integer>), 0) * 18ms + 40ms), 300ms);
+    animation-delay: min(calc(attr(data-yk-in type(<integer>), 0) * 18ms + 40ms), 300ms);
 }
 
 /* ── typed, as the shell's titles type (shell/components/Typed.qml, components/Typer.qml) ──────────── */
@@ -504,6 +565,9 @@ main[class*="chatContent_"] { animation: yk-rise var(--yk-mid) var(--yk-emph) ba
    (A variable set by an animation cannot name the rows' animations themselves: CSS throws such values away.) */
 @keyframes yk-window { from, to { --yk-fresh: 1; } }
 nav[class*="container_"], [class*="members_"][class*="scrollerBase_"] { animation: yk-window 3s linear; }
+/* with the plugin the window closes as soon as the list is scrolled */
+:is(nav[class*="container_"], [class*="members_"][class*="scrollerBase_"])[data-yk-settled] { animation-name: none; }
+main[class*="chatContent_"][data-yk-settled] { animation-name: yk-rise, none; }
 [class*="mainContent_"] > h3[class*="name_"], [class*="membersGroup_"], [class*="divider_"][class*="hasContent_"] > span[class*="content_"] { animation-name: none; }
 @container style(--yk-fresh: 1) {
     [class*="mainContent_"] > h3[class*="name_"], [class*="membersGroup_"], [class*="divider_"][class*="hasContent_"] > span[class*="content_"] { animation-name: yk-type; }
@@ -545,10 +609,11 @@ nav[class*="container_"], [class*="members_"][class*="scrollerBase_"] { animatio
 [role="menu"] [role="menuitem"][class*="focused_"] { --yk-caret: var(--yk-inv); }
 
 /* ── on the way out ─────────────────────────────────────────────────────────────────────────────────── */
-/* Discord takes a menu, popout or tooltip away at once. The YohakuLeave plugin (vencord/) puts it straight
+/* Discord takes a menu, popout or tooltip away at once. The YohakuMotion plugin (vencord/) puts it straight
    back as [data-yk-leaving] for the yk-out… animations here, then takes it away; without the plugin
    nothing here ever matches. Leaving is quicker than arriving: a menu's words erase back to their start
-   behind the caret, then the sheet folds up the way it dropped; popouts sink and fade; tooltips fade. */
+   behind the caret, then the sheet folds up the way it dropped; popouts and modals sink and fade; tooltips
+   fade. */
 @keyframes yk-out-erase {
     from {
         -webkit-mask-image: linear-gradient(#000, #000); -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
@@ -566,11 +631,19 @@ nav[class*="container_"], [class*="members_"][class*="scrollerBase_"] { animatio
 @keyframes yk-out-fold { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); translate: 0 -4px; } }
 @keyframes yk-out-sink { to { opacity: 0; translate: 0 6px; } }
 @keyframes yk-out-fade { to { opacity: 0; } }
+@keyframes yk-out-shrink { to { opacity: 0; scale: .6; } }
 [data-yk-leaving] { pointer-events: none !important; }
 [data-yk-leaving] [role="menu"] { animation: yk-out-fold var(--yk-fast) var(--yk-out) 70ms forwards; }
 [data-yk-leaving] [role="menu"] [role="menuitem"] [class*="label_"] > * { animation: yk-out-erase 100ms steps(6, end) forwards; }
 [data-yk-leaving][class*="clickTrapContainer_"] > [class*="layer_"] > * { animation: yk-out-sink var(--yk-fast) var(--yk-out) forwards; }
+/* a modal sinks and fades with its veil (the plugin marks it the moment Discord starts fading the veil) */
+[class*="layerContainer_"] > [data-yk-leaving][class*="layer_"] > * { animation: yk-out-sink var(--yk-mid) var(--yk-out) forwards; }
 [data-yk-leaving] [class*="tooltipLayer_"] { animation: yk-out-fade 100ms linear forwards; }
+/* in the conversation (the plugin, from Discord's own events): a deleted message fades where it stood while
+   the others close up over it; a reaction taken away shrinks away; the "is typing" line fades */
+[data-yk-ghost="message"] { animation: yk-out-fade var(--yk-fast) var(--yk-out) forwards; }
+[data-yk-ghost="reaction"] { animation: yk-out-shrink var(--yk-fast) var(--yk-out) forwards; }
+form > [data-yk-leaving][class*="typing_"] { animation: yk-out-fade var(--yk-fast) linear forwards; }
 
 /* the field's prompt types once the channel's name is whole, as the shortcut sheet's "Type to filter" */
 [class*="placeholder_"][class*="slateTextArea_"] { --yk-n: 140; --yk-pace: 30ms; --yk-delay: .5s; --yk-caret-h: 18px; }
@@ -659,25 +732,53 @@ nav[class*="container_"], [class*="members_"][class*="scrollerBase_"] { animatio
     100% { opacity: 0; translate: 0 calc(16 * 1lh); }
 }
 @keyframes yk-fit { from { width: fit-content; } to { width: fit-content; } }
-[data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"] {
+/* Which message is new. Without the plugin: the last in the list (so a message deleted at the bottom prints
+   the one before it again). With it: the ones Discord says just came (data-yk-new), and the last as the
+   channel opens (in the opening window; the plugin marks it too, so it goes on printing after). */
+:root:not([data-yk-motion]) [data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"],
+[data-list-id="chat-messages"] > li[data-yk-new] [class*="messageContent_"] {
     --yk-line: .28s;
     position: relative; -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
     animation: yk-print calc(16 * var(--yk-line)) linear .12s backwards, yk-fit calc(16 * var(--yk-line)) linear .12s backwards;
 }
 /* Discord pulls the text box 80 px left under the avatar and pads it back: the caret starts where the text does */
-[data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"]::after {
+:root:not([data-yk-motion]) [data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"]::after,
+[data-list-id="chat-messages"] > li[data-yk-new] [class*="messageContent_"]::after {
     content: ""; position: absolute; left: 80px; top: 0; width: calc(100% - 80px); height: 1lh; pointer-events: none; opacity: 0;
     background: linear-gradient(var(--yk-ink), var(--yk-ink)) left center / 1px 1.15em no-repeat;
     animation: yk-print-caret calc(16 * var(--yk-line)) linear .12s backwards;
 }
+@container style(--yk-fresh: 1) {
+    [data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"] {
+        --yk-line: .28s;
+        position: relative; -webkit-mask-repeat: no-repeat; -webkit-mask-origin: content-box;
+        animation: yk-print calc(16 * var(--yk-line)) linear .12s backwards, yk-fit calc(16 * var(--yk-line)) linear .12s backwards;
+    }
+    [data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"]::after {
+        content: ""; position: absolute; left: 80px; top: 0; width: calc(100% - 80px); height: 1lh; pointer-events: none; opacity: 0;
+        background: linear-gradient(var(--yk-ink), var(--yk-ink)) left center / 1px 1.15em no-repeat;
+        animation: yk-print-caret calc(16 * var(--yk-line)) linear .12s backwards;
+    }
+}
 
 /* Your own message comes twice: Discord shows it at once while it is sending, then draws it anew (a new
-   element, its real id) when the server has it. So while it is sending its text waits unseen, and the copy
-   the server confirms is the one that prints: once. If the server is slow (past 1.5 s), the waiting text
-   shows as Discord's dim "sending" line, so it is never lost. */
+   element, its real id) when the server has it. Without the plugin, while it is sending its text waits
+   unseen, and the copy the server confirms is the one that prints: once. If the server is slow (past 1.5 s),
+   the waiting text shows as Discord's dim "sending" line, so it is never lost. With the plugin it prints at
+   once, and the confirmed copy goes on from where the sending one had got to. */
 @keyframes yk-hold { from { opacity: 0; } to { opacity: 0; } }
-[data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"][class*="isSending_"] { animation: yk-hold 1.5s steps(1, end) backwards; }
-[data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"][class*="isSending_"]::after { animation: none; }
+:root:not([data-yk-motion]) [data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"][class*="isSending_"] { animation: yk-hold 1.5s steps(1, end) backwards; }
+:root:not([data-yk-motion]) [data-list-id="chat-messages"] > li:last-of-type [class*="messageContent_"][class*="isSending_"]::after { animation: none; }
+
+/* a reaction added comes in; the "is typing" line fades in */
+@keyframes yk-pop-in { from { opacity: 0; scale: .6; } }
+[class*="reactions_"] > [data-yk-new] { animation: yk-pop-in var(--yk-mid) var(--yk-emph) backwards; }
+form > [class*="typing_"] { animation: yk-fade var(--yk-fast) var(--yk-out) backwards; }
+/* the bar over the field (replying to…) unrolls from behind it as the conversation makes room (the plugin
+   slides the conversation up); files put to a message come in one by one */
+@keyframes yk-unroll { from { clip-path: inset(100% 0 0 0); translate: 0 8px; } to { clip-path: inset(0); translate: none; } }
+[class*="stackedBars_"] > * { animation: yk-unroll var(--yk-slow) var(--yk-emph) backwards; }
+[class*="channelAttachmentArea_"] [class*="uploadContainer_"] { animation: yk-rise var(--yk-mid) var(--yk-emph) backwards; }
 
 /* ── film grain, as the shell's (shell/components/Grain.qml) ───────────────────────────────────────── */
 /* the same static 256 px tile at the same 4.5 %, over the whole window, as one fixed layer of its own
