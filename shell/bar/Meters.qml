@@ -14,6 +14,7 @@ Row {
     id: root
     property var win: null                      // the bar's PanelWindow; null in Settings' preview
     property bool preview: false
+    property bool hidden: false                 // a fullscreen window covers the bar: nothing is sampled for it
     spacing: Theme.px(16)
     readonly property bool any: Prefs.barCpu || Prefs.barGpu && Sys.gpu >= 0 || Prefs.barMem || Prefs.barStorage
     readonly property bool graph: Prefs.barMeter !== "number"
@@ -21,9 +22,9 @@ Row {
     // the Load panel is open on this bar's screen, at which page
     readonly property string openPage: !!win && Ui.open === "load" && Ui.screen === win.screen ? Ui.load : ""
 
-    readonly property bool watching: Prefs.barCpu || Prefs.barGpu || Prefs.barMem
+    readonly property bool watching: (Prefs.barCpu || Prefs.barGpu || Prefs.barMem) && !hidden
     onWatchingChanged: watching ? Sys.watch(false) : Sys.unwatch(false)
-    readonly property bool watchingDisk: Prefs.barStorage
+    readonly property bool watchingDisk: Prefs.barStorage && !hidden
     onWatchingDiskChanged: watchingDisk ? Sys.watch("io") : Sys.unwatch("io")
     Component.onCompleted: { if (watching) Sys.watch(false); if (watchingDisk) Sys.watch("io"); }
     Component.onDestruction: { if (watching) Sys.unwatch(false); if (watchingDisk) Sys.unwatch("io"); }
@@ -53,6 +54,7 @@ Row {
                 cols: 10; rows: 5; dotSize: 2; gap: 1; off: 0.10
                 // the last `cols` samples, newest on the right, spread over the 64 values the shader reads
                 values: {
+                    if (!root.graph) return [];           // numbers only: no graph to feed
                     const h = m.hist.slice(-cols), pad = cols - h.length, out = [];
                     const at = k => k < pad ? 0 : h[k - pad];
                     for (let i = 0; i < 64; i++) {

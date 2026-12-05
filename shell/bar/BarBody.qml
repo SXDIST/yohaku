@@ -26,8 +26,10 @@ Item {
         Rectangle { width: parent.width; y: Theme.barBottom ? 0 : parent.height - 1; height: 1; color: Theme.ink4; visible: !edge.visible }
     }
 
+    // a fullscreen window covers this bar (Niri.covered): nothing in it is seen, so nothing in it moves
+    readonly property bool covered: !!win && !!win.screen && Niri.covered.indexOf(win.screen.name) >= 0
     // music: the spectrum runs while a visualizer (or the edge) is shown and something plays
-    readonly property bool wantsCava: !root.preview && Media.playing && (music.visible && Prefs.barViz !== "off" || Prefs.barEdge)
+    readonly property bool wantsCava: !root.preview && !root.covered && Media.playing && (music.visible && Prefs.barViz !== "off" || Prefs.barEdge)
     onWantsCavaChanged: wantsCava ? Cava.watch(false) : Cava.unwatch(false)
     Component.onDestruction: if (wantsCava) Cava.unwatch(false)
 
@@ -102,6 +104,7 @@ Item {
         Music {
             id: music
             squeeze: root.preview ? 0.45 : 1
+            hidden: root.covered
             room: root.musicRoom
             visible: Media.has && root.musicRoom >= Theme.px(40)
             anchors.verticalCenter: parent.verticalCenter
@@ -175,7 +178,7 @@ Item {
         anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
         spacing: Theme.px(18)
         // load meters: a click on one opens the Load panel at its page (load/Load.qml)
-        Meters { id: meters; visible: any; win: root.win; preview: root.preview; anchors.verticalCenter: parent.verticalCenter }
+        Meters { id: meters; visible: any; win: root.win; preview: root.preview; hidden: root.covered; anchors.verticalCenter: parent.verticalCenter }
         AlertRow { id: alerts; preview: root.preview; anchors.verticalCenter: parent.verticalCenter; visible: any }
         Tray { id: tray; visible: Prefs.barTray; anchors.verticalCenter: parent.verticalCenter; onMenuFor: (h, x) => root.trayMenu(h, x) }
         Rectangle { width: 1; height: Theme.px(14); color: Theme.ink4; anchors.verticalCenter: parent.verticalCenter; visible: tray.any && tray.visible }

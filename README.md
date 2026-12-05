@@ -121,7 +121,8 @@ Settings → Dictation sets the model, the language, pasted or typed, Enter afte
 
 Steam's games open full screen (its tools, an SDK or a server, open as usual), with adaptive sync where the
 screen allows it. While one has focus the shell keeps out of its way: notification cards wait in the list,
-Super alone does nothing, the bar's visualizer rests; while one is open nothing locks or sleeps (a gamepad is
+Super alone does nothing, the bar's visualizer rests, and while it covers the screen the bar behind it stops
+counting and drawing altogether; while one is open nothing locks or sleeps (a gamepad is
 no input to niri) and the power profile is held at performance. Settings → Games chooses the Proton for every
 game and for each one (written into Steam's own files while Steam is closed: it waits for that, or restarts
 Steam for you), and how games start: GameMode, the MangoHud overlay, a frame limit, gamescope with upscaling,

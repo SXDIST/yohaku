@@ -24,7 +24,8 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | Words as you speak | while Voxtype listens, when turned on | `scripts/yohaku-live-text`, its own process: ~25 % of one core and ~130 MB while it listens, nothing after |
 | Music behind a wall | while Voxtype listens, when chosen | `scripts/yohaku-muffle` for a second at each start and stop; a small filter graph (a bass shelf, three low-pass biquads, a crossfade) inside each music stream while the setting is on, idle (dry) between dictations |
 | Games | always (`services/Games`: which windows are games, from niri's window events; no process of its own) | Steam is read once 4 s after start (`scripts/yohaku-games list`, ~0.2 s of one core) and when Settings → Games opens; while that page shows, `pgrep -x steam` every 3 s. While Proton choices or launch options wait for Steam to close, one sleeping Python helper (~10 MB) checks `/proc` every 2 s. While a game is open: `powerprofilesctl launch … sleep infinity` holds the performance profile |
-| Music in the bar | while a track exists | +0 MB; ~2.4 % CPU while playing (cava + one bar redraw per frame, 20 fps) |
+| Music in the bar | while a track exists | +0 MB; ~2.4 % CPU while playing (cava + one bar redraw per frame, 20 fps). `Spectrum` hands new values to its shader only when a dot would change, so a frame that lights the same dots is not drawn (the wide visualizer skips ~1 in 10, the narrow one ~6 in 7, silence all) |
+| Bar under a fullscreen window | while a fullscreen window covers its screen (`Niri.covered`: a game, a video) | 0 % CPU: niri draws the window over the top layer, so the bar stops its load meters (and with them `nvidia-smi`), its visualizer (cava) and its lyric line, and takes them up again the moment it shows (the overview, another column, the window leaving fullscreen) |
 
 `components/Lazy.qml` is the pattern: a window is created when wanted, kept for its exit animation, then
 destroyed. Services that poll or run a process (`Media` position, `Cava`, `Lyrics`, `Eq`, `Sys`)
@@ -32,13 +33,17 @@ do it only while something on screen asks for them: `watch()` / `unwatch()`. `qs
 shows who is watching what. Child processes get `setpriv --pdeathsig`, so none outlive the shell. Measured on the dev stand (`dev/nested.sh`), NVIDIA, 2560×1440. The `QSG_ATLAS_*` pragmas in
 `shell.qml` matter: −34 MB.
 
-Two more that `bin/yohaku` sets up, measured 2026-11-30 (A/B on the stand, the same tour of every window):
+Three more that `bin/yohaku` sets up, measured 2026-11-30 (A/B on the stand, the same tour of every window):
 
 - **jemalloc** (Quickshell's allocator) by default makes 4 arenas per CPU and keeps freed pages a while; on a
   12-thread CPU the shell held ~120 MB of its own at idle and ~185 MB after every window had been open.
   `MALLOC_CONF=narenas:1,dirty_decay_ms:1000,muzzy_decay_ms:0,background_thread:true`: ~82 and ~130, no
   measurable CPU. `YOHAKU_MALLOC_CONF=` (empty) turns it off for a comparison. `gc()` (`yohaku ipc collect`)
   frees next to nothing: the memory is not JS objects.
+- **EGL on NVIDIA alone**: when every graphics card runs NVIDIA's driver, `__EGL_VENDOR_LIBRARY_FILENAMES`
+  names only NVIDIA's EGL. Otherwise libglvnd loads Mesa's beside it, and with it libgallium and LLVM, which
+  draw nothing here: −34 MB RSS, −6 MB Pss (2026-12-05). A card on another driver (a laptop's Intel or AMD)
+  leaves the choice to libglvnd.
 - **Priority**: CachyOS's ananicy runs niri at nice −12 and the shell inherits it. Anything heavy the shell
   starts must not: the lyrics aligner runs under `nice -n 19 ionice -c 3` with 4 threads, so its model
   loading after a track does not hold up the apps in use.
@@ -208,7 +213,8 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   and `gameMatch` (Other games, a regular expression). NiriConf writes one window rule for them (full screen,
   screen, workspace, `variable-refresh-rate`, which needs the screen's VRR set to When asked) and one per game
   with its own window. While a game has focus, notification cards wait (`Games.quiet`, like Do not disturb),
-  Super alone does nothing (`keepSuper`) and cava rests (`calm`, unless a panel is open); while one is open
+  Super alone does nothing (`keepSuper`) and cava rests (`calm`, unless a panel is open); full screen, it covers
+  the bar, which then samples and draws nothing (`Niri.covered`, any fullscreen window); while one is open
   the idle timers stop (`holdAwake`: a gamepad is no input to niri) and `powerprofilesctl launch` holds the
   performance profile (released when the game closes or the shell dies). On angel-niri (it has
   `set-tearing`, asked once) the game's output may tear and the other outputs draw at `gameBgFps`.

@@ -12,6 +12,7 @@ Item {
     property bool open: false
     property real squeeze: 1                // Settings' preview: narrower text, the bar's look in less room
     property real room: Infinity            // the widest it may be (BarBody: what the clock and the right leave)
+    property bool hidden: false             // a fullscreen window covers the bar: the lyric line waits
     signal clicked()
     signal menu()
 
@@ -26,9 +27,10 @@ Item {
     implicitHeight: Theme.barH
 
     // lyrics need the position; ask for it only while they are shown
-    readonly property bool needsPos: lyrics && Media.playing
+    readonly property bool needsPos: lyrics && Media.playing && !hidden
     onNeedsPosChanged: needsPos ? Media.watch() : Media.unwatch()
     Component.onDestruction: if (needsPos) Media.unwatch()
+    onHiddenChanged: { if (hidden) beat.stop(); else { pos = Media.now(); schedule(); } }
     // the bar wakes only when something changes: at each poll, and at the moment the next word is due
     property real pos: Media.position
     readonly property int cur: lyrics ? Lyrics.indexAt(pos + 0.1) : -1
@@ -47,7 +49,7 @@ Item {
     }
     function schedule() {
         beat.stop();
-        if (!lyrics || !Media.playing) return;
+        if (!lyrics || !Media.playing || hidden) return;
         let next = Infinity;
         for (const w of words) if (w.t > pos + 0.05) { next = w.t; break; }
         if (cur + 1 < Lyrics.lines.length) next = Math.min(next, Lyrics.lines[cur + 1].t);

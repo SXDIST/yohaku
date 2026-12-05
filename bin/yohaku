@@ -36,6 +36,17 @@ case ${1:-} in
           # are started by niri.
           # --log-rules: fuzzysort (launcher) declares helpers after use, valid JS the QML engine lints
           export MALLOC_CONF="${YOHAKU_MALLOC_CONF-narenas:1,dirty_decay_ms:1000,muzzy_decay_ms:0,background_thread:true}"
+          # every graphics card on NVIDIA's driver: libglvnd would still load Mesa's EGL beside NVIDIA's, and with it
+          # libgallium and LLVM, which draw nothing here (−34 MB RSS, −6 MB Pss measured on the stand, 2026-12-05).
+          # A card on another driver (a laptop's Intel or AMD) leaves the choice to libglvnd.
+          nv=/usr/share/glvnd/egl_vendor.d/10_nvidia.json; only_nv=
+          if [ -z "${__EGL_VENDOR_LIBRARY_FILENAMES-}" ] && [ -f "$nv" ]; then
+              for d in /sys/class/drm/card[0-9]*/device/driver; do
+                  [ -e "$d" ] || continue
+                  case $(readlink "$d") in */nvidia) only_nv=1 ;; *) only_nv=; break ;; esac
+              done
+          fi
+          [ -n "$only_nv" ] && export __EGL_VENDOR_LIBRARY_FILENAMES="$nv"
           exec qs -p "$SHELL_DIR" --log-rules "qt.qml.usedbeforedeclared=false" ;;
 restart)  # the shell anew, from niri so it gets the session's environment (after an update of Yohaku)
           # only the shell on this display: a test stand's (dev/nested.sh) or yours stays

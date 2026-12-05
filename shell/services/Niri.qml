@@ -41,6 +41,30 @@ Singleton {
     function windowsOn(wsId) { const l = []; for (const id in _win) if (_win[id].workspace_id === wsId) l.push(_win[id]); return l; }
     function activeWindowOf(wsId) { const w = _ws[wsId]; return w ? w.active_window_id : null; }
 
+    // Screens a fullscreen window covers right now: its workspace is shown there, it is that workspace's active
+    // window and the overview is closed. niri draws it over the top layer, so the bar on that screen is not seen
+    // and stops whatever only moves it (BarBody: the load meters, the visualizer, the lyric line).
+    // A fullscreen tile is the whole screen; any other tiled one stays out of the bar's exclusive zone.
+    property var covered: []
+    function _publishCover() {
+        const out = [];
+        if (!overview) {
+            const screens = Quickshell.screens;
+            for (let i = 0; i < screens.length; i++) {
+                const s = screens[i];
+                let ws = null;
+                for (const id in _ws) if (_ws[id].output === s.name && _ws[id].is_active) { ws = _ws[id]; break; }
+                const w = ws ? _win[ws.active_window_id] : null;
+                const t = w && !w.is_floating && !w.is_minimized && !w.is_shaded && w.layout ? w.layout.tile_size : null;
+                if (t && t[0] >= s.width - 1 && t[1] >= s.height - 1) out.push(s.name);
+            }
+        }
+        if (out.join("\n") !== covered.join("\n")) covered = out;
+    }
+    onGeometryChanged: Qt.callLater(_publishCover)
+    onOverviewChanged: _publishCover()
+    Connections { target: Quickshell; function onScreensChanged() { Qt.callLater(root._publishCover); } }
+
     // Windows on demand (the launcher reads this when it opens; nothing binds to it, so title churn is free).
     function windowList() {
         const out = [];
