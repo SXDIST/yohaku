@@ -20,7 +20,9 @@ dev/nested.sh log 400 | grep -E "WARN|ERROR"   # after a reload; lazily loaded w
 dev/nested.sh ipc FN [ARG]     # qs ipc call yohaku … on the stand's shell (e.g. ipc settings displays)
 dev/nested.sh shot NAME        # screenshot → dev/shots/NAME.png
 dev/nested.sh ptr X Y [click|right|scroll N] ; dev/nested.sh key …   # pointer (wlrctl) / keys (wtype)
-dev/nested.sh window [--live]  # the session in a window on your desktop, by hand (Mod is Alt in there)
+dev/nested.sh msg …            # niri msg against the nested niri (e.g. msg action focus-workspace 2)
+dev/nested.sh perf [secs]      # the stand shell's idle CPU and RSS: re-measure for the cost table
+dev/nested.sh window [--live]  # the session in a window on your desktop, by hand (Mod is Alt in there; window stop)
 dev/nested.sh stop
 dev/lint.sh                    # the conventions check on its own
 node dev/test-lyrics.js ["Artist" "Title" secs]   # lyrics search (services/lyrics.js) against the real services
@@ -85,7 +87,8 @@ banner and diagram from `docs/src/*.html`.
   keyboard and cursor. Before running a copy, point its NiriConf `path` (and `XDG_STATE_HOME`,
   `XDG_CONFIG_HOME`) somewhere private and `md5sum ~/.local/state/yohaku/niri.kdl` before and after.
 - If `dev/nested.sh start` says "already running", another session's stand may be up: don't stop or reload
-  it. Several sessions may also edit these files at once; re-check your own edits before finishing.
+  it; start your own beside it with `YOHAKU_STAND=NAME dev/nested.sh …` (own run dir and sockets, same name on
+  every later call). Several sessions may also edit these files at once; re-check your own edits before finishing.
 - Under `YOHAKU_DEV` (set by the stand) changes to PipeWire, Bluetooth, NetworkManager, Easy Effects and the
   system are only logged unless `YOHAKU_LIVE=1`; power actions never run. Keep new system-changing code
   behind the same check (`Ui.dev`, `settings/Run.qml`).
