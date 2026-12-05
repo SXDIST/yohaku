@@ -23,15 +23,14 @@ Column {
 
     Component.onCompleted: { Disk.watch(); Disk.refreshDisks(); Disk.askJunk(); }
     Component.onDestruction: Disk.unwatch()
-    // the helper says what it has counted before: open that (count it again when it is over an hour old);
-    // nothing yet: count the home folder
+    // the helper says what it has counted before: that count stays (it counts again only when asked), and the
+    // folder shown before is shown again when it is inside it; nothing yet: count the home folder
     Connections {
         target: Disk
         function onCountedChanged() {
             if (!Disk.counted) return;
             if (!Disk.countRoot) { Disk.scan(Disk.home); return; }
-            Disk.open(Disk.countRoot);
-            if (Date.now() / 1000 - Disk.countAt > 3600) Disk.scan(Disk.countRoot);
+            Disk.open(S.under(Disk.view.path, Disk.countRoot) ? Disk.view.path : Disk.countRoot);
         }
     }
 

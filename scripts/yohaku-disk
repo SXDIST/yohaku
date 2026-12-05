@@ -12,9 +12,11 @@ point and anything outside the user's reach that is not theirs to remove.
 
 serve takes {"op": …}:
   disks                         every local filesystem, one per device (btrfs subvolumes are one disk)
-  scan  {path, root?}           counts it with ncdu (8 threads), streaming {"ev":"progress"}; a disk's mount
-                                point counts its other mount points too (btrfs subvolumes), never /.snapshots.
-                                The count is kept per path in ~/.cache/yohaku/disk, so the next page opens on it
+  scan  {path}                  counts it with ncdu (8 threads), streaming {"ev":"progress"}; a disk's mount
+                                point counts its other mount points too, and btrfs subvolumes inside (a home folder made one), never snapshots.
+                                As the user, as dua does: a folder only root may read counts as empty. The count
+                                is kept per path in ~/.cache/yohaku/disk, so the next page opens on it; stdin
+                                closed while counting, the count is finished and kept before the helper ends
   ls    {path}                  the folder as it is now: files from the disk, folders' sizes from the count
   forget {paths}                takes removed paths out of the count (after trash/rm)
   big                           the largest files of the count
@@ -38,8 +40,11 @@ _out_lock = threading.Lock()
 
 def out(obj):
     with _out_lock:
-        sys.stdout.write(json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n")
-        sys.stdout.flush()
+        try:
+            sys.stdout.write(json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n")
+            sys.stdout.flush()
+        except OSError:         # nobody reads any more: a count under way still finishes and is kept
+            pass
 
 
 def _die_with_us():
@@ -232,12 +237,25 @@ def latest_count():
 BIG_N = 300
 
 
-def ncdu_into(count, path, as_root, progress):
-    """Counts one path (one filesystem) into count.dirs; returns False when ncdu could not run."""
+def mount_targets():
+    """Every mount point, of any filesystem (/proc/self/mountinfo)."""
+    res = set()
+    try:
+        with open("/proc/self/mountinfo") as f:
+            for l in f:
+                a = l.split(" ")
+                if len(a) > 4:
+                    res.add(re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), a[4]))
+    except OSError:
+        pass
+    return res
+
+
+def ncdu_into(count, path, progress, other=None):
+    """Counts one path (one filesystem) into count.dirs; returns False when ncdu could not run. Folders ncdu
+    left out as another filesystem go into `other` (a mount point, or a btrfs subvolume inside this one)."""
     threads = str(max(2, min(8, os.cpu_count() or 4)))
     argv = ["nice", "-n", "10", "ncdu", "-0", "-x", "--exclude-kernfs", "-t", threads, "-o", "-", path]
-    if as_root:
-        argv = ["pkexec"] + argv[3:]
     try:
         p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, preexec_fn=_die_with_us)
     except OSError:
@@ -266,6 +284,8 @@ def ncdu_into(count, path, as_root, progress):
             if o.get("read_error"):
                 flags |= 4
                 count.errors += 1
+            if o.get("excluded") == "otherfs" and other is not None:
+                other.append(dpath)
             stack.append([dpath, 0, 0, flags])
         else:
             k = line.find(b'"dsize":')
@@ -317,6 +337,7 @@ class Server:
     def __init__(self):
         self.count = latest_count()
         self.scanning = ""
+        self.thread = None
         self.lock = threading.Lock()
 
     # ── ops ──
@@ -335,9 +356,10 @@ class Server:
             out({"ev": "error", "op": "scan", "why": "ncdu is not installed"})
             return
         self.scanning = path
-        threading.Thread(target=self._scan, args=(path, bool(q.get("root"))), daemon=True).start()
+        self.thread = threading.Thread(target=self._scan, args=(path,), daemon=True)
+        self.thread.start()
 
-    def _scan(self, path, as_root):
+    def _scan(self, path):
         t0 = time.time()
         c = Count(path)
         # the same disk's other mount points under it (btrfs subvolumes), never snapshots
@@ -350,14 +372,24 @@ class Server:
                 if m["dev"] == here["dev"] and a != path and a.startswith(path.rstrip("/") + "/") and not SKIP_MOUNTS.search(a):
                     paths.append(a)
         paths = sorted(set(paths), key=len)
-        c.extra = paths[1:]
         done = [0]
 
         def progress(n):
             out({"ev": "progress", "path": path, "files": done[0] + n})
-        for p in paths:
-            ncdu_into(c, p, as_root, progress)
+        # a folder ncdu leaves out that is no mount point is a btrfs subvolume inside this filesystem (a home
+        # folder often is one): counted too, as dua does, never snapshots
+        targets = mount_targets()
+        i = 0
+        while i < len(paths):
+            p = paths[i]
+            i += 1
+            other = []
+            ncdu_into(c, p, progress, other)
             done[0] += c.dirs.get(p, [0, 0])[1]
+            for o in other:
+                if o not in targets and o not in paths and not SKIP_MOUNTS.search(o) and os.path.isdir(o):
+                    paths.append(o)
+        c.extra = paths[1:]
         # fold each extra mount point into the folders above it, up to the next counted mount point (which is
         # folded in turn, the deepest first, so nothing is counted twice)
         counted = set(paths)
@@ -384,12 +416,13 @@ class Server:
         c.save()
 
     def op_load(self, q):
-        """Switch to a count kept from before, without counting."""
+        """Switch to a count kept from before, without counting: the one on view when it holds the path, else
+        the path's own."""
         path = os.path.abspath(q.get("path") or HOME)
-        c = Count.load(path)
+        c = self.counted(path) or Count.load(path)
         if c:
             self.count = c
-        out({"ev": "loaded", "path": path, "found": bool(c), "at": c.at if c else 0})
+        out({"ev": "loaded", "path": c.root if c else path, "open": path, "found": bool(c), "at": c.at if c else 0})
 
     def counted(self, path):
         c = self.count
@@ -948,6 +981,10 @@ def serve():
         except Exception as ex:
             sys.stderr.write("yohaku-disk %s: %r\n" % (q.get("op"), ex))
             out({"ev": "error", "op": q.get("op"), "why": str(ex)})
+    # the page closed while counting: finish the count and keep it, so the page opens on it next time
+    t = s.thread
+    if t and t.is_alive():
+        t.join()
 
 
 def main():

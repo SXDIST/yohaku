@@ -134,7 +134,8 @@ also has Play, its ProtonDB page, its folder, its Wine prefix and winetricks.
 
 Settings → Storage, in tabs. Overview shows how full each disk is (btrfs subvolumes as one disk, snapshots
 counted) and what can go. Folders shows what takes the space, folder by folder, the largest first, as ncdu or
-dua shows it: click a folder to go in, mark lines to move them to the Trash or delete them together. Clean up gathers what can go without losing
+dua shows it, without asking for a password: click a folder to go in, mark lines to move them to the Trash or delete them together.
+The last count stays, on the folder it showed, until you count again. Clean up gathers what can go without losing
 anything of yours: the Trash, app and developer caches, AUR builds, crash dumps, the system log, old and unused
 packages, Steam's leftovers of uninstalled games, unused Flatpak runtimes, Docker; caches that hold models or
 saves wait to be ticked. The other tabs list the largest files, build leftovers in your projects (node_modules, Rust's

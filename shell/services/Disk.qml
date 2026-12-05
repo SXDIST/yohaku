@@ -7,7 +7,9 @@ import Quickshell.Io
 // Disks for Settings → Storage: what is on them, what takes the space, what can go. scripts/yohaku-disk runs
 // only while the page watches (`watch()` / `unwatch()`): one Python helper that counts with ncdu (8 threads),
 // keeps the count of folders in memory (files only as the largest few hundred) and answers the page line by
-// line. The count is kept in ~/.cache/yohaku/disk, so the page opens on the last one at once.
+// line. It counts as the user, as dua does (a folder only root may read counts as empty), so it never asks for a
+// password. The count is kept in ~/.cache/yohaku/disk and stays until the page is asked to count again: leaving
+// the page mid-count lets the helper finish and keep it, and the page comes back to the folder it showed.
 //
 // Nothing here removes anything: the page runs `yohaku-disk trash|rm|empty|steam` and the cleaning commands
 // through settings/Run (only logged on the dev stand), then tells the helper what is gone (`forget`).
@@ -17,9 +19,10 @@ Singleton {
     function argv(args) { return ["python3", "-I", script].concat(args); }
 
     property int watchers: 0
-    function watch() { watchers++; if (watchers === 1) { counted = false; _proc.stdinEnabled = true; _proc.running = true; } }
-    // stdin closed: the helper ends, and ncdu or fclones with it
-    function unwatch() { watchers = Math.max(0, watchers - 1); if (!watchers) _proc.stdinEnabled = false; }
+    function watch() { watchers++; if (watchers === 1) { counted = false; if (!_proc.running) { _proc.stdinEnabled = true; _proc.running = true; } } }
+    // stdin closed: the helper ends, and fclones with it; a count under way is finished and kept first. What is
+    // asked meanwhile waits for the next helper (onExited starts it when the page is back)
+    function unwatch() { watchers = Math.max(0, watchers - 1); if (!watchers) { _up = false; _proc.stdinEnabled = false; } }
     readonly property bool up: _up
     // the Storage page's tab: overview · folders · big · left · old · dupes (kept while the shell runs)
     property string tab: "overview"
@@ -34,7 +37,6 @@ Singleton {
     property bool counted: false            // the helper has answered whether there is a count
     property string scanning: ""            // the path being counted now
     property int scanFiles: 0
-    property int scanErrors: 0
     property real scanTook: 0
     // the folder on view: {path, entries: [{n, k: d|f|l|o, s, i, m, f}], rest: {n, s}, size, items, counted, root, at, writable, error}
     property var view: ({ path: "", entries: [] })
@@ -52,13 +54,13 @@ Singleton {
         if (_up) _proc.write(line); else _queue.push(line);
     }
     function refreshDisks() { send({ op: "disks" }); }
-    function scan(path, asRoot) {
+    function scan(path) {
         if (scanning) return;
-        scanning = path || home; scanFiles = 0; scanErrors = 0;
-        send({ op: "scan", path: scanning, root: !!asRoot });
+        scanning = path || home; scanFiles = 0;
+        send({ op: "scan", path: scanning });
     }
     function open(path) { send({ op: "ls", path: path }); }
-    // a count kept from before (another disk), else count it now
+    // the count on view when it holds the path, else one kept from before (another disk), else count it now
     function openCount(path) { send({ op: "load", path: path }); }
     // the dev stand only logs removals (settings/Run): the lines go, the count kept on disk stays as it was
     function forget(paths) { send({ op: "forget", paths: paths, save: Ui.live }); }
@@ -85,7 +87,7 @@ Singleton {
         case "disks": disks = m.disks || []; break;
         case "progress": if (m.path === scanning) scanFiles = m.files; break;
         case "scanned":
-            scanning = ""; countRoot = m.path; countAt = m.at; scanErrors = m.errors || 0; scanTook = m.took || 0;
+            scanning = ""; countRoot = m.path; countAt = m.at; scanTook = m.took || 0;
             // stay where the view was when it is inside what was counted, else go to the top of it
             open(view.path && (view.path === m.path || view.path.startsWith(m.path.replace(/\/$/, "") + "/")) ? view.path : m.path);
             if (_wantBig) askBig();
@@ -95,10 +97,10 @@ Singleton {
         case "loaded":
             if (m.found) {
                 countRoot = m.path; countAt = m.at;
-                open(m.path);
+                open(m.open || m.path);
                 if (_wantBig) askBig();
                 if (_wantLeft) askLeftovers();
-            } else scan(m.path);
+            } else scan(m.open || m.path);
             break;
         case "ls": view = m; break;
         case "forgot":
@@ -125,10 +127,11 @@ Singleton {
         stderr: SplitParser { onRead: line => console.warn("yohaku-disk: " + line) }
         onStarted: { root._up = true; for (const l of root._queue) write(l); root._queue = []; }
         onExited: {
-            root._up = false; root._queue = []; root.scanning = ""; root.junkBusy = false;
+            root._up = false; root.scanning = ""; root.junkBusy = false;
             if (root.dupes.busy) root.dupes = { path: root.dupes.path, groups: [], busy: false };
-            // a watcher came back while it was closing: start again
+            // a watcher came back while it was closing (finishing a count): start again with what it asked
             if (root.watchers > 0) Qt.callLater(() => { _proc.stdinEnabled = true; _proc.running = true; });
+            else root._queue = [];
         }
     }
 }

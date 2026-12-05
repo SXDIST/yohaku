@@ -25,7 +25,7 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | Words as you speak | while Voxtype listens, when turned on | `scripts/yohaku-live-text`, its own process: ~25 % of one core and ~130 MB while it listens, nothing after |
 | Music behind a wall | while Voxtype listens, when chosen | `scripts/yohaku-muffle` for a second at each start and stop; a small filter graph (a bass shelf, three low-pass biquads, a crossfade) inside each music stream while the setting is on, idle (dry) between dictations |
 | Games | always (`services/Games`: which windows are games, from niri's window events; no process of its own) | Steam is read once 4 s after start (`scripts/yohaku-games list`, ~0.2 s of one core) and when Settings → Games opens; while that page shows, `pgrep -x steam` every 3 s. While Proton choices or launch options wait for Steam to close, one sleeping Python helper (~10 MB) checks `/proc` every 2 s. While a game is open: `powerprofilesctl launch … sleep infinity` holds the performance profile |
-| Settings → Storage | while its page shows | +11 MB over Settings on another page (only the open tab is built); `scripts/yohaku-disk` (~70 MB, the count of folders in memory) lives only while the page does. Counting the home folder (1.7 M files) takes ~4 s: ncdu with 8 threads under `nice`, read as it streams; the count is kept in `~/.cache/yohaku/disk`, so the page opens on the last one at once and counts again only when it is over an hour old or asked. Clean up's sizes (`du` of a dozen places, `paccache -d`, `pacman -Qi`) take a few seconds in the background |
+| Settings → Storage | while its page shows | +11 MB over Settings on another page (only the open tab is built); `scripts/yohaku-disk` (~70 MB, the count of folders in memory) lives only while the page does, or until a count under way when it closed is finished and saved. Counting the home folder (1.7 M files) takes ~4 s: ncdu with 8 threads under `nice`, read as it streams; the count is kept in `~/.cache/yohaku/disk`, so the page opens on the last one at once, in the folder it showed, and counts again only when asked. The whole system disk with a btrfs home (2.3 M files) takes ~6 s. Clean up's sizes (`du` of a dozen places, `paccache -d`, `pacman -Qi`) take a few seconds in the background |
 | Music in the bar | while a track exists | +0 MB; ~2.4 % CPU while playing (cava + one bar redraw per frame, 20 fps). `Spectrum` hands new values to its shader only when a dot would change, so a frame that lights the same dots is not drawn (the wide visualizer skips ~1 in 10, the narrow one ~6 in 7, silence all) |
 | Bar under a fullscreen window | while a fullscreen window covers its screen (`Niri.covered`: a game, a video) | 0 % CPU: niri draws the window over the top layer, so the bar stops its load meters (and with them `nvidia-smi`), its visualizer (cava) and its lyric line, and takes them up again the moment it shows (the overview, another column, the window leaving fullscreen) |
 
@@ -246,15 +246,18 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
 - **Storage**: one level of tabs, only the open one built (`Disk.tab`, kept while the shell runs): Overview
   (disks, Clean up), Folders, Largest files, Build leftovers, Old downloads, Copies; a click on a disk or the
   home folder goes to Folders. `services/Disk` runs `scripts/yohaku-disk serve` while the page is open (JSON lines both ways;
-  stdin closed, it ends, and ncdu or fclones with it: they get `PR_SET_PDEATHSIG`). Disks come from `findmnt`
+  stdin closed, it ends, and fclones with it: it gets `PR_SET_PDEATHSIG`; a count under way is finished and saved
+  first, and what the page asks meanwhile waits for the next helper). Disks come from `findmnt`
   and `lsblk`, one per device, so a btrfs filesystem mounted as `/`, `/home`, `/var/log` is one disk; snapper's
   snapshots are only counted. **Folders** counts with `ncdu -0 -x -t 8 -o -` and reads the JSON as
   it streams: only folders are kept (`path → bytes, items, flags`: a cache by `CACHEDIR.TAG`, node_modules,
   unreadable inside), files only as the largest 300, hard links once. A disk's mount point counts its other
-  mount points of the same device too and folds them in (never `/.snapshots`); a folder of another disk shows
-  as such and is not counted. `ls` lists the folder as it is now (files by `lstat`, folders' sizes from the
-  count, 400 at most). Sizes are blocks on disk, before btrfs compression. "As administrator" counts through
-  pkexec when some folders could not be read. **Clean up** (`junk`) asks each place in its own thread and
+  mount points of the same device too and folds them in (never `/.snapshots`), and so does a folder `-x` left
+  out that is no mount point: a btrfs subvolume inside it, such as a home folder made one; a folder of another
+  disk shows as such and is not counted. It counts as the user, as dua does: a folder only root may read (/root,
+  /etc/sudoers.d, a service's private state: megabytes) counts as empty, and nothing asks for a password. `ls` lists the folder as it is now (files by `lstat`, folders' sizes from the
+  count, 400 at most). Sizes are blocks on disk, before btrfs compression. `load` opens a path inside the count on
+  view when it holds it (the home folder inside the system disk's), else that path's own kept count. **Clean up** (`junk`) asks each place in its own thread and
   sends each as it is known; a category is `{title, sub, size, items?, clean: argv}`, its items' paths (or
   package names) appended to `clean`. The user's own go through `yohaku-disk empty` (the folder stays, its
   contents go; read-only trees such as Go's modules are made writable first), the system's through pkexec
@@ -436,7 +439,7 @@ kana instead of dots, as the password prompt below does (`components/Iroha.qml`)
 
 ## Password prompts
 
-The shell is the session's polkit agent (`auth/`): pkexec, Settings → Storage counting the whole disk, a
+The shell is the session's polkit agent (`auth/`): pkexec, Settings → Storage cleaning the system's caches, a
 package manager or `systemctl` asking for an administrator's password get one panel in the middle of the
 focused screen. It shows what asks, the command when there is one (pkexec's `` `COMMAND' `` taken out of its
 sentence, whole up to six lines), the action id, and a password line. Instead of dots it writes the Iroha

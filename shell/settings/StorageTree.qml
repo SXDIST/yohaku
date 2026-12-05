@@ -78,8 +78,7 @@ Column {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Disk.scanning ? "Counting " + S.tilde(Disk.scanning, Disk.home) + "… " + S.count(Disk.scanFiles) + " files"
-                    : Disk.countRoot ? "Counted " + S.since(Disk.countAt) + (Disk.scanErrors ? " · " + Disk.scanErrors + " unreadable" : "")
-                    : ""
+                    : Disk.countRoot ? "Counted " + S.since(Disk.countAt) : ""
                 color: Theme.ink3; font.family: Theme.fUi; font.pixelSize: Theme.px(12.5)
                 // a slow breath while counting
                 SequentialAnimation on opacity {
@@ -95,12 +94,6 @@ Column {
                 // a folder outside the count is counted on its own
                 text: root.v.counted ? "Count again" : "Count this folder"
                 onClicked: Disk.scan(root.v.counted ? Disk.countRoot : root.v.path)
-            }
-            TextButton {
-                visible: !Disk.scanning && Disk.scanErrors > 0 && S.under(root.v.path, Disk.countRoot) && !S.under(Disk.countRoot, Disk.home)
-                quiet: true
-                text: "As administrator"
-                onClicked: Disk.scan(Disk.countRoot, true)
             }
         }
     }
