@@ -27,7 +27,7 @@ Lazy {
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
-        visible: !Ui.picking                // the folder dialog is not under it
+        visible: !Ui.aside                  // the folder dialog or a password prompt is not under it
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "yohaku-walls"
         WlrLayershell.keyboardFocus: panel.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive

@@ -118,8 +118,9 @@ A view that never scrolls by hand says so on its line (`ListView {   // wheel: n
 
 Mod+S, the gear in the control centre, or "More settings" in the bar's music menu. One sheet over the dimmed
 screen (an overlay layer, opened as the wallpaper chooser is), created when opened and destroyed when closed;
-it steps aside while a page's file dialog is open. Opened from the wallpaper chooser or the shortcuts sheet
-(or either from it), the scrim (`walls/Dim`, one for the three) stays: the old sheet's words fade at once
+it steps aside while a page's file dialog or a polkit agent's password prompt is open (both are ordinary
+windows, under the overlay; `Niri.asking` spots the agent by its app id). Opened from the wallpaper chooser
+or the shortcuts sheet (or either from it), the scrim (`walls/Dim`, one for the three) stays: the old sheet's words fade at once
 and the sheet fades under the new one, which opens as it always does, its words typing in.
 32 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
 (battery, touchpad, tablet, lid, Wi-Fi) is left out, as `Probe` finds it. Every row is in `settings/pages.js`;

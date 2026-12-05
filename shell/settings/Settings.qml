@@ -12,7 +12,7 @@ import "pages.js" as P
 // darkens, the sheet rises a little and fades in, its words type and its lines come in. It exists only while
 // open. Closed (its key again, Esc, a click beside it), the opening plays backwards before it goes: the words
 // backspace, the pages leave line by line, the page fades, the sheet drops (components/Reverse). While a file
-// dialog of a page is open (Ui.picking) the sheet steps aside, so the dialog is not under it.
+// dialog of a page or a polkit password prompt is open (Ui.aside) the sheet steps aside, so it is not under it.
 // Left: search and the pages; right: the page. Changes apply at once; Ctrl Z takes them back.
 //
 //   / or Ctrl F search · Esc leaves the search · ↑↓ or Ctrl PgUp/PgDn previous / next page ·
@@ -29,7 +29,7 @@ Lazy {
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
-        visible: !Ui.picking
+        visible: !Ui.aside
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "yohaku-settings"
         WlrLayershell.keyboardFocus: body.reverse.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive

@@ -24,6 +24,15 @@ Singleton {
     property bool overview: false
     property string focusedOutput: ""
 
+    // a password prompt of the polkit agent (hyprpolkitagent, polkit-gnome, -kde, -mate, lxqt, Soteria) is open: it
+    // is an ordinary window, so the sheets on the overlay layer step aside while it asks (Ui.aside)
+    property bool asking: false
+    function _publishAsking() {
+        let a = false;
+        for (const id in _win) if (/polkit|policykit|soteria/i.test(_win[id].app_id || "")) { a = true; break; }
+        if (a !== asking) asking = a;
+    }
+
     function workspacesOn(output) { return workspaces.filter(w => w.output === output); }
 
     // ── actions ──────────────────────────────────────────────────────────
@@ -133,7 +142,7 @@ Singleton {
         case "WindowsChanged": {
             _win = {}; let f = -1;
             for (const w of d.windows) { _win[w.id] = w; if (w.is_focused) f = w.id; }
-            focusedWindowId = f; _publishWorkspaces(); _publishFocus(); geometry++; break;
+            focusedWindowId = f; _publishWorkspaces(); _publishFocus(); _publishAsking(); geometry++; break;
         }
         case "WindowOpenedOrChanged": {
             const w = d.window, old = _win[w.id];
@@ -141,6 +150,7 @@ Singleton {
             if (w.is_focused) { for (const id in _win) if (+id !== w.id) _win[id].is_focused = false; focusedWindowId = w.id; }
             if (!old || old.workspace_id !== w.workspace_id) _publishWorkspaces();
             if (w.id === focusedWindowId) _publishFocus();
+            if (!old || old.app_id !== w.app_id) _publishAsking();
             if (!old || old.workspace_id !== w.workspace_id || old.is_focused !== w.is_focused || old.is_floating !== w.is_floating
                 || JSON.stringify(old.layout) !== JSON.stringify(w.layout)) geometry++;
             break;
@@ -148,7 +158,7 @@ Singleton {
         case "WindowClosed":
             delete _win[d.id];
             if (d.id === focusedWindowId) focusedWindowId = -1;
-            _publishWorkspaces(); _publishFocus(); geometry++; break;
+            _publishWorkspaces(); _publishFocus(); _publishAsking(); geometry++; break;
         case "WindowFocusChanged":
             focusedWindowId = d.id === null ? -1 : d.id;
             for (const id in _win) _win[id].is_focused = +id === focusedWindowId;

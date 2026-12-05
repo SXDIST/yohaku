@@ -16,7 +16,7 @@ import qs.services
 Scope {
     id: dim
     property bool on: false
-    readonly property bool wanted: Ui.dimmed && !Ui.picking
+    readonly property bool wanted: Ui.dimmed && !Ui.aside
     onWantedChanged: { if (wanted) { off.stop(); on = true; } else off.restart(); }
     property Timer off: Timer { interval: 120; onTriggered: dim.on = false }
     // the fade: in once niri has spread it (a fade begun at 1 × 1 ran unseen and the scrim came at once), out

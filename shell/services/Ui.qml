@@ -37,6 +37,9 @@ Singleton {
     readonly property string sheet: settings ? "settings" : open === "walls" || open === "keys" ? open : ""
     // a file dialog (zenity) of Settings or the wallpaper chooser is open: they step aside so it is not under them
     property bool picking: false
+    // the sheets step aside: a file dialog, or the password prompt of a polkit agent (Niri.asking), is a window
+    // and would be under them
+    readonly property bool aside: picking || Niri.asking
     // the scrim under the sheets: Settings, the wallpaper chooser, the shortcuts (walls/Dim): on while any wants it
     property var dims: ({})
     readonly property bool dimmed: Object.keys(dims).some(k => dims[k])
