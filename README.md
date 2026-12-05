@@ -117,6 +117,18 @@ speak** on, it also shows the phrase as you say it (a quick draft by a small mod
 what was typed. Music can pause, play on, or go muffled, as if it played behind a wall, until you stop.
 Settings → Dictation sets the model, the language, pasted or typed, Enter after, holding a key to talk.
 
+### 遊 &nbsp;Games
+
+Steam's games open full screen (its tools, an SDK or a server, open as usual), with adaptive sync where the
+screen allows it. While one has focus the shell keeps out of its way: notification cards wait in the list,
+Super alone does nothing, the bar's visualizer rests; while one is open nothing locks or sleeps (a gamepad is
+no input to niri) and the power profile is held at performance. Settings → Games chooses the Proton for every
+game and for each one (written into Steam's own files while Steam is closed: it waits for that, or restarts
+Steam for you), and how games start: GameMode, the MangoHud overlay, a frame limit, gamescope with upscaling,
+Proton's Wayland and newest DLSS or FSR, variables and arguments, for all games or one. Those come from
+`yohaku game %command%` in each game's launch options, so changing them needs nothing from Steam. Each game
+also has Play, its ProtonDB page, its folder, its Wine prefix and winetricks.
+
 ### 鍵 &nbsp;Every shortcut, on one sheet
 
 Super+/ shows niri's binds as they are now, changed ones included, and the keys inside the shell's own
@@ -126,7 +138,7 @@ panels. Type to filter.
 
 ### 設 &nbsp;Settings
 
-30 pages, a live preview where a row changes something you can see, search over every row (`/`), and Ctrl+Z
+31 pages, a live preview where a row changes something you can see, search over every row (`/`), and Ctrl+Z
 for the last change. A page whose hardware is missing is left out, not greyed.
 
 <p align="center"><img src="docs/media/settings.webp" alt="Moving through Settings pages, then searching for night light"></p>
@@ -246,7 +258,7 @@ yohaku help
 
 ## Settings
 
-30 pages, in five groups. What a page cannot do on this computer (no battery, no touchpad, no Wi-Fi card)
+31 pages, in five groups. What a page cannot do on this computer (no battery, no touchpad, no Wi-Fi card)
 is left out rather than greyed.
 
 - **Look**: size, motion and its speed, high contrast, film grain; fonts of the shell and of apps (with
@@ -261,7 +273,8 @@ is left out rather than greyed.
 - **Windows**: gaps, columns, focus ring or border, shadows, corners, dots over the windows without focus,
   struts, the overview, the hot corner; named workspaces; window rules (float, maximize, workspace, screen,
   width, opacity, hidden from screen sharing); shortcuts; screenshots.
-- **Apps**: the launcher; the clipboard (how many are kept, pictures, paste or copy); default apps for files and links; autostart; music; dictation (Voxtype: the
+- **Apps**: the launcher; the clipboard (how many are kept, pictures, paste or copy); default apps for files and links; autostart; music; games (Proton for every game and each one, how they
+  start, gamescope, their windows, the shell while one plays); dictation (Voxtype: the
   model and language, how the words reach the window, hold-to-talk, the microphone, the card).
 - **System**: date and time, region and language, accessibility, your account (picture, name, password),
   about (computer name, settings import and export, updates).

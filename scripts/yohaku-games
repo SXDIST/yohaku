@@ -1,0 +1,389 @@
+#!/usr/bin/env python3
+"""Steam for Settings → Games (services/Games.qml): what is installed, and the two things Steam keeps in its
+own files: the Proton each game runs with (config.vdf, CompatToolMapping; "0" is the one for every game)
+and each game's launch options (userdata/<user>/config/localconfig.vdf), where `yohaku game` goes in front
+of %command% so that how a game starts can change without touching Steam again (scripts/yohaku-game).
+
+Steam keeps both files in memory and writes them back as it quits, so they are written only while Steam is
+closed: `apply --wait` waits for that, `apply --restart` closes Steam, writes and starts it again in the tray.
+
+  yohaku-games list                      JSON: Steam, its Proton versions, the installed games
+  yohaku-games apply [--wait|--restart] [--dry]
+                                         writes what ~/.local/state/yohaku/games.json asks under "steam":
+                                         {"proton": {"0" | appid: name, "" = Steam's own}, "wrap": prefix | ""}
+                                         and prints {"ok", "proton": what was written}
+
+The files are backed up beside themselves (*.yohaku.bak) before each write. Needs python-vdf (`vdf`);
+python-steam, when there, names Valve's own Proton builds from appinfo.vdf (else from their folder names).
+YOHAKU_STEAM_ROOT points it at another Steam folder (tests)."""
+import json, os, re, shutil, subprocess, sys, time
+
+HOME = os.path.expanduser("~")
+STATE = os.path.join(HOME, ".local/state/yohaku")
+FLATPAK = os.path.join(HOME, ".var/app/com.valvesoftware.Steam/.local/share/Steam")
+STEAMID0 = 76561197960265728
+# installed "apps" that are Steam's own plumbing, never games
+PLUMBING = re.compile(r"^(Proton\b|Steam Linux Runtime|Steamworks Common|Steamworks Shared|Proton EasyAntiCheat|Proton BattlEye|Steam Controller)", re.I)
+TOOLISH = re.compile(r"\b(Tools?|SDK|Dedicated Server|Server|Editor|Benchmark|Soundtrack)\b", re.I)
+
+
+def out(obj):
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def steam_root():
+    env = os.environ.get("YOHAKU_STEAM_ROOT")
+    cands = [env] if env else [os.path.join(HOME, ".steam/root"), os.path.join(HOME, ".local/share/Steam"),
+                               os.path.join(HOME, ".steam/steam"), FLATPAK]
+    for c in cands:
+        if c and os.path.isfile(os.path.join(c, "config/config.vdf")):
+            return os.path.realpath(c)
+    return ""
+
+
+def running():
+    """Steam's client is a process named `steam` (also inside Flatpak)."""
+    if os.environ.get("YOHAKU_STEAM_ROOT"):
+        return os.path.exists(os.path.join(os.environ["YOHAKU_STEAM_ROOT"], "running"))
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/comm") as f:
+                if f.read().strip() == "steam":
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def load(path):
+    import vdf
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return vdf.load(f, mapper=vdf.VDFDict)
+
+
+def dump(d, path):
+    import vdf
+    shutil.copy2(path, path + ".yohaku.bak")
+    tmp = path + ".yohaku.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        vdf.dump(d, f, pretty=True)
+    os.replace(tmp, path)
+
+
+def put(d, k, v):
+    """d[k] = v. A VDFDict keeps duplicate keys, and a plain assignment there adds one more instead of
+    replacing: the old ones go first."""
+    if hasattr(d, "remove_all_for") and k in d:
+        d.remove_all_for(k)
+    d[k] = v
+
+
+def child(d, *keys, make=False):
+    """d[k1][k2]…, matching each key without regard to case (Steam writes "Steam" and "steam")."""
+    for k in keys:
+        hit = next((x for x in d.keys() if x.lower() == k.lower()), None)
+        if hit is None:
+            if not make:
+                return None
+            put(d, k, {})
+            hit = k
+        d = d[hit]
+    return d
+
+
+def libraries(root):
+    libs = [root]
+    try:
+        lf = load(os.path.join(root, "steamapps/libraryfolders.vdf"))
+        for v in (child(lf, "libraryfolders") or {}).values():
+            p = v.get("path") if hasattr(v, "get") else None
+            if p and os.path.isdir(os.path.join(p, "steamapps")) and os.path.realpath(p) not in map(os.path.realpath, libs):
+                libs.append(p)
+    except Exception:
+        pass
+    return libs
+
+
+def user_dir(root):
+    """The Steam user who logged in last: loginusers.vdf (MostRecent, else the newest timestamp)."""
+    best, best_t = None, -1
+    try:
+        users = child(load(os.path.join(root, "config/loginusers.vdf")), "users") or {}
+        for sid, u in users.items():
+            t = 1 << 62 if str(u.get("MostRecent", u.get("mostrecent", "0"))) == "1" else int(u.get("Timestamp", u.get("timestamp", "0")) or 0)
+            if t > best_t:
+                best, best_t = int(sid) - STEAMID0, t
+    except Exception:
+        pass
+    if best is not None and os.path.isdir(os.path.join(root, "userdata", str(best))):
+        return os.path.join(root, "userdata", str(best))
+    # no login list: the user folder written to last
+    dirs = [os.path.join(root, "userdata", d) for d in os.listdir(os.path.join(root, "userdata")) if d.isdigit() and d != "0"] \
+        if os.path.isdir(os.path.join(root, "userdata")) else []
+    dirs = [d for d in dirs if os.path.isfile(os.path.join(d, "config/localconfig.vdf"))]
+    return max(dirs, key=lambda d: os.path.getmtime(os.path.join(d, "config/localconfig.vdf"))) if dirs else ""
+
+
+def appinfo(root, ids):
+    """From appinfo.vdf (python-steam): Valve's compatibility tools {appid: (name, title)} and each app's type."""
+    tools, kinds = {}, {}
+    try:
+        from steam.utils.appcache import parse_appinfo
+        with open(os.path.join(root, "appcache/appinfo.vdf"), "rb") as f:
+            _, apps = parse_appinfo(f, mapper=dict)
+            for a in apps:
+                aid = str(a.get("appid"))
+                info = (a.get("data") or {}).get("appinfo") or {}
+                if aid == "891390":
+                    for name, t in (((info.get("extended") or {}).get("compat_tools")) or {}).items():
+                        if t.get("from_oslist") == "windows":
+                            tools[str(t.get("appid"))] = (name, t.get("display_name") or name)
+                elif aid in ids:
+                    kinds[aid] = str((info.get("common") or {}).get("type", "")).lower()
+    except Exception:
+        pass
+    return tools, kinds
+
+
+def official_name(title):
+    """Without appinfo: "Proton 9.0" → proton_9, "Proton 6.3" → proton_63, Experimental, Hotfix."""
+    t = title.lower()
+    if "experimental" in t:
+        return "proton_experimental"
+    if "hotfix" in t:
+        return "proton_hotfix"
+    m = re.search(r"(\d+)\.(\d+)", t)
+    if not m:
+        return ""
+    return "proton_" + m.group(1) + ("" if m.group(2) == "0" else m.group(2))
+
+
+def custom_tools(root):
+    """compatibilitytools.d in the places Steam looks: [(name, title)]."""
+    dirs = [os.path.join(root, "compatibilitytools.d"), os.path.join(HOME, ".steam/root/compatibilitytools.d"),
+            "/usr/share/steam/compatibilitytools.d", "/usr/local/share/steam/compatibilitytools.d"]
+    dirs += [d for d in os.environ.get("STEAM_EXTRA_COMPAT_TOOLS_PATHS", "").split(":") if d]
+    found, seen = [], set()
+    for d in dirs:
+        if not os.path.isdir(d) or os.path.realpath(d) in seen:
+            continue
+        seen.add(os.path.realpath(d))
+        files = [os.path.join(d, e, "compatibilitytool.vdf") for e in sorted(os.listdir(d))]
+        files += [os.path.join(d, e) for e in os.listdir(d) if e.endswith(".vdf")]
+        for f in files:
+            if not os.path.isfile(f):
+                continue
+            try:
+                for name, t in (child(load(f), "compatibilitytools", "compat_tools") or {}).items():
+                    if str(t.get("from_oslist", "windows")) == "windows" and name not in (n for n, _ in found):
+                        title = str(t.get("display_name") or name)
+                        # a packaged build is often called just "Proton-GE": its version file says which one
+                        try:
+                            with open(os.path.join(os.path.dirname(f), str(t.get("install_path", ".")), "version")) as vf:
+                                ver = vf.read().split()[-1]
+                            if ver and not re.search(r"\d", title):
+                                title += " · " + ver
+                        except Exception:
+                            pass
+                        found.append((name, title))
+            except Exception:
+                pass
+    return found
+
+
+def mapping(root):
+    try:
+        m = child(load(os.path.join(root, "config/config.vdf")), "InstallConfigStore", "Software", "Valve", "Steam", "CompatToolMapping") or {}
+        return {k: str(v.get("name", "")) for k, v in m.items() if hasattr(v, "get")}
+    except Exception:
+        return {}
+
+
+WRAPPED = re.compile(r'(?:"[^"]*/yohaku"|\S*/yohaku|\byohaku)\s+game\s+(?=%command%)')
+
+
+def wrap(opts, prefix):
+    opts = opts or ""
+    if WRAPPED.search(opts):
+        return WRAPPED.sub(lambda m: prefix, opts, count=1)
+    if "%command%" in opts:
+        return opts.replace("%command%", prefix + "%command%", 1)
+    return (prefix + "%command% " + opts).strip() if opts.strip() else prefix + "%command%"
+
+
+def unwrap(opts):
+    o = WRAPPED.sub("", opts or "", count=1)
+    return "" if o.strip() == "%command%" else o
+
+
+def scan():
+    root = steam_root()
+    if not root:
+        return {"found": False, "running": False, "tools": [], "games": [], "notGames": [], "default": ""}
+    manifests = {}
+    for lib in libraries(root):
+        sa = os.path.join(lib, "steamapps")
+        for e in os.listdir(sa):
+            m = re.match(r"appmanifest_(\d+)\.acf$", e)
+            if not m:
+                continue
+            try:
+                st = child(load(os.path.join(sa, e)), "AppState") or {}
+                manifests[m.group(1)] = {"name": str(st.get("name", m.group(1))), "dir": os.path.join(sa, "common", str(st.get("installdir", ""))),
+                                         "size": int(st.get("SizeOnDisk", 0) or 0), "lib": lib}
+            except Exception:
+                pass
+    vtools, kinds = appinfo(root, set(manifests))
+    tools = []
+    for aid, (name, title) in vtools.items():          # Valve's builds that are installed
+        if aid in manifests:
+            tools.append({"name": name, "title": title})
+    if not vtools:
+        for aid, m in manifests.items():
+            if re.match(r"^Proton (- )?(\d|Experimental|Hotfix)", m["name"]):
+                n = official_name(m["name"])
+                if n and n not in (t["name"] for t in tools):
+                    tools.append({"name": n, "title": m["name"].replace("Proton - ", "Proton ")})
+    for name, title in custom_tools(root):
+        tools.append({"name": name, "title": title, "own": True})
+    maps = mapping(root)
+    ud = user_dir(root)
+    launch, played = {}, {}
+    if ud:
+        try:
+            apps = child(load(os.path.join(ud, "config/localconfig.vdf")), "UserLocalConfigStore", "Software", "Valve", "Steam", "apps") or {}
+            for aid, a in apps.items():
+                if hasattr(a, "get"):
+                    launch[aid] = str(a.get("LaunchOptions", "") or "")
+                    played[aid] = int(a.get("LastPlayed", 0) or 0)
+        except Exception:
+            pass
+    games, not_games = [], []
+    for aid, m in manifests.items():
+        if aid in vtools or PLUMBING.match(m["name"]) or aid in ("228980",):
+            continue
+        k = kinds.get(aid, "")
+        kind = "game" if k in ("game", "demo", "mod", "beta") or (not k and not TOOLISH.search(m["name"])) else "tool"
+        if kind != "game":
+            not_games.append(aid)
+        cd = os.path.join(m["lib"], "steamapps/compatdata", aid, "pfx")
+        games.append({"id": aid, "name": m["name"], "kind": kind, "proton": maps.get(aid, ""), "launch": launch.get(aid, ""),
+                      "wrapped": bool(WRAPPED.search(launch.get(aid, ""))), "played": played.get(aid, 0), "size": m["size"],
+                      "dir": m["dir"], "prefix": cd if os.path.isdir(cd) else ""})
+    games.sort(key=lambda g: (g["kind"] != "game", -g["played"], g["name"].lower()))
+    return {"found": True, "root": root, "flatpak": root == os.path.realpath(FLATPAK), "running": running(), "user": bool(ud),
+            "tools": tools, "default": maps.get("0", ""), "games": games, "notGames": sorted(not_games, key=int)}
+
+
+def job():
+    """What the shell wants of Steam, from games.json (written by services/Games.qml)."""
+    path = os.environ.get("YOHAKU_GAMES") or os.path.join(STATE, "games.json")
+    try:
+        with open(path) as f:
+            return json.load(f).get("steam") or {}
+    except Exception:
+        return {}
+
+
+def apply(dry):
+    root = steam_root()
+    if not root:
+        return {"ok": False, "error": "Steam is not installed"}
+    j = job()
+    proton = {str(k): str(v) for k, v in (j.get("proton") or {}).items()}
+    prefix = j.get("wrap")
+    done = {"ok": True, "proton": proton, "wrap": prefix, "dry": dry}
+    if proton:
+        path = os.path.join(root, "config/config.vdf")
+        d = load(path)
+        m = child(d, "InstallConfigStore", "Software", "Valve", "Steam", "CompatToolMapping", make=True)
+        for aid, name in proton.items():
+            if name:
+                e = m[aid] if aid in m else None
+                if e is None or not hasattr(e, "keys"):
+                    put(m, aid, {"name": name, "config": "", "priority": "250" if aid != "0" else "75"})
+                else:
+                    put(e, "name", name)
+            elif aid in m:
+                if hasattr(m, "remove_all_for"):
+                    m.remove_all_for(aid)
+                else:
+                    del m[aid]
+        if not dry:
+            dump(d, path)
+    if prefix is not None:
+        ud = user_dir(root)
+        if ud:
+            path = os.path.join(ud, "config/localconfig.vdf")
+            d = load(path)
+            apps = child(d, "UserLocalConfigStore", "Software", "Valve", "Steam", "apps", make=True)
+            changed = []
+            for g in scan()["games"]:
+                if g["kind"] != "game" and prefix:
+                    continue
+                cur = str((apps.get(g["id"]) or {}).get("LaunchOptions", "") or "") if g["id"] in apps else ""
+                new = wrap(cur, prefix) if prefix else unwrap(cur)
+                if new != cur:
+                    if g["id"] not in apps:
+                        put(apps, g["id"], {})
+                    put(apps[g["id"]], "LaunchOptions", new)
+                    changed.append([g["id"], cur, new])
+            done["launch"] = changed
+            if changed and not dry:
+                dump(d, path)
+    return done
+
+
+def steam_cmd(root, *args):
+    if root == os.path.realpath(FLATPAK):
+        return ["flatpak", "run", "com.valvesoftware.Steam", *args]
+    return ["steam", *args]
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    if a[0] == "list":
+        out(scan())
+        return 0
+    if a[0] != "apply":
+        print("yohaku-games list | apply [--wait|--restart] [--dry]", file=sys.stderr)
+        return 2
+    dry = "--dry" in a
+    root = steam_root()
+    if "--restart" in a and running():
+        if dry:
+            print("dry: would close Steam", file=sys.stderr)
+        else:
+            subprocess.run(steam_cmd(root, "-shutdown"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+            t = time.time()
+            while running():
+                if time.time() - t > 90:
+                    out({"ok": False, "error": "Steam did not close"})
+                    return 1
+                time.sleep(0.5)
+    elif "--wait" in a or "--restart" in a:
+        while running() and not dry:
+            time.sleep(2)
+    if running() and not dry:
+        out({"ok": False, "error": "Steam is open"})
+        return 1
+    time.sleep(0 if dry else 1)                    # Steam's last writes, just before it is gone
+    try:
+        res = apply(dry)
+    except Exception as e:
+        res = {"ok": False, "error": str(e)}
+    if "--restart" in a and not dry:
+        subprocess.Popen(steam_cmd(root, "-silent"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True, cwd=HOME)
+    out(res)
+    return 0 if res.get("ok") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

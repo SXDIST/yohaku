@@ -23,6 +23,7 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | Dictation card | while Voxtype listens or writes, and ~1.5 s after | one small window; while it listens `voxtype-audio-bridge` (the mic level, ~100 lines a second, read 25 times a second into a 64-dot line) |
 | Words as you speak | while Voxtype listens, when turned on | `scripts/yohaku-live-text`, its own process: ~25 % of one core and ~130 MB while it listens, nothing after |
 | Music behind a wall | while Voxtype listens, when chosen | `scripts/yohaku-muffle` for a second at each start and stop; a small filter graph (a bass shelf, three low-pass biquads, a crossfade) inside each music stream while the setting is on, idle (dry) between dictations |
+| Games | always (`services/Games`: which windows are games, from niri's window events; no process of its own) | Steam is read once 4 s after start (`scripts/yohaku-games list`, ~0.2 s of one core) and when Settings → Games opens; while that page shows, `pgrep -x steam` every 3 s. While Proton choices or launch options wait for Steam to close, one sleeping Python helper (~10 MB) checks `/proc` every 2 s. While a game is open: `powerprofilesctl launch … sleep infinity` holds the performance profile |
 | Music in the bar | while a track exists | +0 MB; ~2.4 % CPU while playing (cava + one bar redraw per frame, 20 fps) |
 
 `components/Lazy.qml` is the pattern: a window is created when wanted, kept for its exit animation, then
@@ -55,7 +56,7 @@ services/            Niri (IPC socket), Audio (PipeWire), Time, Notifs (daemon),
                      Launches (launcher counts), Prefs (state/prefs.json), Media (MPRIS), Cava (spectrum),
                      Lyrics (LRCLIB, NetEase…), Eq (Easy Effects presets), Sys (stats), Weather (Open-Meteo),
                      Net (NetworkManager), NightLight (wlsunset), Dictation (Voxtype: its state, the mic level,
-                     its settings), Alerts (what the bar raises: offline,
+                     its settings), Games (game windows, Steam, games.json), Alerts (what the bar raises: offline,
                      recording, microphone, disk, updates, battery), PrefsData (every setting and its default)
 components/          Panel, Ticks, Rail, Slider, Switch, Seg, Radio, Key, Label, Icon (+ icons.js, generated),
                      IconButton, Grain, Lazy, Spectrum (shader), Cover (shader: the cover as dots), AppIcon (shader:
@@ -69,7 +70,8 @@ settings/            the Settings sheet: pages.js (every page and row), SetRow /
                      ChoiceList (a choice's list, drawn over the window), BarPreview (the Bar page's live bar),
                      pictures of what rows do: WindowsPreview, IdlePreview, NightPreview, NotifPreview,
                      ClockPreview, RepeatTry; rows of their own: AppRow, PowerRow, NotifActions, ActionRow,
-                     custom parts: WallpaperPage, DisplaysPage, LayoutsRow, CursorRow, BindKeys, AboutPage, AlignState
+                     custom parts: WallpaperPage, DisplaysPage, LayoutsRow, CursorRow, BindKeys, AboutPage, AlignState,
+                     SteamState and GamesList (Settings → Games)
 bar/Bar.qml          the bar's window; what it draws is bar/BarBody.qml (also drawn, scaled down, in Settings → Bar)
 capture/             screenshots (services/Shot): Capture (the frozen screen: area, window, text), ShotCard (the
                      thumbnail), Editor + Mark + marks.js (the editor); scripts/yohaku-shot does the OCR, finds
@@ -111,7 +113,7 @@ screen (an overlay layer, opened as the wallpaper chooser is), created when open
 it steps aside while a page's file dialog is open. Opened from the wallpaper chooser or the shortcuts sheet
 (or either from it), the scrim (`walls/Dim`, one for the three) stays: the old sheet's words fade at once
 and the sheet fades under the new one, which opens as it always does, its words typing in.
-30 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
+31 pages in five groups (Look · Devices · Windows · Apps · System); a page or group whose hardware is missing
 (battery, touchpad, tablet, lid, Wi-Fi) is left out, as `Probe` finds it. Every row is in `settings/pages.js`;
 search (/ or Ctrl F) reads the same list, so every row, shortcut included, is findable and works in the results.
 Changes apply at once; Ctrl Z takes them back (newest first; a dragged slider is one step). ↑↓ or Ctrl PgUp/PgDn
@@ -201,6 +203,32 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   on a playing stream clicks once, so streams get it as they appear (`prep`, ids from the shell's PipeWire
   view) and keep it, dry, while they live; a reload that kills a run is undone by `--restore` at the start.
   Voxtype's own pause is off then).
+- **Games**: `services/Games` decides which windows are games: `steam_app_<id>` (Steam's tools left out: their
+  ids come from Steam's `appinfo.vdf` through the last scan, kept as `steam.json` in the state dir), `gamescope`,
+  and `gameMatch` (Other games, a regular expression). NiriConf writes one window rule for them (full screen,
+  screen, workspace, `variable-refresh-rate`, which needs the screen's VRR set to When asked) and one per game
+  with its own window. While a game has focus, notification cards wait (`Games.quiet`, like Do not disturb),
+  Super alone does nothing (`keepSuper`) and cava rests (`calm`, unless a panel is open); while one is open
+  the idle timers stop (`holdAwake`: a gamepad is no input to niri) and `powerprofilesctl launch` holds the
+  performance profile (released when the game closes or the shell dies). On angel-niri (it has
+  `set-tearing`, asked once) the game's output may tear and the other outputs draw at `gameBgFps`.
+  Steam keeps two things the page edits in its own files and writes them back as it quits, so
+  `scripts/yohaku-games` (python-vdf; python-steam, when there, names Valve's Proton builds from `appinfo.vdf`)
+  writes them only while Steam is closed: the Proton per game and for every game (`config.vdf`,
+  CompatToolMapping, `"0"` for every game) and the launch options (`userdata/<user>/config/localconfig.vdf`),
+  where `<clone>/bin/yohaku game` goes before `%command%`, the rest kept. Choices wait in `gamePending`
+  (Ctrl Z works on them); a helper waits for Steam to close and writes them then, or "Restart Steam" closes it
+  (`steam -shutdown`), writes and starts it in the tray. Both files are backed up beside themselves
+  (`*.yohaku.bak`); only the changed keys differ. How a game starts is not in Steam at all: `games.json`
+  beside `niri.kdl` holds every game's and each game's choices, and `scripts/yohaku-game` (what
+  `yohaku game` runs) reads it at each start (`SteamAppId`): GameMode, MangoHud (`--mangoapp` inside
+  gamescope), gamescope at the focused output's size with an upscaler, `DXVK_FRAME_RATE`/`VKD3D_FRAME_RATE`,
+  `PROTON_ENABLE_WAYLAND`, `PROTON_DLSS_UPGRADE`, `PROTON_FSR4_UPGRADE`, variables, arguments. It never stops
+  a game from starting: anything it cannot read is left out. `games.log` beside it keeps the last starts.
+  On the stand (not `YOHAKU_LIVE`) the Steam writer runs with `--dry` and only logs; the stand shares the
+  live prefs, so a Proton choice made there is the live shell's too. `YOHAKU_STEAM_ROOT` points the helper at
+  a copy of a Steam folder (a file `running` in it pretends Steam is open); `YOHAKU_GAMES=… YOHAKU_GAME_DRY=1
+  yohaku game cmd` prints what a start would run.
 
 How a page reaches the system:
 - `settings/Probe.qml` asks the computer once, when a page first needs it: devices (touchpad, tablet, lid,
@@ -422,4 +450,5 @@ are `dev/demo/amazing-grace.lrc`, the presets `dev/demo/easyeffects/`, the termi
 `launcher/fuzzysort.js`: fuzzysort 3.1.0 (MIT), see `launcher/fuzzysort.LICENSE`. `scripts/yohaku-supertap`: after
 AngelOS's meta-tap.py (MIT), see `scripts/yohaku-supertap.LICENSE`. Icons: Lucide (ISC).
 Runtime tools (not bundled): cava, wlsunset, easyeffects, nvidia-smi (optional), setpriv
-(util-linux).
+(util-linux); for Settings → Games python-vdf (and python-steam), gamemode, mangohud, gamescope, protontricks,
+all optional.

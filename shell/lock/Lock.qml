@@ -20,7 +20,8 @@ Scope {
     readonly property int lockAfter: onBattery && Prefs.data.lockAfterBat >= 0 ? Prefs.data.lockAfterBat : Prefs.lockAfter
     readonly property int screenOffAfter: onBattery && Prefs.data.screenOffBat > -2 ? Prefs.data.screenOffBat : Prefs.screenOffAfter
     readonly property int suspendAfter: onBattery && Prefs.data.suspendAfterBat >= 0 ? Prefs.data.suspendAfterBat : Prefs.suspendAfter
-    readonly property bool idleOn: !Ui.dev && !Ui.awake
+    // also not while a game is open: a gamepad is no input to niri (Settings → Games)
+    readonly property bool idleOn: !Ui.dev && !Ui.awake && !Games.holdAwake
 
     // 20 s before it locks the screens dim, slowly; any input brings them back (Settings → Dim first)
     IdleMonitor {

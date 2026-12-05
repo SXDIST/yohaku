@@ -20,7 +20,8 @@ Singleton {
     function watch(fast) { watchers++; if (fast) fastWatchers++; }
     function unwatch(fast) { watchers = Math.max(0, watchers - 1); if (fast) fastWatchers = Math.max(0, fastWatchers - 1); }
 
-    readonly property bool want: watchers > 0 && Media.playing
+    // resting while a game has focus and no panel is open (Settings → Games)
+    readonly property bool want: watchers > 0 && Media.playing && !Games.calm
     readonly property int fps: fastWatchers > 0 ? 60 : Prefs.barVizFps     // the bar's: Settings → Music
     onWantChanged: if (!want) { values = _zero(); peaks = _zero(); }
 

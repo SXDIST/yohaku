@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""yohaku game COMMAND…: how a Steam game starts in Yohaku. Settings → Games puts `…/bin/yohaku game` before
+%command% in each game's launch options (scripts/yohaku-games), and this reads, at every start, what
+~/.local/state/yohaku/games.json says for that game (Steam gives its id as SteamAppId), falling back to what
+holds for every game: GameMode, MangoHud, gamescope, a frame limit, Proton's Wayland and upscaler switches,
+more variables, more arguments. So nothing in Steam changes when a setting does.
+
+It never stands in the way: anything it cannot read or find is left out, and a failure runs the command as
+it came. The last starts are in ~/.local/state/yohaku/games.log. YOHAKU_GAMES names another games.json
+(its log goes beside it); YOHAKU_GAME_DRY=1 prints the command instead of running it."""
+import json, os, shlex, shutil, subprocess, sys, time
+
+STATE = os.path.join(os.path.expanduser("~"), ".local/state/yohaku")
+# gamescope renders at this share of the screen and upscales
+FILTERS = {"fsr": "fsr", "nis": "nis", "linear": "linear", "pixel": "pixel"}
+
+
+def settings(appid):
+    path = os.environ.get("YOHAKU_GAMES") or os.path.join(STATE, "games.json")
+    with open(path) as f:
+        d = json.load(f)
+    s = dict(d.get("default") or {})
+    for k, v in ((d.get("games") or {}).get(appid) or {}).items():
+        if v is None or v == "":
+            continue
+        # a game's own variables come after those of every game (and win where both name one)
+        s[k] = (str(s.get("env") or "") + " " + str(v)).strip() if k == "env" else v
+    return s
+
+
+def screen():
+    """The focused output's mode, for gamescope's own size: (w, h, hz)."""
+    try:
+        o = json.loads(subprocess.run(["niri", "msg", "-j", "focused-output"], capture_output=True, text=True, timeout=2).stdout)
+        m = o["modes"][o["current_mode"]]
+        w, h = m["width"], m["height"]
+        if o.get("logical") and o["logical"].get("transform", "Normal") in ("_90", "_270", "Flipped90", "Flipped270"):
+            w, h = h, w
+        return w, h, round(m["refresh_rate"] / 1000)
+    except Exception:
+        return None
+
+
+def build(cmd, appid):
+    s = settings(appid)
+    env = dict(os.environ)
+    pre = []
+    has = lambda c: shutil.which(c) is not None
+    for tok in shlex.split(str(s.get("env") or "")):
+        if "=" in tok and not tok.startswith("="):
+            k, v = tok.split("=", 1)
+            env[k] = v
+    if s.get("wayland"):
+        env["PROTON_ENABLE_WAYLAND"] = "1"
+    if s.get("dlss"):
+        env["PROTON_DLSS_UPGRADE"] = "1"
+    if s.get("fsr"):
+        env["PROTON_FSR4_UPGRADE"] = "1"
+    fps = int(s.get("fps") or 0)
+    mango = bool(s.get("mangohud")) and has("mangohud") and env.get("MANGOHUD") != "1"
+    if s.get("scope") and has("gamescope"):
+        g = ["gamescope", "-f", "--force-grab-cursor"]
+        scr = screen()
+        if scr:
+            w, h, hz = scr
+            g += ["-W", str(w), "-H", str(h), "-r", str(fps or hz)]
+            share = float(s.get("scopeScale") or 1)
+            if share < 1:
+                g += ["-w", str(round(w * share)), "-h", str(round(h * share)), "-F", FILTERS.get(s.get("scopeFilter"), "fsr")]
+        elif fps:
+            g += ["-r", str(fps)]
+        if s.get("vrr"):
+            g += ["--adaptive-sync"]
+        if mango and has("mangoapp"):
+            g += ["--mangoapp"]
+            mango = False
+        pre += g + ["--"]
+    elif fps:
+        env["DXVK_FRAME_RATE"] = env["VKD3D_FRAME_RATE"] = str(fps)
+    if s.get("gamemode") and has("gamemoderun") and "libgamemode" not in env.get("LD_PRELOAD", ""):
+        pre = ["gamemoderun"] + pre
+    if mango:
+        pre += ["mangohud"]
+    args = shlex.split(str(s.get("args") or ""))
+    return pre + cmd + args, env
+
+
+def log(line):
+    try:
+        d = os.path.dirname(os.environ["YOHAKU_GAMES"]) if os.environ.get("YOHAKU_GAMES") else STATE
+        os.makedirs(d, exist_ok=True)
+        path = os.path.join(d, "games.log")
+        old = open(path).read().splitlines()[-99:] if os.path.exists(path) else []
+        with open(path, "w") as f:
+            f.write("\n".join(old + [line]) + "\n")
+    except OSError:
+        pass
+
+
+def main():
+    cmd = sys.argv[1:]
+    if not cmd:
+        print(__doc__)
+        return 2
+    appid = os.environ.get("SteamAppId") or os.environ.get("SteamGameId") or ""
+    try:
+        argv, env = build(cmd, appid)
+    except Exception as e:
+        argv, env = cmd, dict(os.environ)
+        log(time.strftime("%F %T ") + appid + " as it came (" + type(e).__name__ + ": " + str(e) + ")")
+    else:
+        log(time.strftime("%F %T ") + appid + " " + shlex.join(argv))
+    if os.environ.get("YOHAKU_GAME_DRY"):                 # tests: say what would run
+        print(shlex.join(argv))
+        return 0
+    os.execvpe(argv[0], argv, env)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

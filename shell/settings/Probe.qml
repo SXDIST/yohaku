@@ -19,6 +19,7 @@ Singleton {
     // the shell's own state for rows in pages.js (they cannot import singletons)
     readonly property var ui: Ui
     readonly property var vox: Dictation                        // Voxtype: its daemon, its settings (Settings → Dictation)
+    readonly property var games: Games                          // Steam, its Proton versions and games (Settings → Games)
     function setPref(key, value, label) { Edits.set(key, value, label); }   // a row with its own set() that is also a pref
     readonly property var outputs: NiriConf.outputsNow          // [{name, make, model, modes, …}]
     readonly property var outputOpts: outputs.map(o => [o.name, (o.make + " " + o.model).trim() ? o.name + " · " + (o.make + " " + o.model).trim() : o.name])
@@ -69,7 +70,7 @@ Singleton {
         sounds: "for d in /usr/share/sounds/freedesktop/stereo $HOME/.local/share/sounds/*/stereo; do ls \"$d\" 2>/dev/null; done | sed 's/\\.[a-z]*$//' | sort -u",
         has: "for c in brightnessctl ddcutil nmcli bluetoothctl fprintd-enroll fprintd-list powerprofilesctl wf-recorder gpu-screen-recorder "
            + "nm-connection-editor pkexec pw-play canberra-gtk-play xdg-mime localectl timedatectl hostnamectl wl-mirror cliphist flatpak checkupdates "
-           + "accounts-daemon fc-list gsettings; do command -v $c >/dev/null 2>&1 && echo $c; done; "
+           + "accounts-daemon fc-list gsettings steam gamemoderun mangohud gamescope protontricks protonplus protonup-qt; do command -v $c >/dev/null 2>&1 && echo $c; done; "
            + "[ -x /usr/lib/accounts-daemon ] || [ -x /usr/libexec/accounts-daemon ] && echo accountsservice; true",
         time: "timedatectl show 2>/dev/null",
         locale: "localectl status 2>/dev/null | sed -n 's/^ *System Locale: //p' | tr ' ' '\\n'; locale 2>/dev/null | sed 's/\"//g'",

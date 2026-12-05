@@ -52,6 +52,18 @@ const KEYS = [["SCROLLLOCK", "Scroll Lock"], ["PAUSE", "Pause"], ["INSERT", "Ins
               ["RIGHTMETA", "Right Super"], ["MENU", "Menu"], ["CAPSLOCK", "Caps Lock"], ["HOME", "Home"], ["F13", "F13"], ["F14", "F14"], ["F15", "F15"], ["F16", "F16"]];
 const DRIVER = { wtype: "wtype", eitype: "eitype", dotool: "dotool", ydotool: "ydotool" };
 
+// Settings → Games: the Proton versions Steam has; "" is Steam's own choice (every game) or the one for every
+// game (a game). A choice waits for Steam to close (services/Games).
+function protonOpts(S, id) {
+    const tools = (S.games.steam.tools || []).map(t => [t.name, t.title]);
+    const cur = S.games.protonOf(id);
+    if (cur && !tools.some(t => t[0] === cur)) tools.push([cur, cur + " · not installed"]);
+    return [["", id === "0" ? "Steam's own choice" : "As every game"]].concat(tools);
+}
+const gpu = (S, re) => { S.need("host"); return re.test(S.host.gpu || ""); };
+const startsOff = P => P.data.gameWrap ? "" : "Needs “Yohaku starts the games” (Steam, above)";
+const FPS = [[0, "None"], [30, "30"], [60, "60"], [90, "90"], [120, "120"], [144, "144"], [165, "165"]];
+
 const PAGES = [
 // ═══ Look ════════════════════════════════════════════════════════════════════════════════════════════
 { id: "appearance", group: "Look", icon: "palette", title: "Appearance", sub: "Size and motion. The colours stay bone on black.",
@@ -437,6 +449,66 @@ const PAGES = [
     { title: "Lyrics", rows: [
         { t: "switch", key: "lyricsAlign", title: "Time lyrics from the audio", sub: "Lyrics with no word times are aligned to the song's voice after a play. Nothing leaves this computer.", kw: "align sync karaoke words" },
         { t: "custom", src: "AlignState.qml", when: P => P.lyricsAlign, kw: "install setup gpu" },
+    ] },
+  ] },
+
+{ id: "games", group: "Apps", icon: "gamepad-2", title: "Games", sub: "Games open full screen with the Proton and the extras chosen here; while one plays, the shell keeps out of its way.",
+  groups: [
+    { title: "Steam", rows: [
+        { t: "custom", src: "SteamState.qml", live: true, kw: "steam restart open closed write proton launch options" },
+        { t: "choice", title: "Proton for every game", sub: "For games without one of their own. Steam takes it when it starts next",
+          opts: (P, S) => protonOpts(S, "0"), get: (D, S) => S.games.protonOf("0"),
+          set: (v, R, S) => S.setPref("gamePending", S.games.withProton("0", v), "Proton for every game"),
+          when: (P, S) => !!S.games.steam.found, kw: "proton default compatibility tool steam play ge cachyos experimental version" },
+        { t: "switch", key: "gameWrap", title: "Yohaku starts the games", sub: "Puts yohaku game before %command% in each game's launch options (what you wrote there stays), so what is below applies at every start; off takes it out again",
+          when: (P, S) => !!S.games.steam.found, kw: "launch options wrapper command steam" },
+        { t: "button", title: "More Proton versions", sub: "GE-Proton, proton-cachyos and others; Steam lists them after it restarts",
+          btns: (P, S) => [S.has["protonup-qt"] ? ["ProtonUp-Qt", R => R.detached(["protonup-qt"])] : null, S.has.protonplus ? ["ProtonPlus", R => R.detached(["protonplus"])] : null].filter(b => b),
+          when: (P, S) => !!S.games.steam.found && (!!S.has.protonplus || !!S.has["protonup-qt"]), kw: "download install ge proton protonplus protonup" },
+    ] },
+    { title: "Games", when: (P, S) => !!S.games.steam.found, rows: [
+        { t: "custom", src: "GamesList.qml", kw: "game list per game own proton launch options mangohud gamescope play protondb prefix winetricks protontricks folder" } ] },
+    { title: "How they start", rows: [
+        { t: "switch", key: "gameMode", title: "GameMode", sub: "Feral's daemon sets the processor and graphics card for speed while a game runs",
+          off: startsOff, when: (P, S) => !!S.has.gamemoderun, kw: "gamemoderun feral performance governor" },
+        { t: "switch", key: "gameMango", title: "Performance overlay", sub: "MangoHud: frame rate, frame times, loads and temperatures in a corner. Right Shift F12 hides it",
+          off: startsOff, when: (P, S) => !!S.has.mangohud, kw: "mangohud fps counter hud overlay" },
+        { t: "seg", key: "gameFps", title: "Frame limit", sub: "DirectX games under Proton (DXVK, vkd3d-proton); in gamescope, any game", opts: FPS,
+          off: startsOff, kw: "fps cap limit framerate" },
+        { t: "switch", key: "gameWayland", title: "Wayland straight", sub: "GE-Proton and proton-cachyos: the game draws through niri itself, not X11. Smoother; a few games misbehave",
+          off: startsOff, kw: "wayland proton_enable_wayland x11 xwayland" },
+        { t: "switch", key: "gameDlss", title: "The newest DLSS", sub: "GE-Proton and proton-cachyos swap in NVIDIA's latest upscaler", off: startsOff,
+          when: (P, S) => gpu(S, /nvidia/i), kw: "dlss nvidia upscaling proton_dlss_upgrade" },
+        { t: "switch", key: "gameFsr", title: "FSR 4", sub: "GE-Proton and proton-cachyos swap in AMD's newest upscaler (Radeon RX 9000)", off: startsOff,
+          when: (P, S) => gpu(S, /amd|radeon/i), kw: "fsr amd upscaling proton_fsr4_upgrade" },
+        { t: "text", key: "gameEnv", title: "Variables", sub: "More for every game, as NAME=value", placeholder: "None", off: startsOff, kw: "environment env dxvk proton_log" },
+        { t: "note", title: "Each game can differ: open it in the list above. Its own launch options in Steam still apply.", when: P => P.data.gameWrap },
+    ] },
+    { title: "Gamescope", when: (P, S) => !!S.has.gamescope, rows: [
+        { t: "switch", key: "gameScope", title: "In gamescope", sub: "Valve's small compositor round the game: its own size and upscaling, the mouse held inside", off: startsOff, kw: "gamescope steam deck nested" },
+        { t: "seg", key: "gameScopeScale", title: "Renders at", sub: "A share of the screen, upscaled to fill it", opts: [[1, "100%"], [0.77, "77%"], [0.67, "67%"], [0.59, "59%"], [0.5, "50%"]],
+          when: P => P.data.gameScope, off: startsOff, kw: "resolution render scale upscale" },
+        { t: "seg", key: "gameScopeFilter", title: "Upscaling", opts: [["fsr", "FSR"], ["nis", "NIS"], ["linear", "Smooth"], ["pixel", "Pixels"]],
+          when: P => P.data.gameScope && P.data.gameScopeScale < 1, off: startsOff, kw: "fsr nis filter integer" },
+    ] },
+    { title: "Windows", rows: [
+        { t: "switch", key: "gameFullscreen", title: "Open full screen", sub: "Steam's games and gamescope; Steam's tools (an SDK, a server) open as usual", kw: "fullscreen game window" },
+        { t: "choice", key: "gameOutput", title: "Screen", opts: (P, S) => { S.readOutputs(); return [["", "Where it starts"]].concat(S.outputOpts); }, kw: "monitor output game" },
+        { t: "choice", key: "gameWorkspace", title: "Workspace", sub: "Named workspaces are made on the Workspaces page",
+          opts: P => [["", "Where it starts"]].concat((P.data.workspaces || []).filter(w => w && w.name).map(w => [w.name, w.name])), kw: "workspace game" },
+        { t: "switch", key: "gameVrr", title: "Adaptive sync", sub: "While a game is on screen; that screen's Variable refresh rate must be When asked (Displays)", kw: "vrr freesync g-sync variable refresh rate" },
+        { t: "switch", key: "gameTear", title: "Tearing for less lag", sub: "A full-screen game's frame shows at once instead of at the next refresh", when: (P, S) => S.games.angel, kw: "tearing latency vsync async" },
+        { t: "seg", key: "gameBgFps", title: "Other screens draw", sub: "At most this often while a game runs, leaving the graphics card to it", opts: [[0, "As usual"], [60, "60 fps"], [30, "30 fps"]],
+          when: (P, S) => S.games.angel && S.outputs.length > 1, kw: "background fps monitors" },
+        { t: "text", key: "gameMatch", title: "Other games", sub: "Their app ids, as a regular expression: Lutris, Heroic, itch, a game started by hand", placeholder: "None", kw: "lutris heroic itch wine exe app id match" },
+    ] },
+    { title: "While playing", rows: [
+        { t: "switch", key: "gameQuiet", title: "Notifications wait", sub: "While a game has focus the cards go to the list; urgent ones still come", kw: "dnd do not disturb quiet" },
+        { t: "switch", key: "gameNoSuper", title: "Super alone does nothing", sub: "So a slip of the thumb does not open the start panel over the game", kw: "super key start panel tap" },
+        { t: "switch", key: "gameAwake", title: "Never lock or sleep", sub: "While a game is open: a gamepad is no input to niri", kw: "idle lock screen gamepad controller inhibit" },
+        { t: "switch", key: "gamePerf", title: "Performance power profile", sub: "Held while a game is open; the profile chosen in Power comes back as it closes",
+          when: (P, S) => !!S.has.powerprofilesctl, kw: "power profile performance" },
+        { t: "switch", key: "gameCalm", title: "The bar's visualizer rests", sub: "While a game has focus and no panel is open", kw: "cava spectrum cpu" },
     ] },
   ] },
 

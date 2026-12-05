@@ -224,4 +224,31 @@ JsonAdapter {
     property bool barDictation: true         // the bar: a mark and the time while it listens
     property string dictLive: "off"          // words in the card as you speak: "off" · "ru" · "en" (the draft's language)
     property bool dictMuffle: false          // music behind a wall while it listens (Voxtype's own pause off then)
+    // games (Settings → Games, services/Games): their windows (NiriConf), the shell while one plays, and how
+    // Steam games start (games.json, read by scripts/yohaku-game)
+    property bool gameFullscreen: true       // game windows open full screen
+    property string gameOutput: ""           // on this screen; "" where they start
+    property string gameWorkspace: ""        // on this named workspace; "" where they start
+    property bool gameVrr: true              // adaptive sync while a game is on screen (screens set to "When asked")
+    property string gameMatch: ""            // more app ids that are games, a regular expression (Lutris, Heroic…)
+    property bool gameQuiet: true            // notification cards wait in the list while a game has focus
+    property bool gameNoSuper: true          // Super alone does nothing while a game has focus
+    property bool gameAwake: true            // nothing locks or sleeps while a game is open (a gamepad is no input to niri)
+    property bool gamePerf: true             // power-profiles-daemon holds "performance" while a game is open
+    property bool gameCalm: true             // the bar's visualizer rests while a game has focus
+    property bool gameTear: false            // angel-niri: a full-screen game may tear, for less lag
+    property int gameBgFps: 0                // angel-niri: the other screens draw at most this often; 0 as usual
+    property bool gameWrap: false            // Steam games start through `yohaku game` (each game's launch options)
+    property bool gameMode: true             // GameMode (gamemoderun)
+    property bool gameMango: false           // the MangoHud overlay
+    property int gameFps: 0                  // a frame limit (DXVK, vkd3d; gamescope's own); 0 none
+    property bool gameWayland: false         // Proton's own Wayland driver (GE-Proton, proton-cachyos)
+    property bool gameDlss: false            // the newest DLSS swapped in (GE-Proton, proton-cachyos)
+    property bool gameFsr: false             // FSR 4 swapped in (GE-Proton, proton-cachyos; AMD)
+    property bool gameScope: false           // in gamescope
+    property real gameScopeScale: 1          // gamescope renders at this share of the screen and upscales
+    property string gameScopeFilter: "fsr"   // "fsr" · "nis" · "linear" · "pixel"
+    property string gameEnv: ""              // more variables for every game: "DXVK_HUD=fps PROTON_LOG=1"
+    property var games: ({})                 // per Steam app id: {window, gamemode, mangohud, fps, wayland, dlss, fsr, scope, env, args}; missing: as every game
+    property var gamePending: ({})           // Proton choices waiting for Steam to close: {"0" (every game) or app id: name, "" Steam's own}
 }

@@ -17,7 +17,7 @@ Singleton {
         command: ["setpriv", "--pdeathsig", "TERM", "--", "python3", "-I", Quickshell.shellDir + "/../scripts/yohaku-supertap"]
         stdout: SplitParser {
             onRead: line => {
-                if (line === "tap") { if (!Ui.locked) Ui.toggle("start"); }
+                if (line === "tap") { if (!Ui.locked && !Games.keepSuper) Ui.toggle("start"); }   // not over a game (Settings → Games)
                 else if (line === "noperm" || line === "noevdev") { root.problem = line; console.warn("supertap: " + line); }
             }
         }

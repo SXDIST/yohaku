@@ -18,5 +18,8 @@ const q = s => JSON.stringify(String(s));
 const num = v => { const s = (+v).toFixed(5).replace(/0+$/, "").replace(/\.$/, ""); return s === "-0" ? "0" : s; };
 const home = "~", Quickshell = { shellDir: "$SHELL" };
 const flt = v => { const s = num(v); return s.indexOf(".") < 0 ? s + ".0" : s; };
-const out = new Function("P", "B", "q", "num", "flt", "home", "Quickshell", body)(P, B, q, num, flt, home, Quickshell);
+const Games = { toolIds: [] };   // the Steam tools Settings → Games found: none yet on a first start
+const env0 = { home: home, terminal: P.terminal, browser: P.browser, files: P.files, step: P.volStep, max: P.volMax, pointer: P.shotPointer, disk: P.shotDisk };
+const bindEnv = Object.assign({ defaults: Object.assign({}, env0) }, env0);   // as NiriConf's bindEnv
+const out = new Function("P", "B", "q", "num", "flt", "home", "Quickshell", "Games", "bindEnv", body)(P, B, q, num, flt, home, Quickshell, Games, bindEnv);
 process.stdout.write(out);

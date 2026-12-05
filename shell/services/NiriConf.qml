@@ -138,6 +138,26 @@ Singleton {
             if (r.noShare) body.push('    block-out-from "screencast"');
             if (body.length) L.push("window-rule {", "    match " + m, ...body, "}");
         }
+        // games (Settings → Games): Steam's (not its tools), gamescope's and the user's own; then each game's
+        // own window, as later rules win
+        const gameBody = [];
+        if (D.gameFullscreen) gameBody.push("    open-fullscreen true");
+        if (D.gameOutput) gameBody.push("    open-on-output " + q(D.gameOutput));
+        if (D.gameWorkspace) gameBody.push("    open-on-workspace " + q(D.gameWorkspace));
+        if (D.gameVrr) gameBody.push("    variable-refresh-rate true");
+        if (gameBody.length) {
+            const tools = Games.toolIds || [];
+            L.push("window-rule {", '    match app-id="^steam_app_[1-9][0-9]*$"', '    match app-id="^gamescope$"');
+            on(!!D.gameMatch, "    match app-id=" + q(D.gameMatch));
+            on(tools.length > 0, "    exclude app-id=" + q("^steam_app_(" + tools.join("|") + ")$"));
+            L.push(...gameBody, "}");
+        }
+        const gameWin = { full: ["    open-fullscreen true"], usual: ["    open-fullscreen false", "    open-maximized false"],
+                          max: ["    open-fullscreen false", "    open-maximized true"], float: ["    open-fullscreen false", "    open-floating true"] };
+        for (const id in D.games || {}) {
+            const w = gameWin[(D.games[id] || {}).window];
+            if (w && /^\d+$/.test(id)) L.push("window-rule {", "    match app-id=" + q("^steam_app_" + id + "$"), ...w, "}");
+        }
         // motion: quick, no bounce, the shell's 240 / 420 ms; reduced runs at half length; then the speed
         if (P.motion === "off") L.push("animations {", "    off", "}");
         else {

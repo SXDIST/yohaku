@@ -66,7 +66,8 @@ Singleton {
         n.closed.connect(() => { root.hide(id); delete root._byId[id]; delete root._time[id]; });
         const all = server.item.trackedNotifications.values;
         if (all.length > keep) all[0].dismiss();
-        if (dnd && !(Prefs.notifCritical && n.urgency === NotificationUrgency.Critical)) { held++; return; }
+        // Do not disturb, or a game has focus (Settings → Games → While playing)
+        if ((dnd || Games.quiet) && !(Prefs.notifCritical && n.urgency === NotificationUrgency.Critical)) { held++; return; }
         if (rule === "mute") { held++; return; }
         if (Ui.open === "notifs") return;           // it appears in the open column instead
         if (n.urgency !== NotificationUrgency.Low) _sound();

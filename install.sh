@@ -92,6 +92,10 @@ optional=(
   "ffmpeg              ffmpeg                ffmpeg                ffmpeg                ffmpeg                recordings: pausing, the thumbnail's picture"
   "py:PIL              python-pillow python3-pillow python3-Pillow python3-pil better text reading on screenshots"
   "py:evdev            python-evdev  python3-evdev  python3-evdev  python3-evdev Super alone opens the start panel (and the input group)"
+  "py:vdf              python-vdf    python3-vdf    -              python3-vdf   Settings → Games: Proton and launch options in Steam's files"
+  "gamemoderun         gamemode              gamemode              gamemode              gamemode              Settings → Games: GameMode"
+  "mangohud            mangohud              mangohud              mangohud              mangohud              Settings → Games: the performance overlay"
+  "gamescope           gamescope             gamescope             gamescope             -                     Settings → Games: gamescope"
   "voxtype             -                     -                     -                     -                     dictation, Super D (voxtype.io; Arch: voxtype-bin from the AUR)"
   "wtype               wtype                 wtype                 wtype                 wtype                 dictation: typing the words into the window; the clipboard: pasting"
 )

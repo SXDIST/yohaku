@@ -115,6 +115,7 @@ Column {
             Loader {
                 active: rule.opened
                 width: parent.width
+                height: item ? item.implicitHeight : 0      // a Loader keeps its size after it unloads
                 sourceComponent: Item {
                     implicitHeight: g.implicitHeight
                     SetGroup { id: g; x: Theme.px(18); width: parent.width - Theme.px(18); group: root.groupFor(rule.index); bottomPadding: Theme.px(18) }

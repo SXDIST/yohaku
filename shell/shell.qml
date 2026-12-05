@@ -158,7 +158,9 @@ ShellRoot {
             return JSON.stringify({ open: Ui.open, page: Ui.page, locked: Ui.locked, settings: Ui.settings ? Ui.settingsPage : "",
                 watchers: { media: Media.watchers, cava: Cava.watchers, cavaFast: Cava.fastWatchers,
                             lyrics: Lyrics.watchers, eq: Eq.watchers, sys: Sys.watchers, sysDetail: Sys.detail, weather: Weather.watchers, dictation: Dictation.levelWatchers },
-                dictation: { up: Dictation.up, state: Dictation.state } });
+                dictation: { up: Dictation.up, state: Dictation.state },
+                games: { running: Games.running, playing: Games.playing, output: Games.gameOutput, quiet: Games.quiet, awake: Games.holdAwake,
+                         calm: Games.calm, angel: Games.angel, pending: Games.pending, needsWrite: Games.needsWrite } });
         }
     }
 }

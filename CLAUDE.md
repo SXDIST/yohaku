@@ -67,7 +67,7 @@ banner and diagram from `docs/src/*.html`.
   go as a line through the shell's FIFO instead, since a `qs ipc` client takes 40-90 ms to start).
   `session/*.in` are templates (`@YOHAKU@`) rendered by `install.sh`.
 - **Helpers** in `scripts/` (screenshots + OCR, recording, wallpaper rendering, lyrics alignment, dictation
-  live text, muffle, DDC, screencast portal, super-tap) run as separate processes the shell talks to.
+  live text, muffle, DDC, screencast portal, super-tap, Steam's files and game starts) run as separate processes the shell talks to.
 - **Look tokens**: `shell/Theme.qml` maps `mockup/tokens.css` one to one; `mockup/` holds the HTML mockups
   the shell was drawn from (rendered with headless Chromium by `mockup/render.sh`).
 
