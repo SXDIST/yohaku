@@ -9,8 +9,8 @@ import qs.services
 // The session's polkit agent: when a program asks for an administrator's password (pkexec, Settings → Storage
 // looking at the whole disk, a package manager, systemctl), this is where it is asked. One panel in the middle
 // of the focused screen, over everything but the lock: what wants the rights, the command when there is one,
-// and the password line of the lock screen. ↵ answers, Esc says no; a wrong password clears the line and
-// asks again.
+// and a password line that writes the Iroha poem instead of dots, a brushed kana a key (components/Iroha).
+// ↵ answers, Esc says no; a wrong password lets the kana go and asks again.
 //
 // The agent (auth/Agent.qml, Quickshell's PolkitAgent) lives as long as the shell; polkitd lets one agent hold
 // a login session, so another one already there (started by another desktop's units) keeps it and this one
@@ -265,7 +265,7 @@ Scope {
                         }
 
                         Item { width: 1; height: Theme.px(30) }
-                        // the password line, as on the lock screen: dots, a caret, the layout; the underline
+                        // the password line, as on the lock screen but written in kana: a caret, the layout; the underline
                         // turns the signal colour while a failure is on screen and runs while polkit checks
                         Item {
                             width: parent.width; height: Theme.px(16)
@@ -283,31 +283,44 @@ Scope {
                         }
                         Item {
                             id: line
-                            width: parent.width; height: Theme.px(40)
+                            width: parent.width; height: Theme.px(46)
                             readonly property bool plain: !!win.flow && win.flow.responseVisible
-                            Row {
+                            // the password writes the Iroha poem, a kana a key (components/Iroha); a response
+                            // polkit says may be seen (not a password) shows as typed
+                            Iroha {
+                                id: iroha
+                                visible: !line.plain
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.px(10)
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: line.plain ? input.text : "•".repeat(Math.min(input.text.length, 32))
-                                    color: Theme.ink
-                                    font.family: Theme.fMono; font.pixelSize: Theme.px(line.plain ? 15 : 18)
-                                    font.letterSpacing: line.plain ? 0 : Theme.px(9)
-                                    textFormat: Text.PlainText
-                                }
-                                Rectangle {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 1; height: Theme.px(20); color: Theme.ink
-                                    visible: win.asking && !panel.leaving
-                                    SequentialAnimation on opacity {
-                                        running: win.asking && !panel.leaving
-                                        loops: Animation.Infinite
-                                        PauseAnimation { duration: 600 }
-                                        NumberAnimation { to: 0; duration: 1 }
-                                        PauseAnimation { duration: 500 }
-                                        NumberAnimation { to: 1; duration: 1 }
-                                    }
+                                anchors.verticalCenterOffset: -Theme.px(3)
+                                width: parent.width - Theme.px(24)
+                                count: input.text.length
+                                hush: win.busy
+                            }
+                            Text {
+                                id: plainText
+                                visible: line.plain
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - Theme.px(24); elide: Text.ElideLeft
+                                text: input.text
+                                color: Theme.ink
+                                font.family: Theme.fMono; font.pixelSize: Theme.px(15)
+                                textFormat: Text.PlainText
+                            }
+                            // the caret glides after what is written
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenterOffset: -Theme.px(3)
+                                x: (line.plain ? Math.min(plainText.contentWidth, plainText.width) : iroha.end) + Theme.px(line.plain ? 4 : 2)
+                                Behavior on x { NumberAnimation { duration: Theme.mFast; easing.type: Easing.OutCubic } }
+                                width: 1; height: Theme.px(22); color: Theme.ink
+                                visible: win.asking && !panel.leaving
+                                SequentialAnimation on opacity {
+                                    running: win.asking && !panel.leaving
+                                    loops: Animation.Infinite
+                                    PauseAnimation { duration: 600 }
+                                    NumberAnimation { to: 0; duration: 1 }
+                                    PauseAnimation { duration: 500 }
+                                    NumberAnimation { to: 1; duration: 1 }
                                 }
                             }
                             Rectangle {

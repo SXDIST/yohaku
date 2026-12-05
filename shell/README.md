@@ -12,7 +12,7 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | OSD | ~1.5 s after a change | +7 MB while visible |
 | Notification cards | while a card is shown | one small window |
 | Lock screen | while locked | destroyed on unlock |
-| Password prompt (polkit) | while a program asks | the agent (`auth/Agent.qml`) is one D-Bus object, nothing measurable; the panel +10 MB while open, nothing stays after it closes |
+| Password prompt (polkit) | while a program asks | the agent (`auth/Agent.qml`) is one D-Bus object, nothing measurable; the panel +10 MB while open, nothing stays after it closes. A kana being written holds one small layer (the brush and its glow in `shaders/brush.frag`) for about a second: up to +24 MB while sixteen are typed at once, back to idle when it closes |
 | Control centre | while open | ~+10 MB while open, nothing stays after it closes (notifications moved to their own column) |
 | Mixer, notifications column | while open | ~+10 MB each while open, nothing stays after it closes; the mixer binds PipeWire's devices and streams only while open |
 | Player | while open | +30 MB while open (60 fps spectrum, ~7 % CPU while music plays) |
@@ -431,15 +431,20 @@ from an on-demand surface as soon as the pointer rests on a window.
 
 `WlSessionLock` + PAM (`/etc/pam.d/login`). Idle (Settings → Lock & power): lock after 10 min, monitors
 off a minute after, no suspend by default (`systemctl suspend` when set; it locks first); apps that inhibit
-idle are respected. If the shell dies while locked, niri stays locked (by design).
+idle are respected. If the shell dies while locked, niri stays locked (by design). The password line writes
+kana instead of dots, as the password prompt below does (`components/Iroha.qml`).
 
 ## Password prompts
 
 The shell is the session's polkit agent (`auth/`): pkexec, Settings → Storage counting the whole disk, a
 package manager or `systemctl` asking for an administrator's password get one panel in the middle of the
 focused screen. It shows what asks, the command when there is one (pkexec's `` `COMMAND' `` taken out of its
-sentence, whole up to six lines), the action id, and the password line of the lock screen; ↵ answers, Esc
-says no, a wrong password clears the line and asks again. Popups close when it comes; Settings, a tray menu
+sentence, whole up to six lines), the action id, and a password line. Instead of dots it writes the Iroha
+poem (いろはにほへと…, each kana once), one kana a key, so it shows how long the password is and nothing more
+(`components/Iroha.qml`): each kana is brushed on from the top left with a ragged, soaking front
+(`shaders/brush.frag`), glows, lifts a little and settles, the way a sung word does in the player; the line dims
+while polkit checks. ↵ answers, Esc says no; a wrong password lets the kana go from the end back and asks
+again. Popups close when it comes; Settings, a tray menu
 or the screenshot overlay stay under it and let go of the keyboard (`Ui.auth`).
 
 polkitd lets one agent hold a login session. If another holds it, the shell asks again after 5 s, 15 s and

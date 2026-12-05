@@ -9,7 +9,8 @@ import qs.components
 import qs.services
 
 // The lock screen of one output: the wallpaper dimmed from the left, a large serif clock, the date,
-// what is playing, and one password line. Type anywhere; Enter checks, Esc clears.
+// what is playing, and one password line (written in kana, components/Iroha). Type anywhere; Enter checks,
+// Esc clears.
 WlSessionLockSurface {
     id: surface
     required property var session
@@ -148,27 +149,30 @@ WlSessionLockSurface {
                 Item {
                     id: line
                     y: Theme.px(56); width: parent.width; height: Theme.px(36)
-                    Row {
+                    // the password writes the Iroha poem, a brushed kana a key (components/Iroha), as the
+                    // polkit prompt does; it dims while PAM checks and goes from the end back when it is wrong
+                    Iroha {
+                        id: iroha
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.verticalCenterOffset: -Theme.px(7)
-                        spacing: Theme.px(10)
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "•".repeat(Math.min(surface.session.buffer.length, 32))
-                            color: Theme.ink
-                            font.family: Theme.fMono; font.pixelSize: Theme.px(18); font.letterSpacing: Theme.px(9)
-                        }
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 1; height: Theme.px(22); color: Theme.ink
-                            visible: !surface.session.busy
-                            SequentialAnimation on opacity {
-                                loops: Animation.Infinite
-                                PauseAnimation { duration: 600 }
-                                NumberAnimation { to: 0; duration: 1 }
-                                PauseAnimation { duration: 500 }
-                                NumberAnimation { to: 1; duration: 1 }
-                            }
+                        width: parent.width - Theme.px(64)
+                        size: Theme.px(22)
+                        count: surface.session.buffer.length
+                        hush: surface.session.busy
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: -Theme.px(7)
+                        x: iroha.end + Theme.px(2)
+                        Behavior on x { NumberAnimation { duration: Theme.mFast; easing.type: Easing.OutCubic } }
+                        width: 1; height: Theme.px(24); color: Theme.ink
+                        visible: !surface.session.busy
+                        SequentialAnimation on opacity {
+                            loops: Animation.Infinite
+                            PauseAnimation { duration: 600 }
+                            NumberAnimation { to: 0; duration: 1 }
+                            PauseAnimation { duration: 500 }
+                            NumberAnimation { to: 1; duration: 1 }
                         }
                     }
                     Text {
