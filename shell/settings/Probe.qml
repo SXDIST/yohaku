@@ -70,8 +70,9 @@ Singleton {
         sounds: "for d in /usr/share/sounds/freedesktop/stereo $HOME/.local/share/sounds/*/stereo; do ls \"$d\" 2>/dev/null; done | sed 's/\\.[a-z]*$//' | sort -u",
         has: "for c in brightnessctl ddcutil nmcli bluetoothctl fprintd-enroll fprintd-list powerprofilesctl wf-recorder gpu-screen-recorder "
            + "nm-connection-editor pkexec pw-play canberra-gtk-play xdg-mime localectl timedatectl hostnamectl wl-mirror cliphist flatpak checkupdates "
-           + "accounts-daemon fc-list gsettings steam gamemoderun mangohud gamescope protontricks protonplus protonup-qt; do command -v $c >/dev/null 2>&1 && echo $c; done; "
-           + "[ -x /usr/lib/accounts-daemon ] || [ -x /usr/libexec/accounts-daemon ] && echo accountsservice; true",
+           + "accounts-daemon fc-list gsettings steam gamemoderun mangohud gamescope protontricks protonplus protonup-qt umu-run wine winetricks wl-copy; do command -v $c >/dev/null 2>&1 && echo $c; done; "
+           + "[ -x /usr/lib/accounts-daemon ] || [ -x /usr/libexec/accounts-daemon ] && echo accountsservice; "
+           + "[ -f \"${XDG_CONFIG_HOME:-$HOME/.config}/MangoHud/MangoHud.conf\" ] && echo mangohud.conf; true",
         time: "timedatectl show 2>/dev/null",
         locale: "localectl status 2>/dev/null | sed -n 's/^ *System Locale: //p' | tr ' ' '\\n'; locale 2>/dev/null | sed 's/\"//g'",
         host: Ui.demo ? "printf '%s\\n' hostname=yohaku 'os=Arch Linux' kernel=6.17.8-arch1-1 'cpu=AMD Ryzen 7 7840U (16 threads)' 'gpu=Radeon 780M' 'mem=32 GB' 'disk=214G of 953G' 'model=Framework Laptop 13' user=mira 'realname=Mira Sato' face="

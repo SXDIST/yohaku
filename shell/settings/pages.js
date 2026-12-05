@@ -61,8 +61,17 @@ function protonOpts(S, id) {
     return [["", id === "0" ? "Steam's own choice" : "As every game"]].concat(tools);
 }
 const gpu = (S, re) => { S.need("host"); return re.test(S.host.gpu || ""); };
-const startsOff = P => P.data.gameWrap ? "" : "Needs “Yohaku starts the games” (Steam, above)";
+// what yohaku game applies reaches Steam's games once it starts them, and always the games added by hand
+const startsOff = P => P.data.gameWrap || Object.keys(P.data.gameOwn || {}).length ? "" : "Needs “Yohaku starts the games” (Steam, above) or a game added by hand";
 const FPS = [[0, "None"], [30, "30"], [60, "60"], [90, "90"], [120, "120"], [144, "144"], [165, "165"]];
+// NVIDIA: Ada (RTX 40) and Blackwell (RTX 50) and newer have Smooth Motion; only Blackwell makes more than one frame
+const NV = /nvidia|geforce/i, NV40 = /\b(AD|GB)\d{3}|RTX\s*(PRO\s*)?[4-9]0\d0/i, NV50 = /\bGB\d{3}|RTX\s*(PRO\s*)?[5-9]0\d0/i;
+const DLSS_MODELS = [["", "The game's"], ["latest", "The newest (recommended)"], ["m", "M · DLSS 4.5, for Performance"],
+                     ["l", "L · DLSS 4.5, for Ultra performance"], ["k", "K · DLSS 4, lighter on RTX 20 and 30"],
+                     ["j", "J · DLSS 4"], ["e", "E · the older CNN model"]];
+const DLSS_MODES = [["", "The game's"], ["dlaa", "DLAA · full resolution"], ["quality", "Quality · 67 %"], ["balanced", "Balanced · 58 %"],
+                    ["performance", "Performance · 50 %"], ["ultra", "Ultra performance · 33 %"], ["custom", "A share of my own"]];
+const dlssFg = S => [[0, "The game's"], [2, "2×"]].concat(gpu(S, NV50) ? [[3, "3×"], [4, "4×"]] : []);
 
 const PAGES = [
 // ═══ Look ════════════════════════════════════════════════════════════════════════════════════════════
@@ -468,21 +477,61 @@ const PAGES = [
     ] },
     { title: "Games", when: (P, S) => !!S.games.steam.found, rows: [
         { t: "custom", src: "GamesList.qml", kw: "game list per game own proton launch options mangohud gamescope play protondb prefix winetricks protontricks folder" } ] },
+    { title: "Other games", rows: [
+        { t: "custom", src: "OwnGames.qml", kw: "add game exe downloaded internet installer appimage wine umu proton outside steam non-steam gog itch launcher app list" },
+        { t: "button", title: "Lutris, Heroic, Bottles", sub: "Give them yohaku game as the command prefix (wrapper) and what is set here applies to their games too",
+          btns: (P, S) => [["Copy", R => R.detached(["wl-copy", "--", S.games.wrapPrefix.trim()])]],
+          when: (P, S) => !!S.has["wl-copy"], kw: "lutris heroic bottles wrapper command prefix gog epic" },
+    ] },
     { title: "How they start", rows: [
         { t: "switch", key: "gameMode", title: "GameMode", sub: "Feral's daemon sets the processor and graphics card for speed while a game runs",
           off: startsOff, when: (P, S) => !!S.has.gamemoderun, kw: "gamemoderun feral performance governor" },
-        { t: "switch", key: "gameMango", title: "Performance overlay", sub: "MangoHud: frame rate, frame times, loads and temperatures in a corner. Right Shift F12 hides it",
-          off: startsOff, when: (P, S) => !!S.has.mangohud, kw: "mangohud fps counter hud overlay" },
-        { t: "seg", key: "gameFps", title: "Frame limit", sub: "DirectX games under Proton (DXVK, vkd3d-proton); in gamescope, any game", opts: FPS,
+        { t: "seg", key: "gameFps", title: "Frame limit", sub: "DirectX games under Proton and Wine (DXVK, vkd3d-proton); Linux games through MangoHud; in gamescope, any game", opts: FPS,
           off: startsOff, kw: "fps cap limit framerate" },
-        { t: "switch", key: "gameWayland", title: "Wayland straight", sub: "GE-Proton and proton-cachyos: the game draws through niri itself, not X11. Smoother; a few games misbehave",
-          off: startsOff, kw: "wayland proton_enable_wayland x11 xwayland" },
-        { t: "switch", key: "gameDlss", title: "The newest DLSS", sub: "GE-Proton and proton-cachyos swap in NVIDIA's latest upscaler", off: startsOff,
-          when: (P, S) => gpu(S, /nvidia/i), kw: "dlss nvidia upscaling proton_dlss_upgrade" },
         { t: "switch", key: "gameFsr", title: "FSR 4", sub: "GE-Proton and proton-cachyos swap in AMD's newest upscaler (Radeon RX 9000)", off: startsOff,
           when: (P, S) => gpu(S, /amd|radeon/i), kw: "fsr amd upscaling proton_fsr4_upgrade" },
-        { t: "text", key: "gameEnv", title: "Variables", sub: "More for every game, as NAME=value", placeholder: "None", off: startsOff, kw: "environment env dxvk proton_log" },
-        { t: "note", title: "Each game can differ: open it in the list above. Its own launch options in Steam still apply.", when: P => P.data.gameWrap },
+        { t: "text", key: "gameEnv", title: "Variables", sub: "More for every game, as NAME=value; they win over what is chosen here", placeholder: "None", off: startsOff, kw: "environment env dxvk proton_log" },
+        { t: "note", title: "Each game can differ: open it in a list above. A Steam game's own launch options still apply.", when: P => P.data.gameWrap || Object.keys(P.data.gameOwn || {}).length },
+    ] },
+    { title: "NVIDIA", when: (P, S) => gpu(S, NV), rows: [
+        { t: "switch", key: "gameDlss", title: "The newest DLSS", sub: "The driver brings NVIDIA's newest DLSS files to every game under Proton (GE-Proton and proton-cachyos also swap them in). A few games refuse",
+          off: startsOff, kw: "dlss nvidia upscaling proton_dlss_upgrade ngx updater dll swapper" },
+        { t: "choice", key: "gameDlssPreset", title: "DLSS model", sub: "Chosen by the driver over the game's own; Ray Reconstruction and frame generation take their newest too. Brings the newest files with it",
+          opts: DLSS_MODELS, off: startsOff, kw: "dlss preset model transformer cnn render_preset override 4.5 k m l" },
+        { t: "choice", key: "gameDlssMode", title: "DLSS quality", sub: "Over the game's own choice, where the game has DLSS switched on",
+          opts: DLSS_MODES, off: startsOff, kw: "dlss mode dlaa quality balanced performance ultra scale resolution" },
+        { t: "slider", key: "gameDlssScale", title: "Renders at", sub: "A share of the screen, upscaled by DLSS", min: 33, max: 100, step: 1, fmt: v => Math.round(v) + " %",
+          when: P => P.data.gameDlssMode === "custom", off: startsOff, kw: "dlss custom scaling ratio" },
+        { t: "choice", key: "gameDlssFg", title: "Frame generation", sub: "In games with DLSS frame generation switched on: frames made per one drawn. More than 2× needs an RTX 50",
+          opts: (P, S) => dlssFg(S), off: startsOff, kw: "dlss frame generation multi mfg dlssg 2x 3x 4x" },
+        { t: "switch", key: "gameDlssHud", title: "DLSS says what runs", sub: "Its version, model and mode in a corner, while it upscales. Proton keeps the choice in each game's prefix, so off clears it there at the next start",
+          off: startsOff, kw: "dlss indicator debug overlay version" },
+        { t: "switch", key: "gameSmooth", title: "Smooth Motion", sub: "The driver makes a frame between each two drawn: any Vulkan game, DirectX ones under Proton and Wine, 64-bit only. Not together with DLSS frame generation",
+          off: startsOff, when: (P, S) => gpu(S, NV40), kw: "smooth motion frame generation interpolation nvpresent driver doubling" },
+        { t: "switch", key: "gameShaderCache", title: "A larger shader cache", sub: "Up to 12 GB and never trimmed: once a game has built its shaders, they do not stutter again",
+          off: startsOff, kw: "shader cache stutter __gl_shader_disk_cache size" },
+        { t: "switch", key: "gamePrime", title: "On the NVIDIA card", sub: "This computer has two graphics cards: games draw on NVIDIA's",
+          off: startsOff, when: (P, S) => gpu(S, NV) && /;/.test(S.host.gpu || ""), kw: "prime offload hybrid optimus laptop dgpu" },
+        { t: "note", title: "Reflex needs nothing here: a game's own switch works in DirectX games under Proton, and in Vulkan ones with driver 615 and newer." },
+    ] },
+    { title: "Performance overlay", when: (P, S) => !!S.has.mangohud, rows: [
+        { t: "switch", key: "gameMango", title: "MangoHud", sub: "Frame rate, frame times, loads and temperatures in a corner. Right Shift F12 shows or hides it",
+          off: startsOff, kw: "mangohud fps counter hud overlay performance" },
+        { t: "choice", key: "gameMangoShow", title: "Shows", opts: (P, S) => [["fps", "The frame rate"], ["compact", "A line: frame rate, loads"],
+                                                                           ["full", "Everything: clocks, temperatures, memory, frame times"]]
+                                                                           .concat(S.has["mangohud.conf"] ? [["own", "As your MangoHud.conf says"]] : []),
+          when: P => P.data.gameMango, off: startsOff, kw: "mangohud layout preset config" },
+        { t: "seg", key: "gameMangoPos", title: "Corner", opts: [["tl", "Top left"], ["tr", "Top right"], ["bl", "Bottom left"], ["br", "Bottom right"]],
+          when: P => P.data.gameMango && P.data.gameMangoShow !== "own", off: startsOff, kw: "mangohud position" },
+        { t: "seg", key: "gameMangoSize", title: "Size", opts: [["s", "Small"], ["m", "Medium"], ["l", "Large"]],
+          when: P => P.data.gameMango && P.data.gameMangoShow !== "own", off: startsOff, kw: "mangohud font size" },
+        { t: "switch", key: "gameMangoHidden", title: "Starts hidden", sub: "Until Right Shift F12",
+          when: P => P.data.gameMango && P.data.gameMangoShow !== "own", off: startsOff, kw: "mangohud hidden toggle" },
+    ] },
+    { title: "X11 and Wayland", rows: [
+        { t: "switch", key: "xwayland", title: "Older X11 apps", sub: "xwayland-satellite: most games under Proton and Wine, and Steam itself, still draw through X11", kw: "xwayland x11 satellite steam wine" },
+        { t: "switch", key: "gameWayland", title: "Games draw on Wayland", sub: "Straight through niri, no X11 between: Proton (GE-Proton, proton-cachyos) and Wine take their Wayland driver, SDL games theirs. Smoother; a few games misbehave",
+          off: startsOff, kw: "wayland proton_enable_wayland x11 xwayland sdl_videodriver wine" },
     ] },
     { title: "Gamescope", when: (P, S) => !!S.has.gamescope, rows: [
         { t: "switch", key: "gameScope", title: "In gamescope", sub: "Valve's small compositor round the game: its own size and upscaling, the mouse held inside", off: startsOff, kw: "gamescope steam deck nested" },
@@ -500,7 +549,7 @@ const PAGES = [
         { t: "switch", key: "gameTear", title: "Tearing for less lag", sub: "A full-screen game's frame shows at once instead of at the next refresh", when: (P, S) => S.games.angel, kw: "tearing latency vsync async" },
         { t: "seg", key: "gameBgFps", title: "Other screens draw", sub: "At most this often while a game runs, leaving the graphics card to it", opts: [[0, "As usual"], [60, "60 fps"], [30, "30 fps"]],
           when: (P, S) => S.games.angel && S.outputs.length > 1, kw: "background fps monitors" },
-        { t: "text", key: "gameMatch", title: "Other games", sub: "Their app ids, as a regular expression: Lutris, Heroic, itch, a game started by hand", placeholder: "None", kw: "lutris heroic itch wine exe app id match" },
+        { t: "text", key: "gameMatch", title: "More games", sub: "Their app ids, as a regular expression: Lutris, Heroic, itch (games added here are known already)", placeholder: "None", kw: "lutris heroic itch wine exe app id match" },
     ] },
     { title: "While playing", rows: [
         { t: "switch", key: "gameQuiet", title: "Notifications wait", sub: "While a game has focus the cards go to the list; urgent ones still come", kw: "dnd do not disturb quiet" },

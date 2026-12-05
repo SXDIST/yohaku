@@ -243,12 +243,25 @@ JsonAdapter {
     property bool gameMango: false           // the MangoHud overlay
     property int gameFps: 0                  // a frame limit (DXVK, vkd3d; gamescope's own); 0 none
     property bool gameWayland: false         // Proton's own Wayland driver (GE-Proton, proton-cachyos)
-    property bool gameDlss: false            // the newest DLSS swapped in (GE-Proton, proton-cachyos)
+    property bool gameDlss: false            // the newest DLSS files (NGX updater; GE-Proton's and proton-cachyos' own swap)
+    property string gameDlssPreset: ""       // NVIDIA's driver picks this DLSS model: "" the game's, "latest", "k", "m", "l", "j", "e"
+    property string gameDlssMode: ""         // DLSS quality forced: "" the game's · "dlaa" · "quality" · "balanced" · "performance" · "ultra" · "custom"
+    property int gameDlssScale: 67           // "custom": the share of the screen DLSS renders at, 33-100 %
+    property int gameDlssFg: 0               // DLSS frame generation forced to 2, 3 or 4 frames per rendered one; 0 the game's
+    property bool gameDlssHud: false         // DLSS's own corner note: which version and model run
+    property bool gameSmooth: false          // NVIDIA Smooth Motion: the driver adds a frame between each two (RTX 40 and newer)
+    property bool gameShaderCache: true      // NVIDIA's shader cache may grow to 12 GB and is never trimmed (less stutter)
+    property bool gamePrime: true            // a laptop with two graphics cards: games on the NVIDIA one
+    property string gameMangoShow: "compact" // the overlay shows: "fps" · "compact" · "full" · "own" (your MangoHud.conf)
+    property string gameMangoPos: "tl"       // its corner: "tl" · "tr" · "bl" · "br" · "tc"
+    property string gameMangoSize: "m"       // its text: "s" · "m" · "l"
+    property bool gameMangoHidden: false     // it starts hidden (Right Shift F12 shows it)
     property bool gameFsr: false             // FSR 4 swapped in (GE-Proton, proton-cachyos; AMD)
     property bool gameScope: false           // in gamescope
     property real gameScopeScale: 1          // gamescope renders at this share of the screen and upscales
     property string gameScopeFilter: "fsr"   // "fsr" · "nis" · "linear" · "pixel"
     property string gameEnv: ""              // more variables for every game: "DXVK_HUD=fps PROTON_LOG=1"
     property var games: ({})                 // per Steam app id: {window, gamemode, mangohud, fps, wayland, dlss, fsr, scope, env, args}; missing: as every game
+    property var gameOwn: ({})               // games added by hand: {id: {name, exe, runner "proton"|"wine"|"native", proton, icon, appId}}
     property var gamePending: ({})           // Proton choices waiting for Steam to close: {"0" (every game) or app id: name, "" Steam's own}
 }

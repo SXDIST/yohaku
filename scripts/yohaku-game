@@ -1,24 +1,51 @@
 #!/usr/bin/env python3
-"""yohaku game COMMAND…: how a Steam game starts in Yohaku. Settings → Games puts `…/bin/yohaku game` before
-%command% in each game's launch options (scripts/yohaku-games), and this reads, at every start, what
-~/.local/state/yohaku/games.json says for that game (Steam gives its id as SteamAppId), falling back to what
-holds for every game: GameMode, MangoHud, gamescope, a frame limit, Proton's Wayland and upscaler switches,
-more variables, more arguments. So nothing in Steam changes when a setting does.
+"""yohaku game COMMAND…: how a game starts in Yohaku. Settings → Games puts `…/bin/yohaku game` before
+%command% in each Steam game's launch options (scripts/yohaku-games); a game added there by hand starts as
+`yohaku game --own ID` (its menu entry); Lutris, Heroic, Bottles and the like take `yohaku game` as their
+command prefix. At every start this reads what ~/.local/state/yohaku/games.json says for that game (Steam
+gives its id as SteamAppId), falling back to what holds for every game: GameMode, the MangoHud overlay (its
+look written beside games.json, or your own MangoHud.conf), gamescope, a frame limit, Wayland instead of
+X11, NVIDIA's DLSS overrides, Smooth Motion and shader cache, FSR 4, more variables, more arguments. So
+nothing in Steam changes when a setting does.
+
+A game added by hand runs as its kind says: a Windows program through umu-run with a Proton build (its own
+prefix under ~/.local/share/yohaku/prefixes, its windows then called steam_app_ID) or through Wine, a Linux
+one as it is, from its own folder.
 
 It never stands in the way: anything it cannot read or find is left out, and a failure runs the command as
 it came. The last starts are in ~/.local/state/yohaku/games.log. YOHAKU_GAMES names another games.json
 (its log goes beside it); YOHAKU_GAME_DRY=1 prints the command instead of running it."""
-import json, os, shlex, shutil, subprocess, sys, time
+import json, os, re, shlex, shutil, subprocess, sys, time
 
-STATE = os.path.join(os.path.expanduser("~"), ".local/state/yohaku")
-# gamescope renders at this share of the screen and upscales
+HOME = os.path.expanduser("~")
+STATE = os.path.join(HOME, ".local/state/yohaku")
+PREFIXES = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share"), "yohaku/prefixes")
 FILTERS = {"fsr": "fsr", "nis": "nis", "linear": "linear", "pixel": "pixel"}
+# DLSS Super Resolution modes NVIDIA's driver settings know (DXVK-NVAPI DRS)
+DLSS_MODES = {"dlaa": "dlaa", "quality": "quality", "balanced": "balanced", "performance": "performance",
+              "ultra": "ultra_performance", "custom": "custom"}
+# MangoHud: where, how big, what it shows
+CORNERS = {"tl": "top-left", "tr": "top-right", "bl": "bottom-left", "br": "bottom-right", "tc": "top-center"}
+SIZES = {"s": 18, "m": 22, "l": 28}
+SHOWS = {
+    "fps": ["fps_only", "fps"],
+    "compact": ["horizontal", "hud_compact", "fps", "frametime=0", "frame_timing=0", "gpu_stats", "cpu_stats", "ram=0", "vram=0"],
+    "full": ["fps", "frametime", "frame_timing=1", "gpu_stats", "gpu_temp", "gpu_core_clock", "gpu_power", "vram",
+             "cpu_stats", "cpu_temp", "cpu_mhz", "ram", "throttling_status", "wine", "engine_version", "resolution", "present_mode"],
+}
 
 
-def settings(appid):
+def has(c):
+    return shutil.which(c) is not None
+
+
+def doc():
     path = os.environ.get("YOHAKU_GAMES") or os.path.join(STATE, "games.json")
     with open(path) as f:
-        d = json.load(f)
+        return json.load(f)
+
+
+def settings(d, appid):
     s = dict(d.get("default") or {})
     for k, v in ((d.get("games") or {}).get(appid) or {}).items():
         if v is None or v == "":
@@ -41,23 +68,156 @@ def screen():
         return None
 
 
-def build(cmd, appid):
-    s = settings(appid)
+def nvidia():
+    return os.path.exists("/proc/driver/nvidia/version")
+
+
+def hybrid():
+    """More than one graphics card (a laptop's built-in one and NVIDIA's)."""
+    try:
+        return len([c for c in os.listdir("/sys/class/drm") if re.fullmatch(r"card\d+", c)]) > 1
+    except OSError:
+        return False
+
+
+def own_command(d, gid, env):
+    """A game added by hand: (command, folder, kind)."""
+    g = (d.get("own") or {}).get(gid)
+    if not g or not g.get("exe"):
+        raise LookupError("no game " + gid)
+    exe = os.path.expanduser(g["exe"])
+    folder = os.path.dirname(exe)
+    runner = g.get("runner") or ("native" if not re.search(r"\.(exe|bat|msi)$", exe, re.I) else "proton")
+    prefix = os.path.expanduser(g.get("prefix") or os.path.join(PREFIXES, gid))
+    if runner == "native":
+        if exe.endswith(".sh") and not os.access(exe, os.X_OK):
+            return ["sh", exe], folder, "native"
+        return [exe], folder, "native"
+    env["WINEPREFIX"] = prefix                             # made just before the start (main)
+    if runner == "wine":
+        return (["wine", "msiexec", "/i", exe] if exe.lower().endswith(".msi") else ["wine", exe]), folder, "wine"
+    # Proton outside Steam: umu-run sets up the runtime and the prefix as Steam would
+    env["GAMEID"] = "umu-" + gid
+    tool = g.get("proton") or ""
+    path = (d.get("tools") or {}).get(tool) or tool
+    if path:
+        env["PROTONPATH"] = path
+    env.setdefault("STORE", "none")
+    return ["umu-run", exe], folder, "proton"
+
+
+def mango_conf(s, gid, fps_limit):
+    """MangoHud's look in Yohaku's: bone on black, flat, the shell's mono font. Written beside games.json."""
+    look = s.get("mangoShow") or "compact"
+    lines = list(SHOWS.get(look, SHOWS["compact"]))
+    lines += ["position=" + CORNERS.get(s.get("mangoPos") or "tl", "top-left"),
+              "font_size=" + str(SIZES.get(s.get("mangoSize") or "m", 22)),
+              "background_alpha=0.55", "background_color=000000", "round_corners=0", "alpha=1",
+              "text_color=CDC4BA", "gpu_color=CDC4BA", "cpu_color=CDC4BA", "vram_color=CDC4BA", "ram_color=CDC4BA",
+              "engine_color=CDC4BA", "wine_color=CDC4BA", "frametime_color=CDC4BA", "io_color=CDC4BA", "media_player_color=CDC4BA",
+              "fps_color_change=0", "gpu_load_change=0", "cpu_load_change=0",
+              "toggle_hud=Shift_R+F12", "table_columns=3" if look == "full" else "table_columns=4"]
+    font = (s.get("mangoFont") or "")
+    if font and os.path.isfile(font):
+        lines.append("font_file=" + font)
+    if s.get("mangoHidden"):
+        lines.append("no_display")
+    if fps_limit:
+        lines += ["fps_limit=" + str(fps_limit), "fps_limit_method=late"]
+    d = os.path.dirname(os.environ["YOHAKU_GAMES"]) if os.environ.get("YOHAKU_GAMES") else STATE
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, "mangohud-" + (re.sub(r"[^\w-]", "", gid) or "game") + ".conf")
+    with open(path, "w") as f:
+        f.write("# written by yohaku game at each start (Settings → Games → Performance overlay)\n" + "\n".join(lines) + "\n")
+    return path
+
+
+def mark(gid, kind):
+    """For the shell: which game Yohaku just started, so it can learn its window (a Linux or Wine game's)."""
+    try:
+        d = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "yohaku")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "game-start.json"), "w") as f:
+            json.dump({"id": gid, "pid": os.getpid(), "kind": kind, "t": time.time()}, f)
+    except OSError:
+        pass
+
+
+def build(cmd, appid, d, own=False):
+    s = settings(d, appid)
     env = dict(os.environ)
-    pre = []
-    has = lambda c: shutil.which(c) is not None
+    pre, cwd = [], None
+    if own:
+        cmd, cwd, kind = own_command(d, appid, env)
+    elif env.get("STEAM_COMPAT_DATA_PATH") or env.get("WINEPREFIX") or re.search(r"(^|/)(wine\d*|umu-run|proton)$", cmd[0]):
+        kind = "proton" if env.get("STEAM_COMPAT_DATA_PATH") else "wine"
+    else:
+        kind = "native"
+    windows = kind != "native"
     for tok in shlex.split(str(s.get("env") or "")):
         if "=" in tok and not tok.startswith("="):
             k, v = tok.split("=", 1)
             env[k] = v
+
+    # ── X11 or Wayland ──
     if s.get("wayland"):
-        env["PROTON_ENABLE_WAYLAND"] = "1"
-    if s.get("dlss"):
-        env["PROTON_DLSS_UPGRADE"] = "1"
+        if kind == "proton":
+            env["PROTON_ENABLE_WAYLAND"] = "1"            # GE-Proton, proton-cachyos (and Valve's newer)
+        elif kind == "wine":
+            env.pop("DISPLAY", None)                       # Wine takes its Wayland driver when there is no X11
+        else:
+            env.setdefault("SDL_VIDEODRIVER", "wayland,x11")
+            env.setdefault("SDL_VIDEO_DRIVER", "wayland,x11")
+
+    # ── NVIDIA ──
+    nv = nvidia()
+    preset, mode, fg = s.get("dlssPreset") or "", s.get("dlssMode") or "", int(s.get("dlssFg") or 0)
+    if windows and (s.get("dlss") or preset or mode or fg):
+        env["PROTON_ENABLE_NVAPI"] = "1"
+    if s.get("dlss") or preset:
+        env["PROTON_DLSS_UPGRADE"] = "1"                   # GE-Proton, proton-cachyos: the newest DLSS files
+        env["PROTON_ENABLE_NGX_UPDATER"] = "1"             # every Proton: the driver brings the newest DLSS
+    drs = {}
+    if preset:
+        drs.update({"NGX_DLSS_SR_OVERRIDE": "on", "NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION": "render_preset_" + preset,
+                    "NGX_DLSS_RR_OVERRIDE": "on", "NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION": "render_preset_latest",
+                    "NGX_DLSS_FG_OVERRIDE": "on", "NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION": "render_preset_latest",
+                    "SL_DLSS_OVERRIDE": "on"})
+    if mode in DLSS_MODES:
+        drs.update({"NGX_DLSS_SR_OVERRIDE": "on", "NGX_DLSS_SR_MODE": DLSS_MODES[mode]})
+        if mode == "custom":
+            drs["NGX_DLSS_SR_OVERRIDE_SCALING_RATIO"] = str(max(33, min(100, int(s.get("dlssScale") or 67))))
+    if fg:
+        drs.update({"NGX_DLSS_FG_OVERRIDE": "on", "NGX_DLSSG_MULTI_FRAME_COUNT": str(max(1, min(5, fg - 1)))})
+    for k, v in drs.items():
+        env.setdefault("DXVK_NVAPI_DRS_" + k, v)
+    if windows:
+        # kept in the prefix's registry: switched off again explicitly
+        on = bool(s.get("dlssHud"))
+        env.setdefault("DXVK_NVAPI_SET_NGX_DEBUG_OPTIONS", "DLSSIndicator=1024,DLSSGIndicator=2" if on else "DLSSIndicator=0,DLSSGIndicator=0")
+    elif s.get("dlssHud"):
+        env.setdefault("__NGX_SHOW_INDICATOR", "1024")
+    if s.get("smooth"):
+        env["NVPRESENT_ENABLE_SMOOTH_MOTION"] = "1"        # RTX 40 and newer, Vulkan (DirectX through Proton too)
+    if s.get("shaderCache"):
+        env.setdefault("__GL_SHADER_DISK_CACHE_SIZE", "12000000000")
+        env.setdefault("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP", "1")
+    if s.get("prime") and nv and hybrid():
+        env.update({"__NV_PRIME_RENDER_OFFLOAD": "1", "__GLX_VENDOR_LIBRARY_NAME": "nvidia", "__VK_LAYER_NV_optimus": "NVIDIA_only"})
     if s.get("fsr"):
         env["PROTON_FSR4_UPGRADE"] = "1"
+
+    # ── overlay, frame limit, gamescope ──
     fps = int(s.get("fps") or 0)
     mango = bool(s.get("mangohud")) and has("mangohud") and env.get("MANGOHUD") != "1"
+    # a Linux game has no DXVK to cap it: MangoHud does, hidden when the overlay is off
+    mango_cap = fps if (not windows and fps and not s.get("scope") and has("mangohud") and env.get("MANGOHUD") != "1") else 0
+    if (mango or mango_cap) and s.get("mangoShow") == "own":   # your own MangoHud.conf, the cap added
+        if mango_cap:
+            env["MANGOHUD_CONFIG"] = ",".join(x for x in [env.get("MANGOHUD_CONFIG", ""), "" if mango else "no_display",
+                                                          "fps_limit=" + str(mango_cap)] if x)
+    elif mango or mango_cap:
+        env["MANGOHUD_CONFIGFILE"] = mango_conf(s if mango else dict(s, mangoHidden=True), appid, mango_cap)
     if s.get("scope") and has("gamescope"):
         g = ["gamescope", "-f", "--force-grab-cursor"]
         scr = screen()
@@ -75,14 +235,15 @@ def build(cmd, appid):
             g += ["--mangoapp"]
             mango = False
         pre += g + ["--"]
-    elif fps:
+    elif fps and windows:
         env["DXVK_FRAME_RATE"] = env["VKD3D_FRAME_RATE"] = str(fps)
     if s.get("gamemode") and has("gamemoderun") and "libgamemode" not in env.get("LD_PRELOAD", ""):
         pre = ["gamemoderun"] + pre
-    if mango:
+    if mango or mango_cap:
         pre += ["mangohud"]
     args = shlex.split(str(s.get("args") or ""))
-    return pre + cmd + args, env
+    env["YOHAKU_GAME"] = appid or "1"
+    return pre + cmd + args, env, cwd, kind
 
 
 def log(line):
@@ -99,20 +260,42 @@ def log(line):
 
 def main():
     cmd = sys.argv[1:]
-    if not cmd:
+    own = bool(cmd) and cmd[0] == "--own"
+    if own:
+        if len(cmd) < 2:
+            print("yohaku game --own ID", file=sys.stderr)
+            return 2
+        appid, cmd = cmd[1], cmd[2:]
+    else:
+        appid = os.environ.get("SteamAppId") or os.environ.get("SteamGameId") or ""
+    if not cmd and not own:
         print(__doc__)
         return 2
-    appid = os.environ.get("SteamAppId") or os.environ.get("SteamGameId") or ""
+    cwd, kind = None, ""
     try:
-        argv, env = build(cmd, appid)
+        argv, env, cwd, kind = build(cmd, appid, doc(), own)
     except Exception as e:
+        if own:                                            # nothing to fall back to
+            log(time.strftime("%F %T ") + appid + " not started (" + type(e).__name__ + ": " + str(e) + ")")
+            print("yohaku game: " + str(e), file=sys.stderr)
+            return 1
         argv, env = cmd, dict(os.environ)
         log(time.strftime("%F %T ") + appid + " as it came (" + type(e).__name__ + ": " + str(e) + ")")
     else:
         log(time.strftime("%F %T ") + appid + " " + shlex.join(argv))
     if os.environ.get("YOHAKU_GAME_DRY"):                 # tests: say what would run
+        extra = {k: v for k, v in env.items() if os.environ.get(k) != v}
         print(shlex.join(argv))
+        print(" ".join(k + "=" + shlex.quote(v) for k, v in sorted(extra.items())))
+        if "DISPLAY" in os.environ and "DISPLAY" not in env:
+            print("-DISPLAY")
         return 0
+    if own:
+        if kind != "native":
+            os.makedirs(env["WINEPREFIX"], exist_ok=True)
+        mark(appid, kind)
+        if cwd and os.path.isdir(cwd):
+            os.chdir(cwd)
     os.execvpe(argv[0], argv, env)
 
 

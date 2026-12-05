@@ -24,7 +24,7 @@ The look comes from `Theme.qml`, which maps `mockup/tokens.css` one to one.
 | Dictation card | while Voxtype listens or writes, and ~1.5 s after | one small window; while it listens `voxtype-audio-bridge` (the mic level, ~100 lines a second, read 25 times a second into a 64-dot line) |
 | Words as you speak | while Voxtype listens, when turned on | `scripts/yohaku-live-text`, its own process: ~25 % of one core and ~130 MB while it listens, nothing after |
 | Music behind a wall | while Voxtype listens, when chosen | `scripts/yohaku-muffle` for a second at each start and stop; a small filter graph (a bass shelf, three low-pass biquads, a crossfade) inside each music stream while the setting is on, idle (dry) between dictations |
-| Games | always (`services/Games`: which windows are games, from niri's window events; no process of its own) | Steam is read once 4 s after start (`scripts/yohaku-games list`, ~0.2 s of one core) and when Settings → Games opens; while that page shows, `pgrep -x steam` every 3 s. While Proton choices or launch options wait for Steam to close, one sleeping Python helper (~10 MB) checks `/proc` every 2 s. While a game is open: `powerprofilesctl launch … sleep infinity` holds the performance profile |
+| Games | always (`services/Games`: which windows are games, from niri's window events; no process of its own) | Steam is read once 4 s after start (`scripts/yohaku-games list`, ~0.2 s of one core) and when Settings → Games opens; while that page shows, `pgrep -x steam` every 3 s. While Proton choices or launch options wait for Steam to close, one sleeping Python helper (~10 MB) checks `/proc` every 2 s. While a game is open: `powerprofilesctl launch … sleep infinity` holds the performance profile. Games added by hand: `yohaku-games desktop` (~0.1 s) when the list changes; a watched file in `$XDG_RUNTIME_DIR` (no process) learns a window, with one short `sh` up `/proc` per new window for 2 min after a start from here |
 | Settings → Storage | while its page shows | +11 MB over Settings on another page (only the open tab is built); `scripts/yohaku-disk` (~70 MB, the count of folders in memory) lives only while the page does, or until a count under way when it closed is finished and saved. Counting the home folder (1.7 M files) takes ~4 s: ncdu with 8 threads under `nice`, read as it streams; the count is kept in `~/.cache/yohaku/disk`, so the page opens on the last one at once, in the folder it showed, and counts again only when asked. The whole system disk with a btrfs home (2.3 M files) takes ~6 s. Clean up's sizes (`du` of a dozen places, `paccache -d`, `pacman -Qi`) take a few seconds in the background |
 | Music in the bar | while a track exists | +0 MB; ~2.4 % CPU while playing (cava + one bar redraw per frame, 20 fps). `Spectrum` hands new values to its shader only when a dot would change, so a frame that lights the same dots is not drawn (the wide visualizer skips ~1 in 10, the narrow one ~6 in 7, silence all) |
 | Bar under a fullscreen window | while a fullscreen window covers its screen (`Niri.covered`: a game, a video) | 0 % CPU: niri draws the window over the top layer, so the bar stops its load meters (and with them `nvidia-smi`), its visualizer (cava) and its lyric line, and takes them up again the moment it shows (the overview, another column, the window leaving fullscreen) |
@@ -217,7 +217,7 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   Voxtype's own pause is off then).
 - **Games**: `services/Games` decides which windows are games: `steam_app_<id>` (Steam's tools left out: their
   ids come from Steam's `appinfo.vdf` through the last scan, kept as `steam.json` in the state dir), `gamescope`,
-  and `gameMatch` (Other games, a regular expression). NiriConf writes one window rule for them (full screen,
+  the games added by hand, and `gameMatch` (More games, a regular expression). NiriConf writes one window rule for them (full screen,
   screen, workspace, `variable-refresh-rate`, which needs the screen's VRR set to When asked) and one per game
   with its own window. While a game has focus, notification cards wait (`Games.quiet`, like Do not disturb),
   Super alone does nothing (`keepSuper`) and cava rests (`calm`, unless a panel is open); full screen, it covers
@@ -236,8 +236,29 @@ rebinds the old one to `spawn "true"` (a later bind wins; niri cannot remove one
   beside `niri.kdl` holds every game's and each game's choices, and `scripts/yohaku-game` (what
   `yohaku game` runs) reads it at each start (`SteamAppId`): GameMode, MangoHud (`--mangoapp` inside
   gamescope), gamescope at the focused output's size with an upscaler, `DXVK_FRAME_RATE`/`VKD3D_FRAME_RATE`,
-  `PROTON_ENABLE_WAYLAND`, `PROTON_DLSS_UPGRADE`, `PROTON_FSR4_UPGRADE`, variables, arguments. It never stops
-  a game from starting: anything it cannot read is left out. `games.log` beside it keeps the last starts.
+  Wayland (`PROTON_ENABLE_WAYLAND`; for Wine `DISPLAY` unset, for SDL `SDL_VIDEODRIVER=wayland,x11`),
+  `PROTON_FSR4_UPGRADE`, variables, arguments. NVIDIA (the page shows when the GPU is one): the newest DLSS
+  (`PROTON_ENABLE_NGX_UPDATER`, `PROTON_DLSS_UPGRADE`) with its model, quality, render scale and frame
+  generation as DXVK-NVAPI driver settings (`DXVK_NVAPI_DRS_NGX_DLSS_SR_OVERRIDE`, `…_RENDER_PRESET_SELECTION`,
+  `…_SR_MODE`, `…_SCALING_RATIO`, `…_DLSSG_MULTI_FRAME_COUNT`; 3×/4× only on RTX 50), the DLSS indicator
+  (`DXVK_NVAPI_SET_NGX_DEBUG_OPTIONS`, written as 0 when off since the prefix keeps it), Smooth Motion
+  (`NVPRESENT_ENABLE_SMOOTH_MOTION`, RTX 40 and later, Vulkan), a larger shader cache
+  (`__GL_SHADER_DISK_CACHE_SIZE`) and, on a hybrid laptop, PRIME offload. MangoHud gets a config written per
+  start (`mangohud-<id>.conf` beside `games.json`) in the Yohaku look: what it shows, corner, size, hidden at
+  start, the frame limit for Linux games; "As my MangoHud.conf" leaves the user's own. It never stops a game
+  from starting: anything it cannot read is left out. `games.log` beside it keeps the last starts.
+  Games added by hand (Other games: `gameOwn`, `{id: {name, exe, runner, proton, icon, appId}}`, ids `y` + 7
+  hex) start with `yohaku game --own ID`: a Windows program through `umu-run` (`GAMEID=umu-<id>`,
+  `PROTONPATH` from the chosen tool, a prefix of its own in `~/.local/share/yohaku/prefixes/<id>`, made at
+  the first real start) or Wine, a Linux one as it is, from its own folder. Adding one runs `yohaku-games
+  probe` (a name from the nearest folder that is not `bin`, `x64`, `Binaries`…, the icon from the .exe's
+  resources, PIL), and `yohaku-games desktop` keeps one `yohaku-game-<id>.desktop` per game in the app list
+  (on the stand only `--dry`). Proton names the window of `GAMEID=umu-<id>` `steam_app_<id>`, which the game
+  rule matches; any other window is learnt at its first
+  start from here: the wrapper writes `$XDG_RUNTIME_DIR/yohaku/game-start.json` and the next new window within
+  2 min whose process descends from it (or comes through xwayland-satellite) gives its app id, kept as
+  `appId` and matched case-insensitively. Lutris, Heroic or Bottles get the same with `yohaku game` as their
+  command prefix (a Copy button), read by the start's own variables (`STEAM_COMPAT_DATA_PATH`, `WINEPREFIX`).
   On the stand (not `YOHAKU_LIVE`) the Steam writer runs with `--dry` and only logs; the stand shares the
   live prefs, so a Proton choice made there is the live shell's too. `YOHAKU_STEAM_ROOT` points the helper at
   a copy of a Steam folder (a file `running` in it pretends Steam is open); `YOHAKU_GAMES=… YOHAKU_GAME_DRY=1
@@ -517,4 +538,5 @@ are `dev/demo/amazing-grace.lrc`, the presets `dev/demo/easyeffects/`, the termi
 AngelOS's meta-tap.py (MIT), see `scripts/yohaku-supertap.LICENSE`. Icons: Lucide (ISC).
 Runtime tools (not bundled): cava, wlsunset, easyeffects, nvidia-smi (optional), setpriv
 (util-linux); for Settings → Games python-vdf (and python-steam), gamemode, mangohud, gamescope, protontricks,
+umu-launcher, wine, winetricks, python-pillow (icons of games added by hand),
 all optional; for Settings → Storage ncdu 2 (counting) and fclones (copies), paccache (pacman-contrib).

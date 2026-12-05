@@ -38,6 +38,8 @@ Useful stand variants: `reload --private-bus` (own D-Bus, the shell owns notific
 MPRIS player), `YOHAKU_ENV="YOHAKU_FAKE_HW=laptop"` (pretend touchpad, battery, lid, backlight so those
 Settings pages show), `YOHAKU_ENV="YOHAKU_LOCK_TEST=permit|deny"` (lock screen without a real password),
 `YOHAKU_ENV="YOHAKU_POLKIT_TEST=permit|deny"` + `dev/nested.sh ipc authTest ""` (a pretend polkit password request).
+A zenity file chooser on the stand goes through the live desktop portal and opens on the real desktop:
+start the stand with `YOHAKU_ENV="GDK_DEBUG=no-portals"` to keep it inside.
 `dev/nested.sh demo` + `dev/demo/record.sh [scene…]` make the README pictures; `docs/render.sh` draws the
 banner and diagram from `docs/src/*.html`.
 

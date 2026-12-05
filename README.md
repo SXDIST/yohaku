@@ -125,10 +125,18 @@ Super alone does nothing, the bar's visualizer rests, and while it covers the sc
 counting and drawing altogether; while one is open nothing locks or sleeps (a gamepad is
 no input to niri) and the power profile is held at performance. Settings → Games chooses the Proton for every
 game and for each one (written into Steam's own files while Steam is closed: it waits for that, or restarts
-Steam for you), and how games start: GameMode, the MangoHud overlay, a frame limit, gamescope with upscaling,
-Proton's Wayland and newest DLSS or FSR, variables and arguments, for all games or one. Those come from
-`yohaku game %command%` in each game's launch options, so changing them needs nothing from Steam. Each game
-also has Play, its ProtonDB page, its folder, its Wine prefix and winetricks.
+Steam for you), and how games start: GameMode, the MangoHud overlay (what it shows, its corner and size, in
+the shell's look), a frame limit, gamescope with upscaling, drawing on Wayland instead of X11, FSR 4,
+variables and arguments, for all games or one. On an NVIDIA card it also takes the newest DLSS with its model,
+quality and frame generation, Smooth Motion (RTX 40 and later), a larger shader cache and, on a laptop, the
+NVIDIA card instead of the built-in one. Those come from `yohaku game %command%` in each game's launch
+options, so changing them needs nothing from Steam. Each game also has Play, its ProtonDB page, its folder,
+its Wine prefix and winetricks.
+
+Games from elsewhere (a folder downloaded from the internet, an installer's .exe, a Linux game) are added
+with Add a game: pick the file and it gets a name and its icon, runs in Proton outside Steam (umu-run, a
+prefix of its own), in Wine or as it is, appears in the app list, and takes every setting above, its window
+too. Lutris, Heroic and Bottles get the same by putting `yohaku game` in front of their command.
 
 ### 蔵 &nbsp;Storage
 
@@ -289,8 +297,8 @@ is left out rather than greyed.
 - **Windows**: gaps, columns, focus ring or border, shadows, corners, dots over the windows without focus,
   struts, the overview, the hot corner; named workspaces; window rules (float, maximize, workspace, screen,
   width, opacity, hidden from screen sharing); shortcuts; screenshots.
-- **Apps**: the launcher; the clipboard (how many are kept, pictures, paste or copy); default apps for files and links; autostart; music; games (Proton for every game and each one, how they
-  start, gamescope, their windows, the shell while one plays); dictation (Voxtype: the
+- **Apps**: the launcher; the clipboard (how many are kept, pictures, paste or copy); default apps for files and links; autostart; music; games (Proton for every game and each one, games added by
+  hand, how they start, NVIDIA, MangoHud, X11 and Wayland, gamescope, their windows, the shell while one plays); dictation (Voxtype: the
   model and language, how the words reach the window, hold-to-talk, the microphone, the card).
 - **System**: date and time, region and language, accessibility, storage (what takes the space, what can go),
   your account (picture, name, password), about (computer name, settings import and export, updates).

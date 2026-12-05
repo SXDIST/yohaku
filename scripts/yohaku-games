@@ -8,6 +8,11 @@ Steam keeps both files in memory and writes them back as it quits, so they are w
 closed: `apply --wait` waits for that, `apply --restart` closes Steam, writes and starts it again in the tray.
 
   yohaku-games list                      JSON: Steam, its Proton versions, the installed games
+  yohaku-games probe FILE ID             JSON about a game added by hand: a name, its kind ("windows" or
+                                         "linux") and its icon, taken from the .exe or the game's folder into
+                                         ~/.local/state/yohaku/game-icons/ID.png
+  yohaku-games desktop [--dry]           the app list's entries for the games added by hand (games.json "own"):
+                                         ~/.local/share/applications/yohaku-game-ID.desktop, the others removed
   yohaku-games apply [--wait|--restart] [--dry]
                                          writes what ~/.local/state/yohaku/games.json asks under "steam":
                                          {"proton": {"0" | appid: name, "" = Steam's own}, "wrap": prefix | ""}
@@ -162,8 +167,9 @@ def official_name(title):
 
 
 def custom_tools(root):
-    """compatibilitytools.d in the places Steam looks: [(name, title)]."""
-    dirs = [os.path.join(root, "compatibilitytools.d"), os.path.join(HOME, ".steam/root/compatibilitytools.d"),
+    """compatibilitytools.d in the places Steam looks: [(name, title, folder)]."""
+    dirs = [os.path.join(root, "compatibilitytools.d")] if root else []
+    dirs += [os.path.join(HOME, ".steam/root/compatibilitytools.d"), os.path.join(HOME, ".local/share/Steam/compatibilitytools.d"),
             "/usr/share/steam/compatibilitytools.d", "/usr/local/share/steam/compatibilitytools.d"]
     dirs += [d for d in os.environ.get("STEAM_EXTRA_COMPAT_TOOLS_PATHS", "").split(":") if d]
     found, seen = [], set()
@@ -178,17 +184,18 @@ def custom_tools(root):
                 continue
             try:
                 for name, t in (child(load(f), "compatibilitytools", "compat_tools") or {}).items():
-                    if str(t.get("from_oslist", "windows")) == "windows" and name not in (n for n, _ in found):
+                    if str(t.get("from_oslist", "windows")) == "windows" and name not in (x[0] for x in found):
                         title = str(t.get("display_name") or name)
+                        folder = os.path.normpath(os.path.join(os.path.dirname(f), str(t.get("install_path", "."))))
                         # a packaged build is often called just "Proton-GE": its version file says which one
                         try:
-                            with open(os.path.join(os.path.dirname(f), str(t.get("install_path", ".")), "version")) as vf:
+                            with open(os.path.join(folder, "version")) as vf:
                                 ver = vf.read().split()[-1]
                             if ver and not re.search(r"\d", title):
                                 title += " · " + ver
                         except Exception:
                             pass
-                        found.append((name, title))
+                        found.append((name, title, folder))
             except Exception:
                 pass
     return found
@@ -222,7 +229,9 @@ def unwrap(opts):
 def scan():
     root = steam_root()
     if not root:
-        return {"found": False, "running": False, "tools": [], "games": [], "notGames": [], "default": ""}
+        # no Steam: the Proton builds in compatibilitytools.d still start games added by hand (umu-run)
+        return {"found": False, "running": False, "games": [], "notGames": [], "default": "",
+                "tools": [{"name": n, "title": t, "own": True, "path": d} for n, t, d in custom_tools("")]}
     manifests = {}
     for lib in libraries(root):
         sa = os.path.join(lib, "steamapps")
@@ -240,15 +249,15 @@ def scan():
     tools = []
     for aid, (name, title) in vtools.items():          # Valve's builds that are installed
         if aid in manifests:
-            tools.append({"name": name, "title": title})
+            tools.append({"name": name, "title": title, "path": manifests[aid]["dir"]})
     if not vtools:
         for aid, m in manifests.items():
             if re.match(r"^Proton (- )?(\d|Experimental|Hotfix)", m["name"]):
                 n = official_name(m["name"])
                 if n and n not in (t["name"] for t in tools):
-                    tools.append({"name": n, "title": m["name"].replace("Proton - ", "Proton ")})
-    for name, title in custom_tools(root):
-        tools.append({"name": name, "title": title, "own": True})
+                    tools.append({"name": n, "title": m["name"].replace("Proton - ", "Proton "), "path": m["dir"]})
+    for name, title, folder in custom_tools(root):
+        tools.append({"name": name, "title": title, "own": True, "path": folder})
     maps = mapping(root)
     ud = user_dir(root)
     launch, played = {}, {}
@@ -337,6 +346,167 @@ def apply(dry):
     return done
 
 
+# ── games added by hand ──────────────────────────────────────────────
+GENERIC = re.compile(r"^(bin(aries)?|win(32|64|dows)?(_shipping)?|x(86_)?64|x86|game|games|launcher|start|play|run|setup|install(er)?|"
+                     r"release|build|data|app|exe|common|shipping|program files( \(x86\))?|drive_c|downloads?|desktop)$", re.I)
+
+
+def nice(name):
+    name = re.sub(r"\.(exe|bat|msi|sh|x86_64|x86|appimage|bin|run)$", "", name, flags=re.I)
+    name = re.sub(r"[-_]+(win(64|32)?|x64|x86_64|linux|shipping|release|setup|v?\d+(\.\d+)+.*)$", "", name, flags=re.I)
+    name = re.sub(r"[_]+", " ", name).strip()
+    name = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
+    return name[:1].upper() + name[1:] if name else name
+
+
+def guess_name(path):
+    """The game's name: its folder's (Hollow Knight/hollow_knight.exe; Unreal's Binaries/Win64 skipped), or the
+    file's own when the folder says nothing (Downloads, the home)."""
+    parts = os.path.dirname(path).split(os.sep)[::-1] + [os.path.basename(path)]
+    for p in parts:
+        n = nice(p)
+        if n and not GENERIC.match(n) and p not in (os.path.basename(HOME), "home", "mnt", "media", "run"):
+            return n
+    return nice(os.path.basename(path)) or "Game"
+
+
+def pe_icon(path):
+    """The biggest icon of a Windows program, as the bytes of an .ico (or a PNG), from its resources."""
+    import struct
+    with open(path, "rb") as f:
+        data = f.read(64 << 20)
+    if data[:2] != b"MZ":
+        return None
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[pe:pe + 4] != b"PE\0\0":
+        return None
+    nsec, optsize = struct.unpack_from("<H", data, pe + 6)[0], struct.unpack_from("<H", data, pe + 20)[0]
+    opt = pe + 24
+    magic = struct.unpack_from("<H", data, opt)[0]
+    dd = opt + (96 if magic == 0x10B else 112)
+    rva = struct.unpack_from("<I", data, dd + 8 * 2)[0]
+    secs = [struct.unpack_from("<IIII", data, opt + optsize + 40 * i + 8) for i in range(nsec)]   # vsize, va, rawsize, raw
+
+    def off(r):
+        for vs, va, rs, raw in secs:
+            if va <= r < va + max(vs, rs):
+                return raw + r - va
+        return None
+    base = off(rva)
+    if not rva or base is None:
+        return None
+
+    def entries(o):
+        n = sum(struct.unpack_from("<HH", data, o + 12))
+        return [struct.unpack_from("<II", data, o + 16 + 8 * i) for i in range(n)]
+
+    def leaf(o):                                          # the first language's data
+        while True:
+            name, to = entries(o)[0]
+            if to & 0x80000000:
+                o = base + (to & 0x7FFFFFFF)
+            else:
+                r, size = struct.unpack_from("<II", data, base + to)
+                return data[off(r):off(r) + size]
+
+    types = {name: base + (to & 0x7FFFFFFF) for name, to in entries(base) if to & 0x80000000}
+    if 14 not in types or 3 not in types:
+        return None
+    icons = {name: base + (to & 0x7FFFFFFF) if to & 0x80000000 else None for name, to in entries(types[3])}
+    group = leaf(base + (entries(types[14])[0][1] & 0x7FFFFFFF))
+    count = struct.unpack_from("<H", group, 4)[0]
+    best = None
+    for i in range(count):
+        w, h, cc, _, planes, bits, size, nid = struct.unpack_from("<BBBBHHIH", group, 6 + 14 * i)
+        score = ((w or 256) * (h or 256), bits)
+        if nid in icons and icons[nid] and (best is None or score > best[0]):
+            best = (score, (w, h, cc, planes, bits), nid)
+    if not best:
+        return None
+    img = leaf(icons[best[2]])
+    if img[:8] == b"\x89PNG\r\n\x1a\n":
+        return img
+    w, h, cc, planes, bits = best[1]
+    return struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHII", w, h, cc, 0, planes, bits, len(img), 22) + img
+
+
+def probe(path, gid):
+    path = os.path.abspath(os.path.expanduser(path))
+    kind = "windows" if re.search(r"\.(exe|bat|msi)$", path, re.I) else "linux"
+    res = {"exe": path, "name": guess_name(path), "kind": kind, "icon": ""}
+    if kind == "linux" and not os.access(path, os.X_OK) and not path.endswith(".sh"):
+        try:                                              # a downloaded game (an AppImage, a .x86_64) starts once it may
+            os.chmod(path, os.stat(path).st_mode | 0o100)
+        except OSError:
+            pass
+    dest = os.path.join(STATE, "game-icons", re.sub(r"[^\w-]", "", gid) + ".png")
+    try:
+        from PIL import Image
+        import io
+        raw = None
+        if kind == "windows" and path.lower().endswith(".exe"):
+            raw = pe_icon(path)
+        if raw is None:                                   # a Linux game's folder: icon.png, Unity's, Godot's
+            d = os.path.dirname(path)
+            cands = [os.path.join(d, n) for n in ("icon.png", "icon.svg", "Icon.png", "game.png", "logo.png")]
+            cands += [os.path.join(d, e, "Resources/UnityPlayer.png") for e in os.listdir(d) if e.endswith("_Data")]
+            cands += [os.path.join(d, e) for e in os.listdir(d) if e.lower().endswith(".ico")]
+            for c in cands:
+                if os.path.isfile(c):
+                    raw = open(c, "rb").read()
+                    break
+        if raw:
+            im = Image.open(io.BytesIO(raw))
+            if getattr(im, "ico", None):
+                im = im.ico.getimage(max(im.ico.sizes()))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            im.convert("RGBA").save(dest)
+            res["icon"] = dest
+    except Exception:
+        pass
+    return res
+
+
+def desktop(dry):
+    """Each game added by hand in the app list, started through yohaku game --own ID."""
+    path = os.environ.get("YOHAKU_GAMES") or os.path.join(STATE, "games.json")
+    with open(path) as f:
+        d = json.load(f)
+    launcher = d.get("launcher") or "yohaku"
+    apps = os.environ.get("YOHAKU_APPS_DIR") or os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share"), "applications")
+    want = {}
+    for gid, g in (d.get("own") or {}).items():
+        if not re.fullmatch(r"[\w-]+", gid) or not g.get("exe"):
+            continue
+        name = str(g.get("name") or "Game").replace("\n", " ")
+        q = '"' + launcher.replace("\\", "\\\\").replace('"', '\\"').replace("`", "\\`").replace("$", "\\$") + '"'
+        want["yohaku-game-" + gid + ".desktop"] = "\n".join([
+            "[Desktop Entry]", "Type=Application", "Name=" + name, "Comment=Started by Yohaku",
+            "Exec=" + q + " game --own " + gid, "Icon=" + (g.get("icon") or "applications-games"),
+            "Categories=Game;", "Terminal=false", "X-Yohaku-Game=" + gid, ""])
+    done = {"ok": True, "written": [], "removed": [], "dry": dry}
+    have = [e for e in os.listdir(apps) if e.startswith("yohaku-game-") and e.endswith(".desktop")] if os.path.isdir(apps) else []
+    for e in have:
+        if e not in want:
+            done["removed"].append(e)
+            if not dry:
+                os.remove(os.path.join(apps, e))
+    for e, text in want.items():
+        p = os.path.join(apps, e)
+        try:
+            if open(p).read() == text:
+                continue
+        except OSError:
+            pass
+        done["written"].append(e)
+        if not dry:
+            os.makedirs(apps, exist_ok=True)
+            with open(p + ".tmp", "w") as f:
+                f.write(text)
+            os.replace(p + ".tmp", p)
+    return done
+
+
 def steam_cmd(root, *args):
     if root == os.path.realpath(FLATPAK):
         return ["flatpak", "run", "com.valvesoftware.Steam", *args]
@@ -351,8 +521,17 @@ def main():
     if a[0] == "list":
         out(scan())
         return 0
+    if a[0] == "probe" and len(a) == 3:
+        out(probe(a[1], a[2]))
+        return 0
+    if a[0] == "desktop":
+        try:
+            out(desktop("--dry" in a))
+        except Exception as e:
+            out({"ok": False, "error": str(e)})
+        return 0
     if a[0] != "apply":
-        print("yohaku-games list | apply [--wait|--restart] [--dry]", file=sys.stderr)
+        print("yohaku-games list | apply [--wait|--restart] [--dry] | probe FILE ID | desktop [--dry]", file=sys.stderr)
         return 2
     dry = "--dry" in a
     root = steam_root()

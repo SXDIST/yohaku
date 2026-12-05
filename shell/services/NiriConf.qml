@@ -148,6 +148,11 @@ Singleton {
         if (gameBody.length) {
             const tools = Games.toolIds || [];
             L.push("window-rule {", '    match app-id="^steam_app_[1-9][0-9]*$"', '    match app-id="^gamescope$"');
+            // games added by hand: Proton ones are steam_app_<id>, Wine and Linux ones what was learnt
+            const own = Object.keys(D.gameOwn || {}).filter(id => /^\w+$/.test(id));
+            on(own.length > 0, "    match app-id=" + q("^steam_app_(" + own.join("|") + ")$"));
+            const learnt = own.map(id => D.gameOwn[id].appId).filter(a => a).map(a => String(a).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+            on(learnt.length > 0, "    match app-id=" + q("(?i)^(" + learnt.join("|") + ")$"));
             on(!!D.gameMatch, "    match app-id=" + q(D.gameMatch));
             on(tools.length > 0, "    exclude app-id=" + q("^steam_app_(" + tools.join("|") + ")$"));
             L.push(...gameBody, "}");
@@ -156,7 +161,10 @@ Singleton {
                           max: ["    open-fullscreen false", "    open-maximized true"], float: ["    open-fullscreen false", "    open-floating true"] };
         for (const id in D.games || {}) {
             const w = gameWin[(D.games[id] || {}).window];
-            if (w && /^\d+$/.test(id)) L.push("window-rule {", "    match app-id=" + q("^steam_app_" + id + "$"), ...w, "}");
+            if (!w) continue;
+            if (/^\d+$/.test(id) || (D.gameOwn || {})[id]) L.push("window-rule {", "    match app-id=" + q("^steam_app_" + id + "$"), ...w, "}");
+            const learnt = ((D.gameOwn || {})[id] || {}).appId;
+            if (learnt) L.push("window-rule {", "    match app-id=" + q("(?i)^" + String(learnt).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$"), ...w, "}");
         }
         // motion: quick, no bounce, the shell's 240 / 420 ms; reduced runs at half length; then the speed
         if (P.motion === "off") L.push("animations {", "    off", "}");

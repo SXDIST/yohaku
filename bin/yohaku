@@ -12,6 +12,8 @@
 #   yohaku brightness up|down the focused screen by 5 %, shown on screen (a backlight, or a monitor over DDC/CI)
 #   yohaku pref KEY [JSON]    read or set one setting (yohaku pref gaps 8)
 #   yohaku game COMMAND…      start a Steam game as Settings → Games says (its launch options: yohaku game %command%)
+#   yohaku game --own ID      start a game added in Settings → Games (Other games); any other launcher may
+#                             put "yohaku game" before its command too (Lutris, Heroic, Bottles)
 #   yohaku ipc FN [ARGS…]     any IPC function (yohaku ipc show; qs ipc show lists them)
 #   yohaku dir                where Yohaku is
 self=$(readlink -f "$0")

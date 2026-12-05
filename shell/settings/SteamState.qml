@@ -22,7 +22,7 @@ ActionRow {
     Component.onDestruction: Games.unwatch()
 
     title: !st.found ? "Steam is not here" : st.running ? "Steam is open" : "Steam is closed"
-    sub: !st.found ? "Games from other launchers still open as set below (Other games)."
+    sub: !st.found ? "Games added below, and other launchers' with yohaku game, still start as set here."
         : Games.applying ? "Closing Steam, writing its files, starting it again in the tray…"
         : Games.lastError ? "Not written: " + Games.lastError
         : root.waits && st.running ? root.waits.charAt(0).toUpperCase() + root.waits.slice(1) + (Games.running ? ": after the game, once Steam closes." : ": once Steam closes, or restart it now.")
