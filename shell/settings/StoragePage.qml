@@ -30,7 +30,7 @@ Column {
         function onCountedChanged() {
             if (!Disk.counted) return;
             if (!Disk.countRoot) { Disk.scan(Disk.home); return; }
-            Disk.open(S.under(Disk.view.path, Disk.countRoot) ? Disk.view.path : Disk.countRoot);
+            if (S.under(Disk.view.path, Disk.countRoot)) Disk.openCount(Disk.view.path); else Disk.open(Disk.countRoot);
         }
     }
 

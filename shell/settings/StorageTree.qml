@@ -23,6 +23,9 @@ Column {
     property var marks: ({})                // path → bytes
     function toggle(p, s) { const m = Object.assign({}, marks); if (m[p] !== undefined) delete m[p]; else m[p] = s; marks = m; }
     function full(e) { return (v.path === "/" ? "" : v.path) + "/" + e.n; }
+    // inside the count: the folder from it; another disk or above the count: the count that has it (kept from
+    // before, else counted now)
+    function go(p, other) { if (other || !S.under(p, Disk.countRoot)) Disk.openCount(p); else Disk.open(p); }
 
     // the path, a part at a time, ~ for home
     readonly property var crumbs: {
@@ -60,7 +63,7 @@ Column {
                         color: crumb.index === root.crumbs.length - 1 ? Theme.ink : ch.containsMouse ? Theme.ink : Theme.ink3
                         font.family: Theme.fMono; font.pixelSize: Theme.px(14)
                         font.underline: ch.containsMouse && crumb.index < root.crumbs.length - 1
-                        MouseArea { id: ch; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Disk.open(crumb.modelData.path) }
+                        MouseArea { id: ch; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(crumb.modelData.path) }
                     }
                 }
             }
@@ -111,7 +114,7 @@ Column {
         sub: ""
         icon: "chevron-left"
         markable: false; canOpen: false; canTrash: false; clickable: true
-        onClicked: Disk.open(S.dir(root.v.path))
+        onClicked: root.go(S.dir(root.v.path))
     }
     Repeater {
         model: root.entries.slice(0, root.shown)
@@ -129,7 +132,7 @@ Column {
             marked: root.marks[p] !== undefined
             markable: e.k !== "o"
             canTrash: e.k !== "o"
-            onClicked: Disk.open(p)
+            onClicked: root.go(p, e.k === "o")
             onMark: root.toggle(p, e.s)
             onOpenIt: root.page.reveal(p, e.k === "d" || e.k === "o")
             onTrashIt: root.page.remove([p], "trash", ({ [p]: e.s }))

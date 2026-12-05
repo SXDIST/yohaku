@@ -251,6 +251,41 @@ def mount_targets():
     return res
 
 
+def holds(c, path):
+    """Whether the count has the path in it: under its root and on what was counted. ncdu stays on one
+    filesystem, so a folder under the root on another disk (a count of / and /mnt/data) is not in it, unless it
+    was counted along (c.extra)."""
+    if path == c.root:
+        return True
+    if not path.startswith(c.root.rstrip("/") + "/"):
+        return False
+    counted = set(c.extra)
+    targets = mount_targets()
+    a = path
+    while len(a) > len(c.root) and a not in counted:
+        if a in targets:
+            return False
+        try:
+            if os.stat(a).st_dev != os.stat(os.path.dirname(a)).st_dev:
+                return False
+        except OSError:
+            pass                        # gone or unreadable: the folders above decide
+        a = os.path.dirname(a)
+    return True
+
+
+def kept_holding(path):
+    """The count kept from before that has the path in it: its own, else the nearest folder above's."""
+    a = path
+    while True:
+        c = Count.load(a)
+        if c and holds(c, path):
+            return c
+        if len(a) <= 1:
+            return None
+        a = os.path.dirname(a)
+
+
 def ncdu_into(count, path, progress, other=None):
     """Counts one path (one filesystem) into count.dirs; returns False when ncdu could not run. Folders ncdu
     left out as another filesystem go into `other` (a mount point, or a btrfs subvolume inside this one)."""
@@ -419,18 +454,14 @@ class Server:
         """Switch to a count kept from before, without counting: the one on view when it holds the path, else
         the path's own."""
         path = os.path.abspath(q.get("path") or HOME)
-        c = self.counted(path) or Count.load(path)
+        c = self.counted(path) or kept_holding(path)
         if c:
             self.count = c
         out({"ev": "loaded", "path": c.root if c else path, "open": path, "found": bool(c), "at": c.at if c else 0})
 
     def counted(self, path):
         c = self.count
-        if not c:
-            return None
-        if path == c.root or path.startswith(c.root.rstrip("/") + "/"):
-            return c
-        return None
+        return c if c and holds(c, path) else None
 
     def op_ls(self, q):
         path = os.path.abspath(q.get("path") or HOME)
@@ -446,8 +477,9 @@ class Server:
                         continue
                     full = e.path
                     if stat.S_ISDIR(st.st_mode):
-                        d = c.dirs.get(full) if c else None
                         other = st.st_dev != pst.st_dev
+                        # another disk under the count is in it as an empty folder ncdu left out, unless counted along
+                        d = c.dirs.get(full) if c and (not other or full in c.extra) else None
                         ent = {"n": e.name, "k": "d", "s": d[0] if d else -1, "i": d[1] if d else -1, "m": int(st.st_mtime),
                                "f": (d[2] if d else 0) | (8 if other else 0) | (2 if e.name == "node_modules" else 0)}
                         if other and not d:
