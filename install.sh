@@ -61,7 +61,9 @@ fi
 # ── what is needed ─────────────────────────────────────────────────────────────────────────────────
 # command → package names: arch | fedora | opensuse | debian/ubuntu ("-" where the distro has none)
 # Required: without these the session does not start or the shell has no sound, network, players or screen
-# sharing (scripts/yohaku-screencast is Python). install.sh installs them itself.
+# sharing (scripts/yohaku-screencast is Python with GObject, behind the session's own xdg-desktop-portal; the
+# GNOME portal takes the rest), and GTK apps miss the session's look (dconf). install.sh installs them itself.
+# A first column starting with / is a file, py: a Python module.
 required=(
   "niri          niri               niri               niri               niri"
   "qs            quickshell         quickshell         quickshell         -"
@@ -75,10 +77,21 @@ required=(
   "fc-list       fontconfig         fontconfig         fontconfig         fontconfig"
   "qt6ct         qt6ct              qt6ct              qt6ct              qt6ct"
   "python3       python             python3            python3            python3"
+  "py:gi         python-gobject     python3-gobject    python3-gobject    python3-gi"
+  "dconf         dconf              dconf              dconf              dconf-cli"
+  "/usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service xdg-desktop-portal xdg-desktop-portal xdg-desktop-portal xdg-desktop-portal"
+  "/usr/share/xdg-desktop-portal/portals/gnome.portal xdg-desktop-portal-gnome xdg-desktop-portal-gnome xdg-desktop-portal-gnome xdg-desktop-portal-gnome"
 )
 # Recommended: a part of Settings or the bar needs them, and says so when they are missing.
 optional=(
   "kitty               kitty                 kitty                 kitty                 kitty                 the default terminal (Settings → Default apps picks another)"
+  "xwayland-satellite  xwayland-satellite    xwayland-satellite    xwayland-satellite    -                     X11 apps and games (niri starts it when it is installed)"
+  "/usr/share/xdg-desktop-portal/portals/gtk.portal xdg-desktop-portal-gtk xdg-desktop-portal-gtk xdg-desktop-portal-gtk xdg-desktop-portal-gtk the file chooser and settings for apps where the GNOME portal has none"
+  "easyeffects         easyeffects           easyeffects           easyeffects           easyeffects           the equaliser in the mixer and the player"
+  "pactl               libpulse              pulseaudio-utils      pulseaudio-utils      pulseaudio-utils      recordings with sound"
+  "/usr/share/dbus-1/system-services/org.freedesktop.Accounts.service accountsservice accountsservice accountsservice accountsservice the account picture"
+  "lspci               pciutils              pciutils              pciutils              pciutils              Settings → About: the graphics card"
+  "checkupdates        pacman-contrib        -                     -                     -                     updates waiting on the bar; Settings → Storage: clearing old packages"
   "cava                cava                  cava                  cava                  cava                  the player's spectrum"
   "bluetoothctl        bluez-utils           bluez                 bluez                 bluez                 Bluetooth"
   "brightnessctl       brightnessctl         brightnessctl         brightnessctl         brightnessctl         laptop screen brightness"
@@ -86,6 +99,7 @@ optional=(
   "powerprofilesctl    power-profiles-daemon power-profiles-daemon power-profiles-daemon power-profiles-daemon power profiles"
   "zenity              zenity                zenity                zenity                zenity                file pickers (account picture, import, a game added by hand)"
   "magick              imagemagick           ImageMagick           ImageMagick           imagemagick           account picture"
+  "py:numpy            python-numpy  python3-numpy  python3-numpy  python3-numpy a picture as the wallpaper (dots and ascii styles)"
   "wlsunset            wlsunset              wlsunset              wlsunset              wlsunset              night light"
   "fprintd-list        fprintd               fprintd               fprintd               fprintd               fingerprint on the lock screen"
   "nm-connection-editor network-manager-applet nm-connection-editor NetworkManager-connection-editor network-manager-gnome VPN, DNS, static addresses"
@@ -94,8 +108,9 @@ optional=(
   "tesseract           tesseract-data-eng    tesseract             tesseract             tesseract-ocr         the text on screenshots (Text mode, hide private)"
   "trans               translate-shell       translate-shell       translate-shell       translate-shell       translating text from screenshots"
   "wf-recorder         wf-recorder           wf-recorder           wf-recorder           wf-recorder           screen recording (gpu-screen-recorder, if installed, is used first)"
+  "gpu-screen-recorder gpu-screen-recorder   -                     -                     -                     screen recording from the GPU, next to no CPU (used first when installed)"
   "ffmpeg              ffmpeg                ffmpeg                ffmpeg                ffmpeg                recordings: pausing, the thumbnail's picture"
-  "py:PIL              python-pillow python3-pillow python3-Pillow python3-pil better text reading on screenshots"
+  "py:PIL              python-pillow python3-pillow python3-Pillow python3-pil a picture as the wallpaper, the chooser's thumbnails, better text reading on screenshots, games' pictures"
   "py:evdev            python-evdev  python3-evdev  python3-evdev  python3-evdev Super alone opens the start panel (and the input group)"
   "py:vdf              python-vdf    python3-vdf    -              python3-vdf   Settings → Games: Proton and launch options in Steam's files"
   "gamemoderun         gamemode              gamemode              gamemode              gamemode              Settings → Games: GameMode"
@@ -104,6 +119,7 @@ optional=(
   "umu-run             umu-launcher          -                     umu-launcher          -                     Settings → Games: Windows games added by hand run in Proton"
   "wine                wine                  wine                  wine                  wine                  Settings → Games: Windows games added by hand, without Proton"
   "winetricks          winetricks            winetricks            winetricks            winetricks            Settings → Games: Winetricks for a game's prefix"
+  "protontricks        protontricks          protontricks          -                     protontricks          Settings → Games: Winetricks for a Steam game's prefix"
   "ncdu                ncdu                  ncdu                  ncdu                  ncdu                  Settings → Storage: what takes the space (ncdu 2)"
   "fclones             fclones               -                     -                     -                     Settings → Storage: finding copies of the same file"
   "voxtype             -                     -                     -                     -                     dictation, Super D (voxtype.io; Arch: voxtype-bin from the AUR)"

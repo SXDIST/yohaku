@@ -228,7 +228,7 @@ Packages, by distribution (the installer prints the exact line for yours):
 
 | | needed | for parts of Settings |
 |---|---|---|
-| Arch | `niri quickshell wireplumber pipewire-audio playerctl wl-clipboard libnotify networkmanager xdg-utils fontconfig qt6ct python` | `kitty cava bluez-utils brightnessctl ddcutil power-profiles-daemon zenity imagemagick wlsunset fprintd grim tesseract-data-eng translate-shell python-pillow wf-recorder ffmpeg adw-gtk3`, AUR `phinger-cursors wl-mirror` |
+| Arch | `niri quickshell wireplumber pipewire-audio playerctl wl-clipboard libnotify networkmanager xdg-utils fontconfig qt6ct python python-gobject dconf xdg-desktop-portal xdg-desktop-portal-gnome` | `kitty xwayland-satellite xdg-desktop-portal-gtk easyeffects libpulse accountsservice pciutils pacman-contrib cava bluez-utils brightnessctl ddcutil power-profiles-daemon zenity imagemagick python-numpy wlsunset fprintd network-manager-applet grim tesseract-data-eng translate-shell wf-recorder gpu-screen-recorder ffmpeg python-pillow python-evdev python-vdf gamemode mangohud gamescope umu-launcher wine winetricks protontricks ncdu fclones wtype adw-gtk3`, AUR `phinger-cursors wl-mirror voxtype-bin` |
 | Fedora | the same names; Quickshell from the `errornointernet/quickshell` COPR, which the installer enables | |
 | openSUSE, Debian/Ubuntu | see `./install.sh --check` | Quickshell may need building: [quickshell.org](https://quickshell.org/docs/guide/install-setup/) |
 
